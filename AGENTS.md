@@ -1,37 +1,27 @@
-# Project Overview
+# hyphae
 
-hyphae turns AI coding-agent telemetry — mostly traces — into queryable data and evidence-backed findings about how to improve agents. Claude Code is the first target.
+hyphae turns AI coding-agent telemetry (mostly traces) into queryable data and evidence-backed findings about how to improve agents. Claude Code is the first target.
 
-The project is early. Don't optimize for feature speed or backward compatibility yet. Prefer clean breaking changes to compatibility shims and deprecation paths.
+The project is early: prefer clean breaking changes over compatibility shims and deprecation paths.
 
-# Glossary
-
-@CONTEXT.md is the project glossary: the canonical name and one-line meaning of every domain and viewer concept. When a change coins or bends a term, update the glossary in the same change.
-
-# Every finding needs evidence
-
-We make claims about other people's behavior from data we didn't design, so each finding stands or falls on its evidence:
-
-- **A claim carries its query.** Include the dataset, filter, time window, and count. A number without its query is a hypothesis
-- **An absence is bounded or it isn't a finding.** "No session did X" means nothing until you show that the data could have contained X
-- **State the corpus.** One person's sessions on one codebase support claims about that codebase's guidance. Scope the recommendation to match
-- **Correlation doesn't prove causation.** A guidance change and a metric shift in the same week are two facts, but need to considered with other changes
+**Glossary:** @CONTEXT.md is the canonical glossary of domain and viewer concepts. Update it in the same change whenever you coin or bend a term.
 
 # Tooling
 
-Use `mise` to run project tasks. `uv` owns the Python environment.
+`mise` runs project tasks; `uv` owns the Python environment. Put `mise` flags before the task name (`mise run check --force` passes `--force` to the task, where it does nothing).
 
-- After a fresh clone, run `mise run setup`: it syncs the environment and installs the git hooks. A new worktree provisions itself (`tools/setup-worktree`). After a dependency change, `mise run sync` is enough
-- While iterating, run `mise run check-fast` for formatting, linting, type checks, and the import contracts (`docs/layering.md`). It formats prose too, and reports a link or path that doesn't resolve
-- Before you finish a task or open a PR, run `mise run check`. It also runs the tests, the hook linter, and the freshness check on every generated block; GitHub runs it on every push and PR (`.github/workflows/check.yml`), beside a second workflow for the browser tier (`.github/workflows/e2e.yml`)
-- Run any individual task listed in `mise.toml` with `mise run <task>`. Ruff formats and lints Python, which is what a viewer page is made of (`docs/ui-development.md`); Pyrefly checks types; aigarden holds the docs to `aigarden.toml` and splices their generated blocks (`docs/documentation.md`)
-- Run `mise run diagram-check <file>` to validate Mermaid and `mise run mutate` to score the suite against mutants (`.claude/rules/testing.md`)
-- Run `mise run e2e` to drive the viewer's pages in a real Chromium; it is out of `check` because it needs a browser (`docs/ui-development.md`)
-- A gate that passes prints one line, `✅ <task>  <elapsed>`, and a gate that fails replays everything the tool said. So read a red run from the top and take a green one at its word — and when you want a passing gate's output anyway, run `GATE_VERBOSE=1 mise run check`
+| Command | Purpose |
+| --- | --- |
+| `mise run setup` | Fresh clone: syncs environment and installs git hooks (new worktrees self-provision via `tools/setup-worktree`) |
+| `mise run sync` | Sync after a dependency change |
+| `mise run check-fast` | Iterate: Ruff format/lint, Pyrefly type checks, import contracts (`docs/layering.md`), prose formatting, link/path checks |
+| `mise run check` | Pre-PR gate: `check-fast` plus tests, hook linter, and generated-block freshness (`.github/workflows/check.yml`) |
+| `mise run e2e` | Browser tests in real Chromium; separate from `check` (`.github/workflows/e2e.yml`, `docs/ui-development.md`) |
+| `mise run cogs` | Regenerate `aigarden` blocks (`aigarden.toml`, `docs/documentation.md`) |
+| `mise run diagram-check <file>` | Validate Mermaid diagrams |
+| `mise run mutate` | Run mutation testing (`.claude/rules/testing.md`) |
 
-Put `mise` flags before the task name. `mise run check --force` passes `--force` to the task, where it does nothing.
-
-Change the tooling or add tools when they make the work easier or enforce project quality.
+Passing gates print `✅ <task>  <elapsed>`; failing gates replay full tool output. Run `GATE_VERBOSE=1 mise run check` to see output from passing gates. Run any individual task in `mise.toml` with `mise run <task>`.
 
 # Layout
 
@@ -76,64 +66,41 @@ data/                     Gitignored: analysis scratch, and any store `--db` poi
 ```
 <!-- aigarden:end -->
 
-# Instructions
+# Rules
 
-## Load only the context the task needs
+## Evidence for findings
 
-Extra context can confuse an AI and weaken its instruction-following. Minimize what you load without omitting what the task needs:
+- **Every claim carries its query:** include dataset, filter, time window, and count.
+- **Bound absences:** only claim "no session did X" after showing the data could have contained X.
+- **Scope to the corpus:** match recommendations to the sessions and codebases analyzed, and account for confounding changes before inferring causation.
+- **Flag wasted context:** when analyzing sessions, treat unnecessary loaded context (unneeded doc reads, bloated tool output, pasted fixtures) as a finding.
 
-- While working, sample large files instead of reading them whole, pass paths instead of contents, and keep subagent briefs and reports bounded
-- While analyzing sessions, treat unnecessary loaded context as a finding: an unneeded doc read, bloated tool output, or a fixture pasted where a path would do
+## Session data and privacy
 
-This is also a heuristic for getting a coding agent to work better: context that doesn't contribute to the solution degrades output quality and drives up cost.
+- Keep raw extracts in gitignored `data/`; never commit them.
+- The store (`~/.hyphae/traces.duckdb`) keeps all session data unredacted (`docs/store.md`), but repo fixtures must be redacted excerpts trimmed to what tests need (`.claude/rules/testing.md`).
+- Inspect transcript text before pasting it into a PR, report, or chat.
+- Keep ingest keys in environment variables, never in committed files (`docs/otlp-export.md`). Validate them at startup, refuse to run if missing or empty, and never print them.
 
-## Keep session data private
+## Schema verification
 
-Transcripts can contain anything an agent read, including source, credentials, and customer data. Treat session data as private and untrusted:
+Claude Code controls transcript and span schemas and can change them without notice. Inspect a real recorded session before writing a parser, query, or schema doc—never rely on memory. Follow `.claude/rules/python.md` when a parser hits an unexpected shape. Confirmed facts live on record models in `src/hyphae/extract/records/` (with the proving session and Claude Code version) and render to `docs/schema.md`; anything absent from `docs/schema.md` is unestablished.
 
-- Raw extracts belong in gitignored `data/`. Never commit one
-- The store keeps everything. Every input, output, tool result, and file read stays intact and reachable in the viewer; we are not redacting the store for now (`docs/store.md`)
-- Fixtures must be redacted excerpts trimmed to the records a test needs (`.claude/rules/testing.md`). That rule is about the repository, not the store
-- Don't paste transcript text into a PR, report, or chat message until you've read it
-- Ingest keys live in the environment, never in a file the repo could commit (`docs/otlp-export.md`). Validate them at startup, refuse to run when they're missing or empty, and never print them
+## Design and code
 
-## Verify schemas against recordings
+- **Style:** Follow Ousterhout's *A Philosophy of Software Design*.
+- **Blast radius:**
+  - *Small and clear:* decide and move on.
+  - *Medium:* build your preferred option, then note the choice and alternatives in your wrap-up.
+  - *Foundation-shaping* (public interfaces, stored schemas, costly-to-reverse choices, explicit design phases): present options and your recommendation before building.
+- **Comments:** Briefly note the purpose of non-default config settings and dependencies. Keep docstrings focused on caller contracts and traps (1–3 lines; cut narration if they pass 8). Comment tests freely.
 
-Claude Code controls the transcript and span schemas and can change them without notice. Never rely on memory:
+## Documentation
 
-- Open a real recorded session before writing a parser, query, or documentation about a field
-- Follow `.claude/rules/python.md` when a parser encounters an unexpected shape
-- A confirmed fact is declared on its record model in `src/hyphae/extract/records/`, with the session and Claude Code version that proved it; `docs/schema.md` prints what the models carry. Anything absent from that document isn't established
+Read `docs/documentation.md` before editing or creating docs. Define each fact in one place and link to it elsewhere. `AGENTS.md` is an index: its Layout glosses come from package docstrings and document opening sentences, so edit them at the source and run `mise run cogs`.
 
-## Write comments for future readers
+## Git and PRs
 
-Give each non-default configuration setting and dependency a short note explaining its purpose in this project. Give primary interfaces docstrings written for their callers.
-
-Keep comments and docstrings brief. Focus on the contract and its traps, and put line-specific rationale beside the line. Most function comments and docstrings need one to three lines; if one runs past eight, look for repeated decisions or narrated implementation to cut. Tests are the exception: use comments freely to tell the test's story.
-
-Write for the code's future, not its past. Don't preserve historical context in comments.
-
-## Match design process to blast radius
-
-Ousterhout's *A Philosophy of Software Design* is the house style. When the docs don't settle a design fork, match your response to its blast radius:
-
-- **Small and clear:** Decide and keep moving
-- **Medium:** Build your preferred option, then name the choice and alternatives in your wrap-up. The working version helps Nathaniel assess the decision and makes it easy to reverse
-- **Foundation-shaping:** Present the options and your recommendation before building. Do the same for changes to a public interface or stored schema, choices that would waste effort if built first, and explicit design phases
-
-## Define each fact in one document
-
-Read `docs/documentation.md` before editing or creating documentation. It defines where each kind of content belongs. Follow these principles in every session:
-
-- Make facts easy to find through small, focused documents linked by indexes
-- Define each fact in one place and link to it everywhere else
-- Treat `AGENTS.md` as an index. Its Layout tree is generated: an entry's gloss is the package's own docstring or the document's opening sentence, so write the gloss there and run `mise run cogs`
-- Keep documents short without losing the reasons behind decisions
-- Cut ideas instead of compressing sentences
-- Prefer forms that resist rot: describe how to discover a fact or point to its source instead of copying a list that will change
-
-## Keep branches and commits focused
-
-- Plain `git` owns branches and commits; `gh` owns PRs. Work on one branch per task, make atomic commits, keep history linear, and land each PR on `main` by squash (`docs/pull-requests.md`)
-- Before committing, invoke the `commit` skill for the message format and hygiene rules in `docs/commits.md`
-- Before opening a PR, invoke the `pr` skill. It carries the steps, and runs `doc-sync` so the docs land in the same PR
+- Use `git` for branches/commits and `gh` for PRs. One branch per task, atomic commits, linear history, squash-merge to `main` (`docs/pull-requests.md`).
+- Invoke the `commit` skill before committing (`docs/commits.md`).
+- Invoke the `pr` skill before opening a PR (it runs `doc-sync` so docs land in the same PR).
