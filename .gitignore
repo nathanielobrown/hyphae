@@ -22,7 +22,7 @@ mutants/
 # Secrets: telemetry backend ingest keys (see README.md)
 .env
 
-# Subagent → dispatcher handoffs (the `Handoffs` key in AGENTS.md). Per-run
+# Subagent → dispatcher handoffs. Per-run
 # scratch, regenerable, and never a durable authority.
 /handoffs/
 

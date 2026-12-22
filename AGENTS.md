@@ -25,17 +25,7 @@ Passing gates print `✅ <task>  <elapsed>`; failing gates replay full tool outp
 
 # Repository profile
 
-Shared skills and agents (from aiplaybook `user/`) read repo facts only from this section; a missing required key halts the skill.
-
-- **Gate:** `mise run check`
-- **Handoffs:** `handoffs/` (gitignored, primary checkout), `handoff_<YYYY_MM_DD>_<description>.md`
-- **Fast gate:** `mise run check-fast`
-- **Regenerate:** `mise run cogs`
-- **Pre-commit:** `tools/pre-commit` (ruff, Pyrefly, import contracts and aigarden on staged files), installed by `mise run setup`
-- **Branch:** topic branch, one per task
-- **Landing:** squash
 - **Data:** raw extracts stay in gitignored `data/`; the store (`~/.hyphae/traces.duckdb`) is unredacted; fixtures are redacted excerpts. Inspect transcript text before pasting it anywhere, and never commit or print an ingest key
-- **Docs:** `docs/documentation.md`
 - **Invariants:** `docs/layering.md`
 - **PR extras:** after pushing a viewer page change, run `save chromatic sync --wait`
 

@@ -17,7 +17,7 @@ Use this guide to decide where project documentation belongs and how to keep it 
 | A finding about an AI coding agent and its evidence | `reports/`; see [the report guide](../reports/README.md) |
 | A bug, feature, or design question that needs action | A GitHub issue |
 | A design or test plan that should remain after the change lands | `plans/<change>/`, committed on the implementing branch |
-| Scratch passed between agent runs | `handoffs/`; the `Handoffs` key in `AGENTS.md` names the files |
+| Scratch passed between agent runs | `handoffs/handoff_<YYYY_MM_DD>_<description>.md` |
 
 Keep details about a module, function, or configuration beside the code in comments or docstrings.
 
