@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from hyphae.extract.claude_code import ClaudeCodeExtractor
 from hyphae.extract.layout import SessionFiles
 from hyphae.models.trace import SessionTrace
 from tests.conftest import (
@@ -23,6 +24,7 @@ from tests.conftest import (
     MAIN,
     TraceFactory,
 )
+from tests.fragments import IMAGES, INTERRUPTED, fragment
 from tools import audit_transcripts
 
 # How a case takes one kind of row out of a trace.
@@ -148,3 +150,66 @@ def test_a_tool_result_the_rows_lack_is_a_loss(fixture_trace: TraceFactory) -> N
         "tool result(s) with no row" in line
         for line in lost("fork_origin", replace(trace, tool_calls=unanswered))
     )
+
+
+def without(**blank: object) -> Drop:
+    """A trace whose every tool call lost what is named here."""
+    return lambda trace: replace(
+        trace,
+        tool_calls=[replace(call, **blank) for call in trace.tool_calls],  # type: ignore[arg-type]
+    )
+
+
+@pytest.mark.parametrize(
+    ("directory", "session_id", "drop", "found"),
+    [
+        (
+            "interrupted",
+            INTERRUPTED,
+            lambda trace: replace(trace, session=replace(trace.session, reported_cost_usd=None)),
+            "totalCostUSD: 8.673168600000004 recorded, None stored",
+        ),
+        (
+            "interrupted",
+            INTERRUPTED,
+            without(hidden_failure=None),
+            f"{MAIN}: 1 hidden failure(s) with no row",
+        ),
+        (
+            "interrupted",
+            INTERRUPTED,
+            without(offload_file=None),
+            "1 offloaded result(s) with no row",
+        ),
+        # A notice that woke the session is a prompt like any other.
+        (
+            "interrupted",
+            INTERRUPTED,
+            lambda trace: replace(
+                trace, turns=[turn for turn in trace.turns if turn.origin != "task_notification"]
+            ),
+            f"{MAIN}: 1 prompt(s) with no row",
+        ),
+        ("images", IMAGES, without(result=""), f"{MAIN}: 1 picture(s) with no row"),
+    ],
+)
+def test_what_a_field_of_its_own_would_say_is_a_loss_too(
+    directory: str, session_id: str, drop: Drop, found: str
+) -> None:
+    """A row can be there and still have lost what the record beside it said."""
+    source = fragment(directory, session_id)
+    trace = ClaudeCodeExtractor().extract(source)
+    assert audit_transcripts.losses(source.files, trace) == []
+    lines = audit_transcripts.losses(source.files, drop(trace))
+    assert any(found in line for line in lines), lines
+
+
+def test_a_stop_stored_as_a_prompt_is_a_finding() -> None:
+    """The record of a person's stop is shaped like a prompt, and reads as one they typed."""
+    source = fragment("interrupted", INTERRUPTED)
+    trace = ClaudeCodeExtractor().extract(source)
+    [stop] = [row.uuid for row in trace.raw_records if audit_transcripts.STOPPED in row.raw]
+    assert stop is not None
+    turns = [*trace.turns, replace(trace.turns[0], id=stop)]
+    (finding,) = audit_transcripts.losses(source.files, replace(trace, turns=turns))
+    assert finding.startswith(f"{MAIN}: 1 interrupt(s) read as a prompt")

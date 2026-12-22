@@ -15,6 +15,7 @@ bring up to date.
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from collections.abc import Iterator, Sequence, Set
@@ -29,6 +30,10 @@ from hyphae.pipeline import ExtractionError
 
 # What a message opens with when Claude Code wrote or wrapped it.
 MARKUP = "<"
+# What the record of a person's stop opens with. It is shaped like a prompt.
+STOPPED = "[Request interrupted by user"
+# Where a result's text names the file the rest of it went to.
+OFFLOADED = re.compile(r"\A<persisted-output>\n[^\n]*saved to: [^\n]*/([^/\n]+)\n")
 # How many ids a loss names. Enough to open one; the count says how many there are.
 SHOWN = 3
 
@@ -94,6 +99,9 @@ def losses(files: SessionFiles, trace: SessionTrace) -> list[str]:
                 *_thread_losses(records, source, trace),
             )
         ]
+    totals = [record["totalCostUSD"] for record in raw[MAIN_SOURCE] if "totalCostUSD" in record]
+    if totals:
+        found += _short("totalCostUSD", totals[-1], trace.session.reported_cost_usd)
     # The one gain among the losses: a reply two threads both count is spending counted twice.
     held = Counter(call.id for call in trace.api_calls if not call.replayed)
     twice = {reply for reply, count in held.items() if count > 1}
@@ -131,6 +139,15 @@ def _thread_losses(
     }
     complete = {tool.id for tool in tools.values() if not tool.incomplete}
     yield from _unlisted("tool result", answered & asked, complete)
+    results = list(_results(records))
+    pictured = {each.call for each in results if each.pictures}
+    yield from _unlisted("picture", pictured, {tool.id for tool in tools.values() if tool.result})
+    offloaded = {name for each in results if (name := each.offloaded_to)}
+    yield from _unlisted("offloaded result", offloaded, {t.offload_file for t in tools.values()})
+    hidden = {each.call for each in results if each.hidden_failure}
+    yield from _unlisted(
+        "hidden failure", hidden, {tool.id for tool in tools.values() if tool.hidden_failure}
+    )
 
     boundaries = {r["uuid"] for r in records if r.get("subtype") == "compact_boundary"}
     compactions = {row.id for row in trace.compactions if row.source == source}
@@ -139,6 +156,8 @@ def _thread_losses(
     # A prompt opens a turn or lands in one; which of the two is the parser's business.
     heard = {row.id for row in (*trace.turns, *trace.interjections) if row.source == source}
     yield from _unlisted("prompt", {r["uuid"] for r in records if _prompts(r)}, heard)
+    stops = {r["uuid"] for r in records if r["type"] == "user" and _says(r).startswith(STOPPED)}
+    yield from _named("interrupt(s) read as a prompt", stops & heard)
     queued = {r["uuid"] for r in records if _attachment(r) == "queued_command"}
     yield from _unlisted("queued message", queued, heard)
 
@@ -165,6 +184,35 @@ def _blocks(records: Sequence[dict[str, Any]], kind: str) -> Iterator[dict[str, 
             yield from content
 
 
+class _Answer(NamedTuple):
+    """One tool result, in the raw words of the record that carried it."""
+
+    # The id of the call it answers.
+    call: str
+    pictures: bool
+    # The file the whole of it was written to, by its own text.
+    offloaded_to: str | None
+    hidden_failure: bool
+
+
+def _results(records: Sequence[dict[str, Any]]) -> Iterator[_Answer]:
+    """Every tool result a thread's `user` records carry."""
+    for record in records:
+        said = record.get("toolUseResult")
+        for block in _blocks([record], "user"):
+            if block["type"] != "tool_result":
+                continue
+            content = block.get("content")
+            named = OFFLOADED.match(content) if isinstance(content, str) else None
+            yield _Answer(
+                call=block["tool_use_id"],
+                pictures=isinstance(content, list)
+                and any(part["type"] in ("image", "document") for part in content),
+                offloaded_to=named.group(1) if named else None,
+                hidden_failure=isinstance(said, dict) and bool(said.get("hiddenRunFailure")),
+            )
+
+
 def _asks(block: dict[str, Any]) -> bool:
     """Whether a block is a tool request, by its shape: a kind nobody has listed counts too."""
     return "input" in block and "id" in block
@@ -174,12 +222,15 @@ def _prompts(record: dict[str, Any]) -> bool:
     """Whether a record gave the model something to do, by what Claude Code says of it.
 
     A person typed it, or it opened a turn, or it is an assignment riding beside a tool result.
-    A task's notice opens a turn by Claude Code's account and not by ours
-    (`docs/transcript-reading.md`), and markup is a slash command or what one printed.
+    Other markup is a slash command or what one printed.
     """
     if record["type"] != "user" or record.get("isCompactSummary"):
         return False
     content = record["message"]["content"]
+    if _says(record).startswith(STOPPED):
+        return False
+    if record.get("turnOrigin") == "task_notification":
+        return True
     if isinstance(content, str) and content.lstrip().startswith(MARKUP):
         return False
     if isinstance(content, list):
@@ -187,7 +238,15 @@ def _prompts(record: dict[str, Any]) -> bool:
         if "tool_result" in kinds:
             return "text" in kinds
     typed = (record.get("origin") or {}).get("kind") == "human"
-    return typed or record.get("turnOrigin") not in (None, "task_notification")
+    return typed or record.get("turnOrigin") is not None
+
+
+def _says(record: dict[str, Any]) -> str:
+    """The words of a `user` record, whichever of the two forms its content takes."""
+    content = record["message"]["content"]
+    if isinstance(content, str):
+        return content
+    return "".join(block.get("text") or "" for block in content if block["type"] == "text")
 
 
 def _attachment(record: dict[str, Any]) -> str | None:
@@ -195,7 +254,7 @@ def _attachment(record: dict[str, Any]) -> str | None:
     return record["attachment"]["type"] if record["type"] == "attachment" else None
 
 
-def _unlisted(what: str, held: Set[str], stored: Set[str]) -> Iterator[str]:
+def _unlisted(what: str, held: Set[str], stored: Set[str | None]) -> Iterator[str]:
     """One finding when the raw files name something the rows lack."""
     yield from _named(f"{what}(s) with no row", held - stored)
 
@@ -206,7 +265,7 @@ def _named(finding: str, ids: Set[str]) -> Iterator[str]:
         yield f"{len(ids)} {finding}, first {', '.join(sorted(ids)[:SHOWN])}"
 
 
-def _short(what: str, held: int, stored: int) -> Iterator[str]:
+def _short(what: str, held: float, stored: float | None) -> Iterator[str]:
     """One finding when a total disagrees, in either direction: too many is wrong as well."""
     if held != stored:
         yield f"{what}: {held} recorded, {stored} stored"
