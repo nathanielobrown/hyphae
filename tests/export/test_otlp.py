@@ -153,7 +153,7 @@ def test_every_span_climbs_to_the_one_root(fixture_trace: TraceFactory, transcri
 
 def test_a_forks_copies_never_become_spans(fixture_trace: TraceFactory) -> None:
     """Rows a fork replayed from the transcript it continues are shipped by neither of them."""
-    # If the fork fixture is shaped — one replayed turn, one replayed model call, four
+    # If the fork fixture is shaped — one replayed turn, two replayed model calls, five
     # replayed tool calls and one replayed compaction, all copies of rows the auditor run
     # beneath it already holds...
     trace = fixture_trace("fork_origin", FORK_ORIGIN)
@@ -163,7 +163,7 @@ def test_a_forks_copies_never_become_spans(fixture_trace: TraceFactory) -> None:
         + [(SpanKey.tool_call, row.source, row.id) for row in trace.tool_calls if row.replayed]
         + [(SpanKey.compaction, row.source, row.id) for row in trace.compactions if row.replayed]
     )
-    assert len(replayed) == 7, "the fixture stopped carrying the copies this leaf reads"
+    assert len(replayed) == 9, "the fixture stopped carrying the copies this leaf reads"
     # ...then no span carries a copy's key, because shipping one double-counts the same event
     # in every backend aggregation — the whole reason the exclusion exists...
     shipped = {span.span_id for span in session_spans(trace)}

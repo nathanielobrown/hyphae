@@ -8,9 +8,10 @@ from pathlib import Path
 import pytest
 
 from hyphae import settings
-from hyphae.extract.claude_code import ClaudeCodeExtractor
+from hyphae.extract.claude_code import ClaudeCodeExtractor, ClaudeCodeSource
 from hyphae.extract.drift import Drift
 from hyphae.extract.errors import TranscriptSchemaError
+from hyphae.extract.layout import SessionFiles
 from hyphae.models.trace import MAIN_SOURCE, Interjection, Sender
 from tests.conftest import (
     FIXTURES,
@@ -24,6 +25,8 @@ from tests.conftest import (
     SourceFactory,
 )
 from tests.redaction import padded
+
+WAKEUPS = Path(__file__).parent / "fixtures" / "wakeups"
 
 
 def test_each_message_comes_out_whole_under_the_turn_it_landed_in(
@@ -192,7 +195,7 @@ def test_a_message_written_as_a_user_record_comes_out_like_a_queued_one(
         # that run while it works, and the message is everything below the lead line, the
         # sender's markup and Claude Code's advice included. Its own message back to main
         # arrived while main was idle, under a lead that says nothing of working: no turn was
-        # running to hear it, so it is no row.
+        # running to hear it, so it opens one instead.
         Interjection(
             id="9cedef4c-50af-472f-9456-d7e2c7e7eb2d",
             session_id=RELAYED,
@@ -259,13 +262,46 @@ def test_a_message_written_as_a_user_record_comes_out_like_a_queued_one(
             replayed=False,
         ),
     ]
-    # Every thread keeps the one turn its prompt opened: a message is a `user` record, but it
-    # opens nothing.
+    # A message heard mid-turn is a `user` record, but it opens nothing: each run keeps the one
+    # turn its prompt opened. The message that found main idle is what set main working again,
+    # so that one opens a turn.
     assert [(turn.source, turn.id) for turn in trace.turns] == [
         (MAIN_SOURCE, "070c548a-0273-4106-9350-4ca16ae32c18"),
+        (MAIN_SOURCE, "21f80765-e69c-4522-a251-a7628b9b9b70"),
         (RELAYED_NESTED, nested_turn),
         (RELAYED_RUN, run_turn),
     ]
+
+
+@pytest.mark.parametrize(
+    ("session_id", "prompt"),
+    [
+        # A task the session had scheduled came due...
+        ("3d92db9e-7386-4197-986a-e72ac4d6df74", "[redacted]"),
+        # ...Claude Code told it another session had gone idle...
+        ("d2149c4d-c311-4894-9962-9e22384be71d", "[redacted]"),
+        # ...and another session wrote to it.
+        (
+            "02f2b80b-d37d-438b-8d07-08c3cb84b827",
+            "Another Claude session sent a message:\n[redacted]",
+        ),
+    ],
+)
+def test_a_message_that_wakes_an_idle_session_opens_a_turn(session_id: str, prompt: str):
+    """What set an idle session working is a turn, though no person typed it and Claude Code
+    flags its record as it flags injected context."""
+    transcript = WAKEUPS / f"{session_id}.jsonl"
+    source = ClaudeCodeSource(
+        id=session_id,
+        fingerprint="fixture-fingerprint",
+        files=SessionFiles(id=session_id, transcript=transcript),
+    )
+    trace = ClaudeCodeExtractor().extract(source)
+
+    # The message is the turn's prompt, whole...
+    assert [turn.prompt for turn in trace.turns] == [prompt]
+    # ...and interrupted nothing.
+    assert trace.interjections == []
 
 
 def task_notice(task_id: str, tool_use_id: str, summary_chars: int) -> str:

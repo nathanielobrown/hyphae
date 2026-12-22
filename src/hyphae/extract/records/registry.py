@@ -216,6 +216,8 @@ class TurnTag(StrEnum):
     TEAMMATE_MESSAGE = "teammate-message"
     # What Claude Code wraps a long paste in, when the prompt opens with one.
     PASTED_CONTENT = "pasted_content"
+    # What a fork was told to do, beside the tool results it inherited.
+    FORK_BOILERPLATE = "fork-boilerplate"
 
 
 class MachineTag(StrEnum):

@@ -2,8 +2,9 @@
 -- `spawn_turn_id` NULL means the join failed, which is the whole definition of an unattached
 -- run: the page lists it in its own section whatever the cause — no `tool_use_id`, a
 -- spawning call naming a tool call the store lacks, or the exclusion below.
--- `tc.source <> a.id` is load-bearing. A fork's own transcript holds an un-replayed copy of
--- the call that spawned it, so without the exclusion the join matches that copy and the fork
+-- `tc.source <> a.id` is load-bearing. A fork's own transcript copies the call that
+-- spawned it, and where the caller's record is not held that copy is the live one (as it is in
+-- rows written before extractor version 10): without the exclusion the join matches it and the fork
 -- chips onto a turn of its own timeline — listing itself as its own child.
 -- `store/items.py:item_parents` applies the same rule for the same reason.
 -- The three display columns are cut to `$chip_chars`, one character past it: a run is a chip

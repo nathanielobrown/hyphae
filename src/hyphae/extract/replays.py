@@ -10,6 +10,7 @@ Ordering the transcripts is the whole problem, and `_transcript_order` says how 
 from datetime import UTC, datetime
 
 from hyphae.extract.errors import TranscriptSchemaError
+from hyphae.extract.records.assistant import AssistantRecord
 from hyphae.extract.records.meta import AgentMeta
 from hyphae.extract.transcript import Line, timestamp_of
 from hyphae.models.trace import MAIN_SOURCE
@@ -28,8 +29,12 @@ def replayed_lines(
     session can name several files. It belongs to the first transcript in the order below;
     every later copy is a replay. Any other transcript repeating another's records means
     the order put the wrong file first, and stops the run.
+
+    The reply that spawned a fork is a copy too, but under a uuid of its own, so a fork's reply
+    is also known by the message id. Read as the fork's work, one reply is billed twice.
     """
     owner: dict[str, str] = {}
+    answered: set[str] = set()
     replays: dict[str, set[int]] = {}
     for name in _transcript_order(kept, metas):
         # A line carrying no uuid is a bookkeeping record, which no transcript can have copied.
@@ -44,11 +49,25 @@ def replayed_lines(
                 f"Session {session_id}: transcript {name} repeats record {copied} from "
                 f"{owner[copied]} without being a fork"
             )
-        replays[name] = set(copies)
+        inherited = (
+            {line.line_no for line in kept[name] if _reply_of(line) in answered}
+            if name != MAIN_SOURCE and metas[name].isFork
+            else set()
+        )
+        replays[name] = set(copies) | inherited
+        answered |= {reply for line in kept[name] if (reply := _reply_of(line)) is not None}
         for line in kept[name]:
             if (uuid := line.uuid) is not None:
                 owner.setdefault(uuid, name)
     return replays
+
+
+def _reply_of(line: Line) -> str | None:
+    """The `message.id` of the reply a line holds a block of, or None for any other line."""
+    record = line.record
+    if not isinstance(record, AssistantRecord) or record.message is None:
+        return None
+    return record.message.id
 
 
 def _transcript_order(kept: dict[str, list[Line]], metas: dict[str, AgentMeta]) -> list[str]:

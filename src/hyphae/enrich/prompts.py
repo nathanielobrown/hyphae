@@ -227,8 +227,8 @@ def render_session(item: SessionItem, budgets: Budgets) -> str:
     return _fit("\n".join(head), [_child_line(child) for child in item.children], budgets.total)
 
 
-# What a run with no prompt of its own says in place of a task. All 41 zero-turn runs of the
-# corpus are forks, and the conversation they continue is not in their transcript.
+# What a run says over the calls it holds ahead of its first turn. They are a fork's, and the
+# conversation they answer is not in its transcript.
 _CONTINUATION = "This run continues a conversation another transcript holds; its task is not here."
 
 # What opens each notice in a task's message; a message can batch several.

@@ -11,6 +11,7 @@ from dataclasses import replace
 import pytest
 
 from hyphae.export.otlp import SpanKey, TimelessRunError, UnparentedCallError, session_spans
+from hyphae.models.trace import SessionTrace
 from tests.conftest import (
     BYREF_FORK,
     COMPACTED,
@@ -34,6 +35,8 @@ from tests.export.conftest import any_value, attributes, digest, nanos, one
 # `spine/`'s `Agent` call that spawned `SPINE_RUN`, and the model call that issued it.
 SPINE_SPAWN = "toolu_015dP3eMe5GZn7BzFipupZwS"
 SPINE_SPAWN_CALL = "msg_011CdmToQdxciYnDo9M2d7HN"
+# The auditor's reply that spawned `FORK_RUN`, which the fork's transcript copies.
+FORKING_REPLY = "msg_011CdFxjoNbXw31ASkCpKqdz"
 # A different main-thread call, read for its whole attribute set.
 SPINE_CALL = "msg_011CdmMjFXDofyYSMxYtXa5n"
 
@@ -50,11 +53,38 @@ def climb(spans: list, span: bytes) -> list[bytes]:  # type: ignore[type-arg]
     return walked
 
 
+def with_no_assignment(trace: SessionTrace) -> SessionTrace:
+    """`fork_origin/`'s trace as extractor version 9 stored it, before a fork's assignment opened
+    a turn and its copy of the spawning reply counted as one.
+
+    The store still holds rows in this shape for sessions whose files are gone, so an export
+    still meets them: the fork's own work sits under the turn it copied, and the only live record
+    of the call that spawned the fork is the fork's.
+    """
+    copied = next(turn for turn in trace.turns if turn.source == FORK_RUN and turn.replayed)
+    return replace(
+        trace,
+        turns=[turn for turn in trace.turns if turn.source != FORK_RUN or turn is copied],
+        api_calls=[
+            replace(call, turn_id=copied.id, replayed=call.replayed and call.id != FORKING_REPLY)
+            if call.source == FORK_RUN
+            else call
+            for call in trace.api_calls
+            if (call.source, call.id) != (FORK_ORIGIN_RUN, FORKING_REPLY)
+        ],
+        tool_calls=[
+            replace(call, replayed=call.replayed and call.api_call_id != FORKING_REPLY)
+            for call in trace.tool_calls
+            if (call.source, call.api_call_id) != (FORK_ORIGIN_RUN, FORKING_REPLY)
+        ],
+    )
+
+
 def test_a_live_call_under_a_replayed_turn_hangs_off_its_run(fixture_trace: TraceFactory) -> None:
     """A fork's own model calls hang off the fork's run when the turn above them is a copy."""
-    # If the fork fixture is shaped — two live model calls sitting under a turn the fork
-    # replayed from the run it continues, so that turn emits no span at all...
-    trace = fixture_trace("fork_origin", FORK_ORIGIN)
+    # If a fork stored before its assignment opened a turn is shaped — two live model calls
+    # sitting under a turn the fork replayed, so that turn emits no span at all...
+    trace = with_no_assignment(fixture_trace("fork_origin", FORK_ORIGIN))
     spans = session_spans(trace)
     live = [call for call in trace.api_calls if call.source == FORK_RUN and not call.replayed]
     assert len(live) == 2, "the fixture stopped carrying the live calls this leaf reads"
@@ -80,8 +110,8 @@ def test_a_call_that_opens_mid_conversation_hangs_off_its_source(
     for call in turnless:
         span = one(spans, digest(RESUME, SpanKey.api_call, call.source, call.id))
         assert span.parent_span_id == digest(RESUME, SpanKey.session, "", RESUME)
-    # ...and when a by-reference fork opens mid-conversation the same way, its calls hang off
-    # the fork's run instead. Its session records no timestamps of its own, so the root is
+    # ...and when a by-reference fork opens mid-conversation the same way, its first call hangs
+    # off the fork's run instead. Its session records no timestamps of its own, so the root is
     # given the fork's clock — planted, because the mapper refuses a timeless session and the
     # source filter never hands it one.
     byref = fixture_trace("fork_byref", NO_PROJECT_SESSION)
@@ -89,11 +119,9 @@ def test_a_call_that_opens_mid_conversation_hangs_off_its_source(
     closed = max(call.ended_at for call in byref.api_calls)
     byref = replace(byref, session=replace(byref.session, started_at=opened, ended_at=closed))
     spans = session_spans(byref)
-    calls = [call for call in byref.api_calls if call.turn_id is None]
-    assert len(calls) == 2
-    for call in calls:
-        span = one(spans, digest(NO_PROJECT_SESSION, SpanKey.api_call, call.source, call.id))
-        assert span.parent_span_id == digest(NO_PROJECT_SESSION, SpanKey.agent_run, "", BYREF_FORK)
+    (call,) = [call for call in byref.api_calls if call.turn_id is None]
+    span = one(spans, digest(NO_PROJECT_SESSION, SpanKey.api_call, call.source, call.id))
+    assert span.parent_span_id == digest(NO_PROJECT_SESSION, SpanKey.agent_run, "", BYREF_FORK)
 
 
 def test_a_matched_tool_call_becomes_the_run_it_spawned(fixture_trace: TraceFactory) -> None:
@@ -205,12 +233,11 @@ def test_a_run_naming_a_call_this_trace_never_held_hangs_off_the_root(
 def test_a_fork_spawned_inside_its_own_transcript_hangs_off_the_run_it_continues(
     fixture_trace: TraceFactory,
 ) -> None:
-    """A fork whose spawning call its own transcript recorded nests under the run it forked
+    """A fork whose spawning call only its own transcript recorded nests under the run it forked
     from, not under a model call that already sits inside it."""
-    # If the recorded fork is shaped — the `Agent` call that created it was written into the
-    # fork's own transcript, so hanging the fork off that call's span would make the fork its
-    # own ancestor...
-    trace = fixture_trace("fork_origin", FORK_ORIGIN)
+    # If a stored fork holds the only live record of the `Agent` call that created it, hanging
+    # the fork off that call's span would make the fork its own ancestor...
+    trace = with_no_assignment(fixture_trace("fork_origin", FORK_ORIGIN))
     run = next(row for row in trace.agent_runs if row.id == FORK_RUN)
     spawn = next(call for call in trace.tool_calls if call.id == run.tool_use_id)
     assert spawn.source == FORK_RUN
@@ -225,15 +252,21 @@ def test_a_replayed_copy_of_a_spawning_call_is_not_read_as_a_spawn(
 ) -> None:
     """A run whose only matching tool call is a fork's copy ships as an orphan, and the copy
     ships nothing."""
-    # If the fork fixture's spawning call is flipped to a fork's copy — planted, because no
-    # recorded session holds one: every `tool_use_id` a `fork_origin` run names matches a live
-    # call, and the four calls it did replay match none...
-    trace = fixture_trace("fork_origin", FORK_ORIGIN)
+    # If the fork's copy of its spawning call is the only record left of it — planted by taking
+    # the auditor's own away, because no recorded session lost the original and kept the copy...
+    recorded = fixture_trace("fork_origin", FORK_ORIGIN)
+    trace = replace(
+        recorded,
+        tool_calls=[
+            call
+            for call in recorded.tool_calls
+            if (call.source, call.api_call_id) != (FORK_ORIGIN_RUN, FORKING_REPLY)
+        ],
+    )
     run = next(row for row in trace.agent_runs if row.id == FORK_RUN)
     spawn = next(call for call in trace.tool_calls if call.id == run.tool_use_id)
-    assert not spawn.replayed, "the fixture stopped carrying a live spawning call"
-    copies = [replace(call, replayed=True) if call is spawn else call for call in trace.tool_calls]
-    spans = session_spans(replace(trace, tool_calls=copies))
+    assert spawn.replayed, "the fork's copy of its spawning call stopped being one"
+    spans = session_spans(trace)
     # ...then the copy is not what placed the run: suppression is computed over live calls
     # only, so a call that ships no span of its own cannot swallow one either...
     identifiers = {span.span_id for span in spans}
@@ -252,7 +285,7 @@ def test_a_call_naming_a_turn_no_transcript_held_crashes(fixture_trace: TraceFac
     # If the turn the fork replayed is dropped from the trace — planted, because a recorded
     # session holds every turn its calls name; a copy is only told apart from an absence while
     # the mapper can still see the copy...
-    trace = fixture_trace("fork_origin", FORK_ORIGIN)
+    trace = with_no_assignment(fixture_trace("fork_origin", FORK_ORIGIN))
     replayed = next(turn for turn in trace.turns if turn.replayed)
     orphaned = next(
         call

@@ -19,7 +19,7 @@ from hyphae.extract.records.attachments import (
     PromptImage,
     QueuedCommand,
 )
-from hyphae.extract.records.blocks import Block, TextBlock
+from hyphae.extract.records.blocks import Block, TextBlock, ToolResultBlock
 from hyphae.extract.records.registry import ContentBlock, MachineTag, TurnTag
 from hyphae.extract.records.user import UserRecord
 from hyphae.extract.transcript import Line, required, required_timestamp, timestamp_of
@@ -51,7 +51,7 @@ _MID_TURN_LEADS = {
     "The user sent a new message while you were working:": _PERSON,
     "[SYSTEM NOTIFICATION - NOT USER INPUT]": _TASK_NOTICE,
 }
-# A peer's message to a session that was idle: no turn was running to hear it (32 records).
+# A peer's message to an idle session: no turn was running to hear it, so it opens one.
 _IDLE_LEADS = frozenset({"Another Claude session sent a message:"})
 # Where a task's notice begins below the preamble, as a queued command's does.
 _TASK_NOTICE_TAG = "<task-notification>"
@@ -119,14 +119,18 @@ def _prompt(line: Line, session_id: str, source: str, drift: DriftLog) -> _Promp
     # These flags are absent on ordinary prompts — absence means "no". `isSidechain` marks
     # delegated work, and excludes it only in the main transcript, where the subagent's own
     # file states it better; inside that file every record is sidechain.
-    if record.isMeta or record.isCompactSummary:
+    if record.isCompactSummary or (record.isMeta and not _woke(record)):
         return None
     if source == MAIN_SOURCE and record.isSidechain:
         return None
     message = required(record.message, line, session_id, "message")
     content = required(message.content, line, session_id, "message.content")
     if isinstance(content, list):
-        return _block_prompt(content)
+        prompt = _block_prompt(content)
+        if prompt is None or not any(isinstance(block, ToolResultBlock) for block in content):
+            return prompt
+        # A tool result carrying words as well: only a fork's assignment has been recorded.
+        content = prompt.text
     text = content.strip()
     if not text:
         return None
@@ -146,16 +150,26 @@ def _prompt(line: Line, session_id: str, source: str, drift: DriftLog) -> _Promp
     )
 
 
+def _woke(record: UserRecord) -> bool:
+    """Whether an `isMeta` record started an idle thread working: a peer's message, a schedule
+    that came due, or Claude Code itself.
+
+    `turnOrigin` says so. A version older than the field wrote only the peer's, told by its lead.
+    """
+    if record.turnOrigin is not None:
+        return True
+    content = record.message.content if record.message is not None else None
+    return isinstance(content, str) and content.partition("\n")[0] in _IDLE_LEADS
+
+
 def _typed(record: UserRecord) -> bool:
     """Whether the record says a person typed it. An older one says nothing either way."""
     return record.origin is not None and record.origin.kind == _PERSON
 
 
 def _block_prompt(blocks: Sequence[Block]) -> _Prompt | None:
-    """A block-content user record is a prompt unless it is carrying a tool result back."""
+    """A block-content user record is a prompt unless a tool result is all it carries."""
     kinds = {block.BLOCK for block in blocks}
-    if ContentBlock.TOOL_RESULT in kinds:
-        return None
     if not kinds & {ContentBlock.TEXT, ContentBlock.IMAGE}:
         return None
     text = "".join(block.text or "" for block in blocks if isinstance(block, TextBlock))
@@ -223,7 +237,12 @@ def _heard(line: Line, session_id: str, drift: DriftLog) -> _Heard | None:
             drift.note(Drift.INTERJECTION, name, session_id, line.line_no)
             return None
         return _Heard(sender, _flattened(command, line, session_id))
-    if isinstance(record, UserRecord) and record.isMeta and record.origin is not None:
+    if (
+        isinstance(record, UserRecord)
+        and record.isMeta
+        and record.origin is not None
+        and not _woke(record)
+    ):
         return _relayed(record, record.origin, line, session_id, drift)
     return None
 
@@ -244,7 +263,7 @@ def _sender(command: QueuedCommand, line: Line, session_id: str) -> Sender | Non
 def _relayed(
     record: UserRecord, origin: Origin, line: Line, session_id: str, drift: DriftLog
 ) -> _Heard | None:
-    """A mid-turn message written as a `user` record, or None for one no turn was running for.
+    """A mid-turn message written as a `user` record, or None for one we cannot attribute.
 
     The lead line says what the message is and `origin.kind` who sent it; a record where the two
     disagree is a shape nobody has recorded, so it is drift rather than a pick between them. A
@@ -262,8 +281,6 @@ def _relayed(
     if not isinstance(content, str):
         return unread("written as blocks")
     lead, _, body = content.partition("\n")
-    if lead in _IDLE_LEADS:
-        return None
     expected = _MID_TURN_LEADS.get(lead)
     if expected is None:
         return unread("under an unknown lead line")

@@ -24,6 +24,10 @@ ORIGIN = "5a88789c-1da7-4f32-b631-40a7e243334b"
 AUDITOR = "acbc29008a04b9702"
 FORK = "a61a059e3610e6fb4"
 COPIED_MESSAGE = "msg_011CdFxfStgUUn3Q59b4RFii"
+COPIED_TURN = "33438141-776f-4e1e-9bc5-e5d85df18d22"
+# The auditor's reply that spawned the fork, and the record that told the fork what to do.
+SPAWNING_MESSAGE = "msg_011CdFxjoNbXw31ASkCpKqdz"
+ASSIGNMENT = "fe109f71-e317-416d-897c-2afb8daeaf2a"
 # The session whose fork opened by reference instead.
 BYREF = "07a769d7-828c-4edb-b3ce-af51e2712aa3"
 BYREF_FORK = "afa3946951a08a798"
@@ -52,13 +56,29 @@ def test_a_copied_record_belongs_to_the_transcript_that_ran_it(fixture_source: S
         (AUDITOR, COPIED_MESSAGE): False,
         # ...and as a replay under the fork that inherited it...
         (FORK, COPIED_MESSAGE): True,
+        # ...and so does the reply that spawned the fork, which the fork's file writes again
+        # under a uuid of its own: only the message id says it is a copy...
+        (AUDITOR, SPAWNING_MESSAGE): False,
+        (FORK, SPAWNING_MESSAGE): True,
         # ...while everything the fork went on to do is its own.
-        (FORK, "msg_011CdFxjoNbXw31ASkCpKqdz"): False,
         (FORK, "msg_011CdFxq21kNYhF6hTn6oE95"): False,
     }
-    # The same holds for the turn both files open on, and for the tools the copy repeats.
-    turns = {(turn.source, turn.replayed) for turn in extracted.turns if turn.source != "main"}
-    assert turns == {(AUDITOR, False), (FORK, True)}
+    # The same holds for the turn both files open on, which the assignment the fork was given
+    # follows as a turn of its own, holding the work the fork did...
+    turns = [
+        (turn.source, turn.id, turn.replayed) for turn in extracted.turns if turn.source != "main"
+    ]
+    assert turns == [
+        (FORK, COPIED_TURN, True),
+        (FORK, ASSIGNMENT, False),
+        (AUDITOR, COPIED_TURN, False),
+    ]
+    assert [call.turn_id for call in extracted.api_calls if call.source == FORK] == [
+        COPIED_TURN,
+        COPIED_TURN,
+        ASSIGNMENT,
+    ]
+    # ...and for the tools the copies repeat.
     tools = {tool.id for tool in extracted.tool_calls if tool.source == FORK and tool.replayed}
     assert tools == {tool.id for tool in extracted.tool_calls if tool.source == AUDITOR}
     # ...and for the compaction the auditor recorded, which sits inside the prefix the fork
@@ -97,9 +117,8 @@ def test_a_forks_run_starts_when_its_own_work_does(fixture_source: SourceFactory
 def test_a_by_reference_fork_opens_mid_conversation(fixture_source: SourceFactory):
     """A fork that inherits context without copying it names the record it continues from.
 
-    Its transcript starts with an answer to a prompt that lives in another file, so the
-    work before its first local prompt belongs to no turn of its own — reading a turn in
-    would attribute the whole fork to a prompt it never received.
+    Its transcript starts with an answer to a prompt that lives in another file, so what comes
+    before the assignment belongs to no turn of its own.
     """
     # If a fork opened by reference...
     extracted = trace(fixture_source, "fork_byref", BYREF)
@@ -107,14 +126,17 @@ def test_a_by_reference_fork_opens_mid_conversation(fixture_source: SourceFactor
 
     # ...then it names the conversation and the record it picked up from...
     assert (run.is_fork, run.fork_context_uuid) == (True, "97e2004c-f9f6-48ac-add8-0eef6026d3f9")
-    # ...nothing is a replay, because nothing was copied...
+    # ...nothing is a replay, because this excerpt's main thread leaves out the reply that
+    # spawned the fork and so the fork holds the only record of it...
     assert not [call for call in extracted.api_calls if call.replayed]
-    # ...and its calls hang off no turn, the transcript holding no prompt to open one.
+    # ...that reply hangs off no turn, coming before the assignment the fork was given, and the
+    # work the fork did hangs off the turn the assignment opened.
+    (turn,) = [turn for turn in extracted.turns if turn.source == BYREF_FORK]
+    assert turn.id == "bee6e54e-72f1-4a3f-b87f-f24fe73d49fd"
     assert [call.turn_id for call in extracted.api_calls if call.source == BYREF_FORK] == [
         None,
-        None,
+        turn.id,
     ]
-    assert not [turn for turn in extracted.turns if turn.source == BYREF_FORK]
 
 
 def test_a_transcript_that_replays_another_must_be_a_fork(planted_source: PlantedFactory):

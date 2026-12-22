@@ -165,8 +165,8 @@ def test_a_corpus_statement_answers_what_hp_query_printed(
             "unpriced_api_calls",
         ),
         rows=[
-            ("corpus", 16, 25, 41, 42, 10, 7, 17.0153, 0),
-            ("trailing_window", 16, 25, 41, 42, 10, 7, 17.0153, 0),
+            ("corpus", 16, 26, 41, 42, 10, 7, 17.0153, 0),
+            ("trailing_window", 16, 26, 41, 42, 10, 7, 17.0153, 0),
         ],
         citation=Citation(COUNTS, CORPUS),
     )

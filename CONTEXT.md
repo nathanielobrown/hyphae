@@ -16,7 +16,7 @@ What one session recorded. Entities: `src/hyphae/models/trace.py`; relationships
 - **Base project** — the repository a recorded working directory extends: the path above a `worktrees/<name>` segment, then what git says where the path is still on disk; the picker folds project directories that share one (`src/hyphae/extract/grouping.py`)
 - **Thread** — one stream of records within a session: `main` or an agent run's id (`source` in the store)
 - **Transcript** — the JSONL file Claude Code wrote for one thread
-- **Turn** — one prompt and all the work it drove until the next prompt
+- **Turn** — one prompt and all the work it drove until the next prompt; what opens one is a person's prompt, a slash command, an agent's task, a fork's assignment, or a message that woke an idle thread (`docs/transcript-reading.md`)
 - **API call** — one model response, reassembled from the records sharing its message id
 - **Tool call** — one tool the model requested, plus its result (`tool_use` is Claude Code's spelling, not ours)
 - **Agent run** — one subagent execution; its turns, calls, and tools form the thread keyed by the run id

@@ -19,13 +19,15 @@ copy is always spawned deeper than what it copied.
 
 - the main transcript, lines 1–3 — the bookkeeping records that open a transcript. The session's
   own work is not in here; the two subagents are the point
-- `subagents/agent-acbc29008a04b9702.jsonl`, lines 1–12 of 128 plus the borrowed compaction below
-  — the auditor: the prompt it was given, the message it answered with, and the tools that
+- `subagents/agent-acbc29008a04b9702.jsonl`, lines 1–12 and 37 of 128 plus the borrowed records
+  below — the auditor: the prompt it was given, the message it answered with, and the tools that
   message issued. That message carries 1,146 output tokens, which is what makes the rollup parity
-  test discriminating
+  test discriminating. Line 37 is the reply that spawned the fork
 - `subagents/agent-a61a059e3610e6fb4.jsonl`, lines 1–13 and 43–49 of 165, with the borrowed
   compaction inside the copied prefix — the fork: the 13 records it copied from the auditor, then
-  two messages of its own totalling 4,904 output tokens. The gap is a straight cut, so the fork's
+  the spawning reply, which Claude Code wrote again under a new uuid (`cd288f8a…`, the auditor's
+  `91651eaa…`) and the same `message.id`, then the `user` record that assigns the fork its work,
+  and one message of its own carrying 4,902 output tokens. The gap is a straight cut, so the fork's
   later records point back at parents this excerpt does not carry — the extractor reads uuids,
   not the chain
 - both `.meta.json` files, whole but for a redacted `description`. The fork's carries
