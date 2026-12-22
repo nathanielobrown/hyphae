@@ -108,6 +108,13 @@ AGENT_ID = (
 )
 AGENT_ID_EVIDENCE = Cited(SPINE, "2.1.221", note="every record of each subagent thread")
 
+# What `version` says, likewise: an `api-request` carries it outside the context mixin.
+VERSION = (
+    "The Claude Code version that wrote the record, and the version every schema "
+    "claim here is dated by"
+)
+VERSION_EVIDENCE = Cited(SPINE, "2.1.221")
+
 
 class ForkedFrom(Described):
     """The transcript a fork branched from, and the record it branched at."""
@@ -146,14 +153,8 @@ class SessionContext(Identified):
     ]
     version: Annotated[
         str | None,
-        Field(
-            default=None,
-            description=(
-                "The Claude Code version that wrote the record, and the version every schema "
-                "claim here is dated by"
-            ),
-        ),
-        Cited(SPINE, "2.1.221"),
+        Field(default=None, description=VERSION),
+        VERSION_EVIDENCE,
     ]
     entrypoint: Annotated[
         str | None,

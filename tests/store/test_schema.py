@@ -44,7 +44,7 @@ DDL_OWNERS = [
     pytest.param(
         "hyphae.store.trace_store",
         TRACE_SCHEMA,
-        "110920433cac9b6dd833775cf3ec9a4410ab9b98bebf2d291bbd3bfbe5faf3ea",
+        "2902844b394fe6fc58cbfff4243a86f06e65d599b62fba43cf72acecc88372fc",
         id="trace",
     ),
     pytest.param(

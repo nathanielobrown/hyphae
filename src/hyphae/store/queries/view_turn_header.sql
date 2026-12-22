@@ -23,6 +23,8 @@ SELECT
     -- wrapper is still what was sent, and the thread's transcript has it whole.
     CASE WHEN t.command_name IS NULL THEN cut(t.prompt, $detail_chars) END AS prompt,
     CASE WHEN t.command_name IS NULL THEN length(t.prompt) END AS prompt_chars,
+    -- What the turn is called where a background task's notice opened it, cut like a title.
+    cut(notice_summary(t.prompt), $head_chars) AS notice,
     -- A slash turn leads with the command it ran instead. The name is a word, so it is
     -- cut to a fact's width...
     cut(t.command_name, $head_chars) AS command_name,
@@ -34,6 +36,8 @@ SELECT
     t.origin,
     t.started_at,
     t.ended_at,
+    -- Whether a person stopped it before the model finished.
+    t.interrupted,
     -- A replayed turn is one a resume re-read rather than one the model answered again.
     t.replayed,
     (SELECT count(*) FROM call) AS api_calls,

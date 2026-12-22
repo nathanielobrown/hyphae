@@ -197,10 +197,19 @@ def _add_the_interjections_table(connection: duckdb.DuckDBPyConnection) -> None:
 # The columns 11 -> 12 adds, by table. `background` and the rest say NULL for "not recorded",
 # which is the truth about every row already stored.
 _RECORDED_SINCE = {
-    "sessions": ("continues_session_id VARCHAR", "continues_via VARCHAR"),
-    "turns": ("origin VARCHAR",),
+    "sessions": (
+        "continues_session_id VARCHAR",
+        "continues_via VARCHAR",
+        "reported_cost_usd DOUBLE",
+    ),
+    "turns": ("origin VARCHAR", "interrupted BOOLEAN DEFAULT false"),
     "api_calls": ("thinking_tokens BIGINT", "thinking_ms BIGINT"),
-    "tool_calls": ("permission_source VARCHAR", "permission_reason VARCHAR", "denial_kind VARCHAR"),
+    "tool_calls": (
+        "permission_source VARCHAR",
+        "permission_reason VARCHAR",
+        "denial_kind VARCHAR",
+        "hidden_failure VARCHAR",
+    ),
     "agent_runs": ("background BOOLEAN", "stopped_by_user BOOLEAN DEFAULT false"),
     "compactions": (
         "model VARCHAR",
@@ -221,12 +230,16 @@ def _add_what_claude_code_began_recording(connection: duckdb.DuckDBPyConnection)
     the rest of `_RECORDED_SINCE`.
 
     Nothing to back-fill: the version bump re-extracts every session still on disk, and one
-    already pruned mostly predates the fields. `stopped_by_user` is nullable here and `NOT NULL`
+    already pruned mostly predates the fields. `active_ms` stored 0 for a session that reported
+    no time at all, which is now NULL. `stopped_by_user` is nullable here and `NOT NULL`
     in a fresh store, for the reason `_flag_the_compactions_a_fork_replayed` gives.
     """
     for table, columns in _RECORDED_SINCE.items():
         for column in columns:
             connection.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
+    # Before the update: DuckDB will not alter a table its own transaction has written to.
+    connection.execute("ALTER TABLE sessions ALTER COLUMN active_ms DROP NOT NULL")
+    connection.execute("UPDATE sessions SET active_ms = NULL WHERE active_ms = 0")
 
 
 # Each step keyed by the version it produces, so a store at version N is carried forward by

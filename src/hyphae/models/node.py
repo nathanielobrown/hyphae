@@ -61,6 +61,8 @@ class TurnHeader:
     # command and whose `command_args` carries what followed it.
     prompt: str | None
     prompt_chars: int | None
+    # The summary a background task's notice carries, where one opened the turn.
+    notice: str | None
     command_name: str | None
     command_args: str | None
     command_args_chars: int | None
@@ -68,6 +70,8 @@ class TurnHeader:
     origin: str | None
     started_at: dt.datetime
     ended_at: dt.datetime
+    # A person stopped it before the model finished.
+    interrupted: bool
     replayed: bool
     api_calls: int
     tool_calls: int
@@ -171,6 +175,8 @@ class ToolHeader:
     permission_source: str | None
     permission_reason: str | None
     denial_kind: str | None
+    # What failed inside a command that still exited clean, in Claude Code's words.
+    hidden_failure: str | None
     offload_file: str | None
     # The agent run this call spawned, where it did.
     run_id: str | None
@@ -269,6 +275,8 @@ class TimelineRow:
     turn_id: str
     # What was typed, cut to the log's width: the command on a slash turn.
     prompt: str
+    # The summary a background task's notice carries, where one opened the turn.
+    notice: str | None
     command_name: str | None
     command_args: str | None
     started_at: dt.datetime
@@ -289,6 +297,7 @@ class UnattributedRow:
     turn_index: None
     turn_id: str
     prompt: None
+    notice: None
     command_name: None
     command_args: None
     started_at: dt.datetime

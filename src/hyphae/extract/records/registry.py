@@ -32,6 +32,10 @@ class RecordType(StrEnum):
     CALL_STARTED = "call-started"
     # The sessions this one carries on from.
     DERIVED_FROM = "derived-from"
+    # One request, stamped as it was sent.
+    API_REQUEST = "api-request"
+    # The session's running cost by Claude Code's own count, rewritten as the session goes.
+    COST_STATE = "cost-state"
 
 
 class ArchiveRecordType(StrEnum):
@@ -48,9 +52,6 @@ class ArchiveRecordType(StrEnum):
     FILE_HISTORY_SNAPSHOT = "file-history-snapshot"
     FILE_HISTORY_DELTA = "file-history-delta"
     AGENT_SETTING = "agent-setting"
-    # The session's running cost and duration totals, rewritten as the session goes; the
-    # store computes its own from the api calls.
-    COST_STATE = "cost-state"
     # An opaque latch id Claude Code writes to itself, repeated unchanged all session.
     ATIS_LATCH = "atis-latch"
     QUEUE_OPERATION = "queue-operation"
@@ -63,9 +64,8 @@ class ArchiveRecordType(StrEnum):
     RESULT = "result"
     # The session was continued in another session, whose id the record names.
     CONTINUED_IN = "continued-in"
-    # The body of each API request, split so nothing is written twice: the request, the values and
-    # shapes it is rebuilt from, and which route answered it. What it cost is on the reply.
-    API_REQUEST = "api-request"
+    # What an `api-request` is rebuilt from, split so nothing is written twice: the values and
+    # shapes it names, and which route answered it.
     API_REQUEST_BLOB = "api-request-blob"
     API_REQUEST_SHAPE = "api-request-shape"
     API_REQUEST_ROUTE = "api-request-route"

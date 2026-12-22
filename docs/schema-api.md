@@ -14,7 +14,7 @@ The table is generated the same way as those in [the telemetry schema](schema.md
 | `message.id` | `assistant` | The API reply id, and the key for merging records. One reply can span several records, one per content block; counting lines triples the API-call count | `tests/fixtures/spine/`, CC 2.1.221 — eight records for two replies |
 | `message.type` | `assistant` | The API envelope's own kind: `message` on every fixture reply | `tests/fixtures/spine/`, CC 2.1.221 |
 | `message.model` | `assistant` | The model that answered. `<synthetic>` marks Claude Code's placeholder for an interrupt or a cancelled request: of about 290,000 corpus assistant records, 205 are synthetic, all reporting zero tokens and omitting `usage.inference_geo` (scanned 2026-08-07) | `tests/fixtures/spine/`, CC 2.1.201 — holds a `<synthetic>` reply |
-| `message.stop_reason` | `assistant` | Why generation stopped, such as `tool_use` or `end_turn` | `tests/fixtures/spine/`, CC 2.1.221 |
+| `message.stop_reason` | `assistant` | Why generation stopped, such as `tool_use` or `end_turn`. Null when the record was written before the reply finished | `tests/fixtures/spine/`, CC 2.1.221 |
 | `message.stop_sequence` | `assistant` | The stop sequence that ended generation. Null on every fixture reply but one, which carries an empty string, so a real sequence is unrecorded | `tests/fixtures/spine/`, CC 2.1.221 |
 | `message.stop_details` | `assistant` | More about why generation stopped, beside `stop_reason`. Null on every fixture reply, so its interior is unrecorded as well as undeclared | `tests/fixtures/spine/`, CC 2.1.221 |
 | `message.container` | `assistant` | The container a code-execution reply ran in. Recorded once, as null, so its shape is unrecorded | `tests/fixtures/spine/`, CC 2.1.201 |
@@ -22,7 +22,7 @@ The table is generated the same way as those in [the telemetry schema](schema.md
 | `message.diagnostics` | `assistant` | Why the prompt cache missed, when it did: a `cache_miss_reason` naming the cause and what it cost. Null when the cache hit. Nothing has opened it | `tests/fixtures/spine/`, CC 2.1.221 |
 | `message.usage` | `assistant` | Token usage for the whole reply. Every record sharing a `message.id` repeats the totals, so summing records multiplies usage by the number of chunks | `tests/fixtures/spine/`, CC 2.1.221 — five identical copies under one id |
 | `message.usage.input_tokens` | `assistant` | Tokens sent that neither hit nor filled the cache | `tests/fixtures/spine/`, CC 2.1.221 |
-| `message.usage.output_tokens` | `assistant` | Tokens the model generated | `tests/fixtures/spine/`, CC 2.1.221 |
+| `message.usage.output_tokens` | `assistant` | Tokens the model generated. Where `stop_reason` is null the record was written before the reply finished, and holds the count so far: about 36,000 subagent replies from June to October 2026 (scanned 2026-12-22) | `tests/fixtures/spine/`, CC 2.1.221 |
 | `message.usage.cache_read_input_tokens` | `assistant` | Tokens served from the cache | `tests/fixtures/spine/`, CC 2.1.221 |
 | `message.usage.cache_creation_input_tokens` | `assistant` | Tokens written to the cache. It should equal the sum of the two `cache_creation` splits, but 53 of about 290,000 mycelia assistant records disagree, and cost uses the split (scanned 2026-08-07) | `tests/fixtures/spine/`, CC 2.1.221 |
 | `message.usage.cache_creation` | `assistant` | Cache-creation tokens split by TTL. Every assistant record in the mycelia corpus has this object, so the absent shape remains unrecorded (scanned 2026-08-07) | `tests/fixtures/spine/`, CC 2.1.221 |
@@ -43,7 +43,7 @@ The table is generated the same way as those in [the telemetry schema](schema.md
 | `advisorModel` | `assistant` | The model behind a server-side advisor call. Only `server_tools/` records one, which is also the only fixture holding a `server_tool_use` block | `tests/fixtures/server_tools/`, CC 2.1.201 |
 | `effort` | `assistant` | The reasoning-effort setting as an opaque string, such as `"high"` | `tests/fixtures/spine/`, CC 2.1.221 |
 | `requestId` | `assistant` | The API request id the reply came back on | `tests/fixtures/spine/`, CC 2.1.221 |
-| `isApiErrorMessage` | `assistant` | The reply is Claude Code's own report of an API error rather than the model's. Recorded once, as false, so the true shape is unrecorded | `tests/fixtures/spine/`, CC 2.1.201 |
+| `isApiErrorMessage` | `assistant` | The reply is Claude Code's own report of an API error rather than the model's. It is false on the other `<synthetic>` reply, the `No response requested.` that fills an unanswered prompt when a session is reopened | `tests/fixtures/spine/`, CC 2.1.201 — false; corpus scan: the canonical store, 705,431 records in 630 sessions, scanned 2026-09-04 — true |
 | `error` | `assistant` | What failed, when the reply is Claude Code's error report. Every one of the 222 corpus records carrying it also says `isApiErrorMessage`, and the values are `rate_limit`, `server_error`, `oauth_org_not_allowed`, `authentication_failed` and `model_not_found` | corpus scan: the canonical store, 705,431 records in 630 sessions, scanned 2026-09-04 |
 | `errorDetails` | `assistant` | More about that failure, as a free string. Six corpus records carry it, each beside an `error` | corpus scan: the canonical store, 705,431 records in 630 sessions, scanned 2026-09-04 |
 | `apiErrorStatus` | `assistant` | The HTTP status behind the failure. The 181 corpus records carrying one say 429, 403, 529, 404 or 500 | corpus scan: the canonical store, 705,431 records in 630 sessions, scanned 2026-09-04 |
@@ -59,7 +59,7 @@ The table is generated the same way as those in [the telemetry schema](schema.md
 | `toolInputStreamMs` | `assistant` | How long the model spent writing this record's `tool_use` arguments, in milliseconds | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
 | `wireToolInputs` | `assistant` | The arguments as the model wrote them, by call id. The block's own `input` is what ran: 12,484 Bash commands lost a leading `cd <cwd> &&` between the two, and 13,334 of 38,595 calls differ somehow. Read this before claiming what a model typed | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
 | `wireIngestContext` | `assistant` | The working directory each call's arguments were read against, by call id | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
-| `requestRef` | `assistant` | A uuid Claude Code gives the request, repeated on each of the reply's records. `requestId` is the API's own | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
+| `requestRef` | `assistant` | The `id` of the `api-request` the reply answers, repeated on each of the reply's records. `requestId` is the API's own | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
 | `requestSessionId` | `assistant` | A session id on 154 records of 2 sessions. What it adds to `sessionId` is unestablished | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
 | `serverClassifierRequest` | `assistant` | The uuid of a request to the permission classifier. `serverClassifierContext.request` on a `user` record repeats it | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
 | `staysIfReplyIsCut` | `assistant` | Recorded only as true, on 143 records. What it changes is unestablished | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
@@ -68,4 +68,26 @@ The table is generated the same way as those in [the telemetry schema](schema.md
 | `apiErrorParams` | `assistant` | What the API sent with the failure, as a `rate_limit_info`. Nothing has opened it | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
 | `quotaLimits` | `assistant` | The account's limits when the failure came: which window ran out and when it resets. Nothing has opened it | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
 | `failedResponseHadNoToolCall` | `assistant` | The failed reply had asked for no tool. Recorded only as true, on the 7 error reports | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
+| `id` | `api-request` | The request's uuid. `requestRef` on each of the reply's `assistant` records repeats it | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `querySource` | `api-request` | What sent it: `repl_main_thread`, `sdk`, or `agent:` and the agent type | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `params` | `api-request` | The request without its messages: the model, the betas, `max_tokens` and the thinking and effort settings | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `shapeHash` | `api-request` | The `api-request-shape` it is built on: the system prompt and tools | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `base` | `api-request` | The earlier request whose messages it extends. Absent on 555 of 9,491, each a thread starting over | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `keep` | `api-request` | How many messages it takes from `base`. 0 when it has none | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `tail` | `api-request` | The messages it adds after those, each the hash of an `api-request-blob` | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `cacheControl` | `api-request` | Where the prompt cache was told to break, as a `path` into the body and a `value` | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `thread` | `api-request` | `create`, or `continue` and the reply id it follows. Absent from 881 of 9,491 | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `echoWireToolInputs` | `api-request` | The request asked for each tool's arguments as the model wrote them, which `wireToolInputs` holds | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `requestDigest` | `api-request` | A hash of the whole body | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `account` | `api-request` | The account it was billed to, on 896 of 9,491. Identifying, so nothing should read it | corpus scan: every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22 |
+| `totalCostUSD` | `cost-state` | The session's cost in dollars | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `hasUnknownModelCost` | `cost-state` | A model answered that Claude Code had no price for, so `totalCostUSD` is short. True on 6 of 377 | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `modelUsage` | `cost-state` | The same total by model: its tokens of each kind and its `costUSD` | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `totalAPIDuration` | `cost-state` | Milliseconds spent waiting on the API, retries included. Requests that overlapped each count in full | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `totalAPIDurationWithoutRetries` | `cost-state` | The same without the attempts that failed | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `totalToolDuration` | `cost-state` | Milliseconds spent running tools | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `totalDuration` | `cost-state` | Milliseconds the session was open | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `startTime` | `cost-state` | When the session began, in milliseconds since the epoch | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `totalLinesAdded` | `cost-state` | Lines the session's edits added | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
+| `totalLinesRemoved` | `cost-state` | Lines the session's edits removed | `tests/extract/fixtures/interrupted/`, CC 2.1.346 |
 <!-- aigarden:end -->

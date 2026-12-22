@@ -20,6 +20,7 @@ from hyphae.extract.records.blocks import (
 )
 from hyphae.extract.records.evidence import (
     DISK_CENSUS,
+    INTERRUPTED,
     MODEL_CALLS,
     OFFLOAD,
     PARALLEL_TOOLS,
@@ -72,7 +73,14 @@ class Usage(Described):
     ]
     output_tokens: Annotated[
         int | None,
-        Field(default=None, description="Tokens the model generated"),
+        Field(
+            default=None,
+            description=(
+                "Tokens the model generated. Where `stop_reason` is null the record was written "
+                "before the reply finished, and holds the count so far: about 36,000 subagent "
+                "replies from June to October 2026 (scanned 2026-12-22)"
+            ),
+        ),
         Cited(SPINE, "2.1.221"),
     ]
     cache_read_input_tokens: Annotated[
@@ -271,7 +279,13 @@ class AssistantMessage(Message):
     ]
     stop_reason: Annotated[
         str | None,
-        Field(default=None, description="Why generation stopped, such as `tool_use` or `end_turn`"),
+        Field(
+            default=None,
+            description=(
+                "Why generation stopped, such as `tool_use` or `end_turn`. Null when the record "
+                "was written before the reply finished"
+            ),
+        ),
         Cited(SPINE, "2.1.221"),
     ]
     usage: Annotated[
@@ -376,7 +390,7 @@ class AssistantMessage(Message):
 class ToolUseResult(Described):
     """The structured report Claude Code wrote beside a tool's result block.
 
-    Only the two fields readers open are declared. The rest of the object is the tool's, one key
+    Only the fields readers open are declared. The rest of the object is the tool's, one key
     set per tool and open once an MCP tool writes one, so a new key there is a tool changing its
     report rather than Claude Code changing the transcript.
     """
@@ -398,6 +412,17 @@ class ToolUseResult(Described):
             ),
         ),
         Cited(OFFLOAD, "2.1.220"),
+    ]
+    hiddenRunFailure: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description=(
+                "A Bash command failed inside a call that reported success, as a pipe hides: "
+                "`tests` when it was a test run, else `other`. `is_error` stays false"
+            ),
+        ),
+        Cited(INTERRUPTED, "2.1.346"),
     ]
     runId: Annotated[
         str | None,

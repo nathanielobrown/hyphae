@@ -257,6 +257,8 @@ def _root_span(
             "claude_code.session.active_ms": session.active_ms,
             "claude_code.session.continues_session_id": session.continues_session_id,
             "claude_code.session.continues_via": session.continues_via,
+            # Claude Code's own total, which our per-call costs can fall short of.
+            "claude_code.session.reported_cost_usd": session.reported_cost_usd,
             # The recorded end, which the span's own end may have stretched past.
             "claude_code.session.ended_at": session.ended_at.isoformat(),
             "hyphae.extractor": trace.extractor,
@@ -302,6 +304,8 @@ def _turn_span(session: Session, turn: Turn, text: TextPolicy) -> trace_pb2.Span
             "claude_code.turn.index": turn.index,
             "claude_code.source": turn.source,
             "claude_code.turn.origin": turn.origin,
+            # A person stopped it before the model finished.
+            "claude_code.turn.interrupted": turn.interrupted or None,
             # The command's name only — its arguments are user-typed text.
             "claude_code.turn.command_name": turn.command_name,
             "claude_code.turn.prompt": _text(text, turn.prompt),
@@ -382,6 +386,8 @@ def _tool_span(session: Session, call: ToolCall, text: TextPolicy) -> trace_pb2.
             "claude_code.tool_call.permission_reason": call.permission_reason,
             # Set where the call was refused, which `is_error` alone cannot say.
             "claude_code.tool_call.denial_kind": call.denial_kind,
+            # What failed inside a command that exited clean, so `is_error` is unset.
+            "claude_code.tool_call.hidden_failure": call.hidden_failure,
             # The archived file the output went to, which stays local.
             "claude_code.tool_call.offload_file": call.offload_file,
             "hyphae.incomplete": call.ended_at is None or None,

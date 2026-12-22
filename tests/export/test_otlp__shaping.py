@@ -11,6 +11,7 @@ from dataclasses import replace
 import pytest
 
 from hyphae.export.otlp import SpanKey, TimelessRunError, UnparentedCallError, session_spans
+from hyphae.extract.claude_code import ClaudeCodeExtractor
 from hyphae.models.trace import SessionTrace
 from tests.conftest import (
     BYREF_FORK,
@@ -32,6 +33,7 @@ from tests.conftest import (
 )
 from tests.export.conftest import any_value, attributes, digest, nanos, one
 from tests.extract.test_claude_code__compactions import BILLED
+from tests.fragments import INTERRUPTED, fragment
 
 # `spine/`'s `Agent` call that spawned `SPINE_RUN`, and the model call that issued it.
 SPINE_SPAWN = "toolu_015dP3eMe5GZn7BzFipupZwS"
@@ -546,3 +548,29 @@ def test_gen_ai_attributes_ride_every_chat_span(fixture_trace: TraceFactory) -> 
         "claude_code.api_call.cost_usd": call.cost_usd,
         "logfire.msg": "chat claude-fable-5",
     }
+
+
+def test_what_no_flag_says_rides_the_span_it_is_about() -> None:
+    """A stop, a failure under a zero exit, and Claude Code's own total are attributes, and a
+    span they do not describe carries none of them."""
+    trace = ClaudeCodeExtractor().extract(fragment("interrupted", INTERRUPTED))
+    spans = session_spans(trace)
+
+    def said(key: SpanKey, name: str, *ids: str) -> list[object]:
+        return [
+            attributes(one(spans, digest(INTERRUPTED, key, MAIN, row))).get(f"claude_code.{name}")
+            for row in ids
+        ]
+
+    root = attributes(one(spans, digest(INTERRUPTED, SpanKey.session, "", INTERRUPTED)))
+    assert root["claude_code.session.reported_cost_usd"] == trace.session.reported_cost_usd
+    # The person stopped the second of three turns.
+    turns = [turn.id for turn in trace.turns if turn.source == MAIN]
+    assert said(SpanKey.turn, "turn.interrupted", *turns) == [None, True, None]
+    # One command's test run failed, and the other passed.
+    assert said(
+        SpanKey.tool_call,
+        "tool_call.hidden_failure",
+        "toolu_01KfezMRg9ra3dDUpWomKRW8",
+        "toolu_01TsxCKik7GdkSWom6AbRxqr",
+    ) == ["tests", None]

@@ -56,6 +56,8 @@ class SessionFacts(NamedTuple):
     compactions: int
     cost_usd: float | None
     unpriced_api_calls: int
+    # Claude Code's own total, which a reader checks ours against.
+    reported_cost_usd: float | None
     output_tokens: int
     # The one list among the facts, and the pull requests the session's commands touched. Each
     # grows with the session, so the query cuts it and says how many it left: a pane is the one
@@ -79,6 +81,7 @@ class TurnFacts(NamedTuple):
     turn_index: int
     origin: str | None
     started_at: dt.datetime | None
+    interrupted: bool
     replayed: bool
     api_calls: int
     tool_calls: int
@@ -147,6 +150,7 @@ class ToolFacts(NamedTuple):
     permission_source: str | None
     permission_reason: str | None
     denial_kind: str | None
+    hidden_failure: str | None
     started_at: dt.datetime | None
     wall_ms: int | None
     offload_file: str | None

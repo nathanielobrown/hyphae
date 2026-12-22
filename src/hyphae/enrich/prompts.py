@@ -25,7 +25,7 @@ from hyphae.models.items import (
     ToolCallRow,
     TurnItem,
 )
-from hyphae.models.prompt import unwrap_teammate
+from hyphae.models.prompt import TASK_NOTICE_TAG, unwrap_teammate
 from hyphae.models.trace import Sender
 
 
@@ -164,7 +164,13 @@ def render_turn(item: TurnItem, budgets: Budgets) -> str:
         head += ["## Command", " ".join(filter(None, (item.command_name, item.command_args)))]
         head += ["", _command_result_block(item.command_result, budgets)]
     else:
-        head += ["## Prompt", _cap(item.prompt, budgets.prompt)]
+        # A background task's notice that woke the session is capped like one heard mid-turn.
+        prompt = (
+            _each_notice(item.prompt, budgets.task_notice)
+            if item.prompt.startswith(TASK_NOTICE_TAG)
+            else _cap(item.prompt, budgets.prompt)
+        )
+        head += ["## Prompt", prompt]
     lines = _heard_lines(item.heard, budgets)
     for call in item.api_calls:
         lines += ["", "## Response"]
@@ -174,7 +180,8 @@ def render_turn(item: TurnItem, budgets: Budgets) -> str:
         lines += [_tool_line(tool, budgets) for tool in call.tool_calls]
     # In the elidable sequence, not the head: `_fit` protects both of its ends, so the line
     # survives elision without spending head budget a long turn needs.
-    lines += ["", _ended_line(item.api_calls)]
+    ended = "## Ended: interrupted by the person" if item.interrupted else None
+    lines += ["", ended or _ended_line(item.api_calls)]
     return _fit("\n".join(head), lines, budgets.total)
 
 
@@ -231,9 +238,6 @@ def render_session(item: SessionItem, budgets: Budgets) -> str:
 # conversation they answer is not in its transcript.
 _CONTINUATION = "This run continues a conversation another transcript holds; its task is not here."
 
-# What opens each notice in a task's message; a message can batch several.
-_NOTICE_TAG = "<task-notification>"
-
 # Who sent a message the turn heard while it ran, in the words the model reads it under.
 _HEARD_FROM = {
     Sender.PERSON: "## Mid-turn message from the person",
@@ -261,10 +265,10 @@ def _heard_lines(heard: Sequence[HeardRow], budgets: Budgets) -> list[str]:
 def _each_notice(text: str, limit: int) -> str:
     """A task's message with every notice it batches capped on its own, so each keeps the
     status its tags open on; the whitespace between notices is kept as recorded."""
-    head, *notices = text.split(_NOTICE_TAG)
+    head, *notices = text.split(TASK_NOTICE_TAG)
     capped = []
     for notice in notices:
-        whole = _NOTICE_TAG + notice
+        whole = TASK_NOTICE_TAG + notice
         kept = whole.rstrip()
         capped.append(_cap(kept, limit) + whole[len(kept) :])
     return _cap(head, limit) + "".join(capped)

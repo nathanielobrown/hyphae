@@ -223,6 +223,8 @@ def _status(call: ToolCall) -> tuple[tuple[str, str], ...]:
     """Whether the call failed or was never allowed to run, which its output alone can blur."""
     if call.denial_kind is not None:
         return (("status", f"refused: {call.denial_kind}"),)
+    if call.hidden_failure is not None:
+        return (("status", f"exited clean, but failed: {call.hidden_failure}"),)
     return (("status", "error"),) if call.is_error else ()
 
 

@@ -28,8 +28,8 @@ from tests.conftest import (
     build_store,
 )
 from tests.digest.conftest import Hp
-from tests.extract.conftest import FRAGMENTS
 from tests.extract.test_claude_code__compactions import BILLED
+from tests.fragments import FRAGMENTS
 
 
 def headings(markdown: str) -> list[str]:
@@ -326,3 +326,21 @@ def test_a_refused_call_says_so_rather_than_that_it_failed(tmp_path: Path, hp: H
     out = hp("digest", transcript.stem, "--db", str(path)).out
     assert "output · status: refused: automode-blocked\n" in out
     assert "status: error" not in out
+
+
+def test_a_digest_says_what_stopped_and_what_failed_quietly(tmp_path: Path, hp: Hp) -> None:
+    """A reviewer reads a stop, a failure under a zero exit and Claude Code's own total off the
+    digest, since no reply and no exit status says any of them."""
+    [transcript] = (FRAGMENTS / "interrupted").glob("*.jsonl")
+    path = tmp_path / "traces.duckdb"
+    build_store(path, [transcript])
+    out = hp("digest", transcript.stem, "--db", str(path)).out
+    # The last total Claude Code wrote stands under what this thread's own calls came to.
+    assert "- Claude Code's session total: $8.67\n" in out
+    # The turn a background agent's notice opened is the notice, and says when it was stopped...
+    [heading] = re.findall(r"^## T2 .*$", out, re.MULTILINE)
+    assert heading == ("## T2 · started: 2026-12-14 16:53:28Z · interrupted: 2026-12-14 17:04:21Z")
+    # ...while neither turn beside it was.
+    assert out.count("interrupted:") == 1
+    # The passing command whose tests failed is not an error, and is not a pass.
+    assert "output · status: exited clean, but failed: tests\n" in out

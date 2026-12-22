@@ -28,6 +28,7 @@ from hyphae.extract.records.blocks import ToolResultBlock
 from hyphae.extract.records.bookkeeping import (
     AgentNameRecord,
     AiTitleRecord,
+    CostStateRecord,
     CustomTitleRecord,
     DerivedFromRecord,
     ForkContextRefRecord,
@@ -175,11 +176,17 @@ def session_of(lines: list[Line], session_id: str, transcript: Path) -> Session:
     sited = (line.record for line in lines if isinstance(line.record, SessionContext))
     context = next((record for record in sited if record.cwd is not None), None)
     moments = [t for t in (timestamp_of(line.record) for line in lines) if t is not None]
-    active_ms = sum(
+    active = [
         required(line.record.durationMs, line, session_id, "durationMs")
         for line in lines
         if isinstance(line.record, TurnDurationRecord)
-    )
+    ]
+    # A running total, so the last is the session's.
+    costs = [
+        required(line.record.totalCostUSD, line, session_id, "totalCostUSD")
+        for line in lines
+        if isinstance(line.record, CostStateRecord)
+    ]
     custom_title = _last_of(lines, CustomTitleRecord)
     ai_title = _last_of(lines, AiTitleRecord)
     agent_name = _last_of(lines, AgentNameRecord)
@@ -196,7 +203,7 @@ def session_of(lines: list[Line], session_id: str, transcript: Path) -> Session:
         entrypoint=context.entrypoint if context else None,
         started_at=min(moments) if moments else None,
         ended_at=max(moments) if moments else None,
-        active_ms=active_ms,
+        active_ms=sum(active) if active else None,
         transcript_path=str(transcript),
         # Claude Code appends a fresh title record on every rename, so the last one is the
         # name the session ended up with. Both spellings are current; 13 of the 398 titled
@@ -206,6 +213,7 @@ def session_of(lines: list[Line], session_id: str, transcript: Path) -> Session:
         agent_name=agent_name.agentName if agent_name else None,
         continues_session_id=earlier[-1].id if earlier else None,
         continues_via=earlier[-1].via if earlier else None,
+        reported_cost_usd=costs[-1] if costs else None,
     )
 
 

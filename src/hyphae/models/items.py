@@ -146,6 +146,8 @@ class TurnItem(Item):
     # What the turn heard while it ran, in transcript order, never a fork's replayed copy.
     heard: tuple[HeardRow, ...]
     api_calls: tuple[ApiCallRow, ...]
+    # A person stopped it before the model finished, which no stop reason says.
+    interrupted: bool
 
     @property
     @override

@@ -73,6 +73,7 @@ def test_a_tool_call_carries_its_result(fixture_source: SourceFactory):
         permission_source=None,
         permission_reason=None,
         denial_kind=None,
+        hidden_failure=None,
         replayed=False,
     )
 
@@ -137,6 +138,7 @@ def test_calls_issued_in_one_record_keep_their_measured_start(fixture_source: So
         permission_source=None,
         permission_reason=None,
         denial_kind=None,
+        hidden_failure=None,
         replayed=False,
     )
     # ...and its sibling shares that start and that measured flag...
@@ -195,6 +197,7 @@ def test_a_server_side_tool_call_is_a_call_like_any_other(fixture_source: Source
         permission_source=None,
         permission_reason=None,
         denial_kind=None,
+        hidden_failure=None,
         replayed=False,
     )
 

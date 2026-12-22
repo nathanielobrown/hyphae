@@ -36,6 +36,8 @@ LABELS: dict[str, str] = {
     "stopped_by_user": "Stopped by user",
     # What started a turn: a person, another session, a schedule.
     "origin": "Started by",
+    # A person stopped the turn before the model finished it.
+    "interrupted": "Interrupted",
     # When it ran and for how long. Both spans print as a duration, so neither label names the
     # milliseconds the column holds.
     "started_at": "Started",
@@ -55,6 +57,8 @@ LABELS: dict[str, str] = {
     # What it cost, and how much of that our price table could not price.
     "cost_usd": "Cost",
     "unpriced_api_calls": "Unpriced calls",
+    # What Claude Code counted for itself, which includes requests no transcript records.
+    "reported_cost_usd": "Claude Code's total",
     "input_tokens": "Input tokens",
     "output_tokens": "Output tokens",
     # The share of the output that was thinking, and how long it took.
@@ -76,6 +80,8 @@ LABELS: dict[str, str] = {
     "incomplete": "Incomplete",
     # Who settled whether a tool call could run, on what grounds, and why it was refused.
     "denial_kind": "Refused",
+    # What failed inside a command that still exited clean, such as a piped test run.
+    "hidden_failure": "Hidden failure",
     "permission_source": "Permission from",
     "permission_reason": "Permission by",
     # A replayed turn is one a resume re-read, not one the model answered again.

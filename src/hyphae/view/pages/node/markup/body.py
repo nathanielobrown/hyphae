@@ -165,6 +165,9 @@ def _session(*, facts: SessionFacts) -> Html:
                     # Beside the cost rather than folded into it: a total missing calls our
                     # price table could not price is not what the node cost.
                     _fact("unpriced_api_calls", fmt.count(facts.unpriced_api_calls)),
+                    _fact("reported_cost_usd", fmt.money(facts.reported_cost_usd))
+                    if facts.reported_cost_usd is not None
+                    else None,
                     _fact("output_tokens", fmt.count(facts.output_tokens)),
                     _skills(facts=facts),
                 ]
@@ -241,6 +244,9 @@ def _turn(*, facts: TurnFacts) -> Html:
                     _fact("turn_index", fmt.count(facts.turn_index)),
                     _fact("origin", facts.origin) if facts.origin else None,
                     _fact("started_at", fmt.clock(facts.started_at)),
+                    _fact("interrupted", fmt.flag(facts.interrupted))
+                    if facts.interrupted
+                    else None,
                     _fact("replayed", fmt.flag(facts.replayed)),
                     _fact("api_calls", fmt.count(facts.api_calls)),
                     _fact("tool_calls", fmt.count(facts.tool_calls)),
@@ -326,6 +332,7 @@ def _tool(*, facts: ToolFacts, suffix: str) -> Html:
                     _fact("server_side", fmt.flag(facts.server_side)),
                     _fact("is_error", fmt.flag(facts.is_error)),
                     _fact("incomplete", fmt.flag(facts.incomplete)),
+                    _fact("hidden_failure", facts.hidden_failure) if facts.hidden_failure else None,
                     _fact("denial_kind", facts.denial_kind) if facts.denial_kind else None,
                     _fact("permission_source", facts.permission_source)
                     if facts.permission_source

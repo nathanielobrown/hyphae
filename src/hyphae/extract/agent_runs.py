@@ -69,9 +69,10 @@ def agent_runs(
                 parent_agent_id=meta.parentAgentId,
                 tool_use_id=tool_use_id,
                 agent_type=meta.agentType,
-                # Both absent when the caller named none.
+                # Absent when the caller gave none.
                 brief=meta.description,
-                model=meta.model,
+                # A meta that says the caller named none fills in the model the run got.
+                model=None if meta.modelNotNamed else meta.model,
                 workflow_id=agent.workflow_id,
                 # Absent on one meta of the 2764 on this machine, a 2.1.186 session.
                 spawn_depth=meta.spawnDepth,

@@ -147,6 +147,8 @@ class SessionHeader(SessionFigures):
     continues_session_id: str | None
     continues_via: str | None
     continues_held: bool
+    # Claude Code's own running total when it last wrote one; None where it never did.
+    reported_cost_usd: float | None
     ended_at: dt.datetime | None
     pr_urls: list[str]
     pr_urls_cut: int

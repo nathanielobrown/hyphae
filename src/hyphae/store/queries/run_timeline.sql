@@ -27,6 +27,8 @@ SELECT
     -- character past it: they reach a reader through a children log's row, which cuts them
     -- again at that width and marks whichever of them the extra character says went on.
     cut(t.prompt, $log_chars) AS prompt,
+    -- And the sentence inside it where a background task's notice opened the turn.
+    cut(notice_summary(t.prompt), $log_chars) AS notice,
     -- A slash turn's heading shows the command it ran and what followed it *instead of*
     -- the prompt, which still holds the `<command-…>` tags Claude Code wrapped it in.
     -- Cut like the prompt: a command is named by whoever wrote the file defining it,

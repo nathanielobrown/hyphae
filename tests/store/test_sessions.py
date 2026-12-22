@@ -181,6 +181,7 @@ def test_the_spine_sessions_header(repository: SessionRepository) -> None:
         continues_session_id=None,
         continues_via=None,
         continues_held=False,
+        reported_cost_usd=None,
         started_at=dt.datetime(2026, 7, 6, 19, 10, 55, 881000, tzinfo=dt.UTC),
         ended_at=dt.datetime(2026, 8, 6, 18, 41, 14, 84000, tzinfo=dt.UTC),
         wall_ms=2676618203,

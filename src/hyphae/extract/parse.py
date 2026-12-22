@@ -12,6 +12,7 @@ session that proved it (`docs/schema.md`).
 """
 
 import json
+import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -25,7 +26,9 @@ from hyphae.extract.records.assistant import AssistantRecord
 from hyphae.extract.records.blocks import (
     AdvisorToolResultBlock,
     Block,
+    DocumentResult,
     FallbackBlock,
+    ImageResult,
     ResultPart,
     ServerToolUseBlock,
     TextBlock,
@@ -34,7 +37,7 @@ from hyphae.extract.records.blocks import (
     ToolResultBlock,
     ToolUseBlock,
 )
-from hyphae.extract.records.bookkeeping import CallStartedRecord
+from hyphae.extract.records.bookkeeping import ApiRequestRecord, CallStartedRecord
 from hyphae.extract.records.messages import AssistantMessage, ToolUseResult
 from hyphae.extract.records.registry import AdvisorResult
 from hyphae.extract.records.user import UserRecord
@@ -42,6 +45,14 @@ from hyphae.extract.spending import spending_of
 from hyphae.extract.transcript import Line, required, required_timestamp, timestamp_of
 from hyphae.models.trace import ApiCall, Compaction, Interjection, ToolCall, Turn
 from hyphae.pricing import SYNTHETIC_MODEL
+
+# How a result opens when Claude Code wrote the rest of it to a file.
+_OFFLOADED = re.compile(
+    r"<persisted-output>\nOutput too large \([^)\n]*\)\. [^\n]*saved to: ([^\n]+)"
+)
+
+# What stands in a result's text for a part that has none.
+_WORDLESS: dict[type[ResultPart], str] = {ImageResult: "[image]", DocumentResult: "[document]"}
 
 
 class Parsed(NamedTuple):
@@ -66,6 +77,7 @@ class _Result:
     permission_source: str | None
     permission_reason: str | None
     denial_kind: str | None
+    hidden_failure: str | None
 
 
 class _Chunk(NamedTuple):
@@ -144,6 +156,11 @@ def _api_calls(
     messages in the corpus span several records, so grouping is not optional.
     """
     at_uuid = {line.uuid: line for line in lines if line.uuid}
+    sent = {
+        required(line.record.id, line, session_id, "id"): required_timestamp(line, session_id)
+        for line in lines
+        if isinstance(line.record, ApiRequestRecord)
+    }
     chunks: dict[str, list[_Chunk]] = {}
     for chunk in _replies(lines, session_id):
         chunks.setdefault(chunk.call_id, []).append(chunk)
@@ -177,7 +194,14 @@ def _api_calls(
                 # Present only while a skill was driving.
                 attribution_skill=last.record.attributionSkill,
                 request_id=last.record.requestId,
-                started_at=required_timestamp(answered or first.line, session_id),
+                # A reply whose request was not recorded began, as far as the file says, when
+                # what it answers was written. A resume can date that record after the reply.
+                started_at=sent.get(first.record.requestRef or "")
+                or min(
+                    required_timestamp(line, session_id)
+                    for line in (answered, first.line)
+                    if line is not None
+                ),
                 ended_at=required_timestamp(last.line, session_id),
                 input_tokens=tokens.input,
                 output_tokens=tokens.output,
@@ -272,6 +296,7 @@ def _tool_calls(
                 permission_source=result.permission_source if result else None,
                 permission_reason=result.permission_reason if result else None,
                 denial_kind=result.denial_kind if result else None,
+                hidden_failure=result.hidden_failure if result else None,
                 # The issuing record decides: a fork copies the call and its answer together.
                 replayed=chunk.line.line_no in replayed,
             )
@@ -304,17 +329,17 @@ def _tool_results(lines: list[Line], session_id: str) -> dict[str, _Result]:
         message = required(record.message, line, session_id, "message")
         if not isinstance(message.content, list):
             continue
-        # Present on tool-result records only, and a string or a list on a few older ones,
-        # which carry no offload pointer.
-        details = record.toolUseResult
-        path = details.persistedOutputPath if isinstance(details, ToolUseResult) else None
+        # Present on tool-result records only, and a string or a list on some.
+        details = record.toolUseResult if isinstance(record.toolUseResult, ToolUseResult) else None
         decision = record.permissionDecision
         for block in message.content:
             if not isinstance(block, ToolResultBlock):
                 continue
             answered = required(block.tool_use_id, line, session_id, "tool_result.tool_use_id")
+            text = _result_text(required(block.content, line, session_id, "tool_result.content"))
+            path = (details.persistedOutputPath if details else None) or _offloaded_to(text)
             results[answered] = _Result(
-                text=_result_text(required(block.content, line, session_id, "tool_result.content")),
+                text=text,
                 # Absent on most results — absence means the tool succeeded.
                 is_error=bool(block.is_error),
                 offload_file=PurePath(path).name if path else None,
@@ -322,6 +347,7 @@ def _tool_results(lines: list[Line], session_id: str) -> dict[str, _Result]:
                 permission_source=decision.source if decision else None,
                 permission_reason=decision.reasonType if decision else None,
                 denial_kind=record.toolDenialKind,
+                hidden_failure=details.hiddenRunFailure if details else None,
             )
     return results
 
@@ -354,20 +380,35 @@ def _advisor_results(lines: list[Line], session_id: str) -> dict[str, _Result]:
                 permission_source=None,
                 permission_reason=None,
                 denial_kind=None,
+                hidden_failure=None,
             )
     return results
+
+
+def _offloaded_to(text: str) -> str | None:
+    """The path a result's own words give for output Claude Code wrote to a file.
+
+    An MCP tool's result and a subagent's say it nowhere else: neither carries the
+    `persistedOutputPath` the main thread's local tools do.
+    """
+    said = _OFFLOADED.match(text)
+    return said[1] if said else None
 
 
 def _result_text(content: str | Sequence[ResultPart]) -> str:
     """A result flattened to text, whether it was recorded as a string or as blocks.
 
-    Only a `text` part carries words; an image and a tool reference carry none. A part of an
-    unregistered kind never reaches here either — the union `ToolResultBlock.content` declares
-    is what a block-form result validates against.
+    A part with no words leaves a mark saying what it was, so an image does not read as a tool
+    that returned nothing. A tool reference names a tool the model may now call, and adds none.
+    A part of an unregistered kind never reaches here — the union `ToolResultBlock.content`
+    declares is what a block-form result validates against.
     """
     if isinstance(content, str):
         return content
-    return "".join(part.text or "" for part in content if isinstance(part, TextResult))
+    return "".join(
+        (part.text or "") if isinstance(part, TextResult) else _WORDLESS.get(type(part), "")
+        for part in content
+    )
 
 
 def _blocks[B: Block](

@@ -13,7 +13,9 @@ from hyphae.extract.records.base import Record, SessionContext
 from hyphae.extract.records.bookkeeping import (
     AgentNameRecord,
     AiTitleRecord,
+    ApiRequestRecord,
     CallStartedRecord,
+    CostStateRecord,
     CustomTitleRecord,
     DerivedFromRecord,
     ForkContextRefRecord,
@@ -71,6 +73,8 @@ RECORD_MODELS: tuple[type[Record], ...] = (
     ForkContextRefRecord,
     CallStartedRecord,
     DerivedFromRecord,
+    ApiRequestRecord,
+    CostStateRecord,
 )
 
 

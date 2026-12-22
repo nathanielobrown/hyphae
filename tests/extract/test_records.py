@@ -276,10 +276,14 @@ def described_models() -> Iterator[type[evidence.Described]]:
 
 def test_an_opaque_model_declares_only_the_fields_a_reader_opens() -> None:
     # The other half of opacity: because the walk stops, a field written here is never checked
-    # against a recording by the corpus leaf, so the two the readers open are the two that may be
-    # here. `toolUseResult` carries around 39 keys across the fixtures; the model claims two, and
-    # the citation leaves above prove both against the fixture each names.
-    assert set(messages.ToolUseResult.model_fields) == {"persistedOutputPath", "runId"}
+    # against a recording by the corpus leaf, so the ones the readers open are the ones that may
+    # be here. `toolUseResult` carries around 39 keys across the fixtures; the model claims three,
+    # and the citation leaves above prove each against the fixture it names.
+    assert set(messages.ToolUseResult.model_fields) == {
+        "persistedOutputPath",
+        "runId",
+        "hiddenRunFailure",
+    }
 
 
 @pytest.mark.parametrize(

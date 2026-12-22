@@ -217,6 +217,17 @@ class CompactMetadata(Described):
         ),
         Cited(scan=DISK_CENSUS),
     ]
+    preCompactNoAgentMessagedLast: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=(
+                "By its name, that the last message before the compaction was no other agent's. "
+                "Recorded only as true, in subagent transcripts from `2.1.355`"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
 
 
 class CompactBoundaryRecord(SystemRecord):

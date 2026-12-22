@@ -69,10 +69,12 @@ class AssistantRecord(SessionContext):
             default=None,
             description=(
                 "The reply is Claude Code's own report of an API error rather than the model's. "
-                "Recorded once, as false, so the true shape is unrecorded"
+                "It is false on the other `<synthetic>` reply, the `No response requested.` that "
+                "fills an unanswered prompt when a session is reopened"
             ),
         ),
-        Cited(SPINE, "2.1.201"),
+        Cited(SPINE, "2.1.201", note="false"),
+        Cited(scan=CENSUS, note="true"),
     ]
     error: Annotated[
         str | None,
@@ -247,8 +249,8 @@ class AssistantRecord(SessionContext):
         Field(
             default=None,
             description=(
-                "A uuid Claude Code gives the request, repeated on each of the reply's records. "
-                "`requestId` is the API's own"
+                "The `id` of the `api-request` the reply answers, repeated on each of the reply's "
+                "records. `requestId` is the API's own"
             ),
         ),
         Cited(scan=DISK_CENSUS),

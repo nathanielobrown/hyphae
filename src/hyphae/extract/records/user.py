@@ -208,9 +208,8 @@ class UserRecord(SessionContext, MetaFlagged, ToolAnswer):
         Field(
             default=None,
             description=(
-                "Where the turn sits in the session, as a `promptIndex` and a `turnIndex`. Claude "
-                "Code counts a task's notice as a turn and hyphae does not, so neither is a "
-                "`Turn.index`"
+                "Where the turn sits in the session, as a `promptIndex` and a `turnIndex`. A "
+                "task's notice advances only the second"
             ),
         ),
         Cited(scan=DISK_CENSUS),

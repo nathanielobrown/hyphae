@@ -22,8 +22,8 @@ from tests.conftest import (
     build_store,
     fixture_transcripts,
 )
-from tests.extract.conftest import FRAGMENTS
 from tests.extract.test_claude_code__compactions import BILLED
+from tests.fragments import FRAGMENTS, INTERRUPTED
 from tests.view.conftest import badges, fields, money, one, planter
 from tests.view.pages.node.test_numbers import popover
 
@@ -31,6 +31,8 @@ from tests.view.pages.node.test_numbers import popover
 CONTINUED, CLEARED = "420286b1-9554-4c15-814e-94a1f6d1ca0d", "0ce8fbec-04dd-4fdf-b96f-c8891e6c01c4"
 # The session whose one agent run the person stopped.
 STOPPING, STOPPED_RUN = "3d92db9e-7386-4197-986a-e72ac4d6df74", "a4cd32e6ac135f77c"
+# The turn a background agent's notice opened and a person stopped.
+NOTICE_TURN = "532b49a6-1d0f-4ecd-9b5f-c8eb7b140967"
 # The compaction of `model_calls/`, and the agent run beside it.
 SUMMARY, BILLED_RUN = "2acec3c2-2a62-42fc-a67b-687cca771ec7", "a4da49012a0903e15"
 
@@ -41,10 +43,20 @@ CASES = {
         f"/session/{SPINE}",
         {"continues_session_id": CLEARED, "continues_via": "clear"},
     ),
+    "session total": (
+        f"/session/{INTERRUPTED}",
+        f"/session/{SPINE}",
+        {"reported_cost_usd": "$8.67"},
+    ),
     "turn": (
         f"/session/{BILLED}/thread/main/turn/109b325c-54b6-4b3c-ba1c-8adeec0d2464",
         f"/session/{SPINE}/thread/main/turn/{{turn}}",
         {"origin": "sdk"},
+    ),
+    "turn stopped": (
+        f"/session/{INTERRUPTED}/thread/main/turn/{NOTICE_TURN}",
+        f"/session/{SPINE}/thread/main/turn/{{turn}}",
+        {"origin": "task_notification", "interrupted": "True"},
     ),
     "run": (
         f"/session/{STOPPING}/run/{STOPPED_RUN}",
@@ -64,6 +76,11 @@ CASES = {
             "permission_source": "config",
             "permission_reason": "classifier",
         },
+    ),
+    "tool failed": (
+        f"/session/{INTERRUPTED}/thread/main/tool/toolu_01KfezMRg9ra3dDUpWomKRW8",
+        f"/session/{SPINE}/thread/main/tool/{{tool}}",
+        {"hidden_failure": "tests"},
     ),
     "compaction": (
         f"/session/{BILLED}/thread/main/compaction/{SUMMARY}",
@@ -90,6 +107,7 @@ def recorded_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
             *fixture_transcripts("model_calls", "spine", "compaction"),
             *(FRAGMENTS / "continued").glob("*.jsonl"),
             *(FRAGMENTS / "stopped").glob("*.jsonl"),
+            *(FRAGMENTS / "interrupted").glob("*.jsonl"),
         ],
     )
     return path
@@ -107,6 +125,8 @@ def test_a_pane_prints_what_was_recorded_and_no_line_for_what_was_not(
 ) -> None:
     """A new field is a line on the pane of a session that has it, and absent from one without."""
     new, old, expected = CASES[kind]
+    # A kind with two sessions' worth of fields has two cases, and the first word is the kind.
+    kind = kind.split(maxsplit=1)[0]
     # If a node of a session new enough to carry the fields is opened, its pane says them...
     printed = fields(recorded.get(new).text, "data-body", kind)
     assert {name: printed[name] for name in expected} == expected
@@ -186,3 +206,16 @@ def test_a_summarys_popover_says_what_it_cost(recorded: TestClient) -> None:
     """Pointing at the compaction's row says the price beside the window it gave back."""
     path = f"/session/{BILLED}/thread/{MAIN}/compaction/{SUMMARY}"
     assert popover(recorded, path, f"compaction:{SUMMARY}")["cost_usd"] == "$0.18"
+
+
+def test_a_turn_a_notice_opened_is_named_by_what_the_notice_says(recorded: TestClient) -> None:
+    """The prompt is markup Claude Code wrote to itself, so its summary is the title, on the
+    pane, on the NavTree row beside it and on the session's log of turns."""
+    page = recorded.get(f"/session/{INTERRUPTED}/thread/main/turn/{NOTICE_TURN}").text
+    log = recorded.get(f"/session/{INTERRUPTED}").text
+    # Redacted, but the frame around the agent's name is as recorded.
+    title = "Agent &#34;[redacted]&#34; finished"
+    assert f"<title>❯ {title}" in page
+    assert page.count(title) > 2
+    assert title in log
+    assert "&lt;task-notification" not in log

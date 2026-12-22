@@ -248,3 +248,12 @@ def test_a_run_its_caller_waited_for_is_not_in_the_background(fixture_source: So
     ).agent_runs
     assert (waited_for.background, waited_for.stopped_by_user) == (False, False)
     assert {run.background for run in trace(fixture_source, "spine", SPINE).agent_runs} == {None}
+
+
+def test_a_model_the_caller_did_not_name_is_not_one_it_asked_for(fixture_source: SourceFactory):
+    """The meta's `model` is what the run got, which its replies say already, unless the caller
+    named it. `modelNotNamed` tells the two apart."""
+    [inherited] = trace(
+        fixture_source, "model_calls", "1369ea8b-1046-4909-927a-1df8469c2ee9"
+    ).agent_runs
+    assert inherited.model is None

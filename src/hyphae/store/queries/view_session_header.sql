@@ -59,6 +59,8 @@ SELECT
         WHERE t.session_id = s.id AND t.is_error) AS tool_errors,
     round(r.cost_usd, 4) AS cost_usd,
     r.unpriced_api_calls,
+    -- What Claude Code itself had counted when it last wrote a total, beside our own sum.
+    round(s.reported_cost_usd, 4) AS reported_cost_usd,
     r.input_tokens,
     r.output_tokens,
     r.cache_read_tokens,

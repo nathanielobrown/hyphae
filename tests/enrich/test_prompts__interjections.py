@@ -6,14 +6,16 @@ heard every sender as `user` records. Split from `test_prompts.py` by topic, for
 the file budget.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 from hyphae.enrich.levels import LEVELS, render
 from hyphae.models.enrichment import Level
 from hyphae.models.trace import Sender
-from tests.conftest import RELAYED_RUN, SENDERS, SENDERS_RUN, enriching
+from tests.conftest import RELAYED_RUN, SENDERS, SENDERS_RUN, build_store, enriching
 from tests.enrich.conftest import AUDITOR_RUN, ORIGIN_RUN
-from tests.enrich.items import run, turn
+from tests.enrich.items import ended, run, turn
+from tests.fragments import FRAGMENTS
 from tests.redaction import padded
 from tests.view.plants import REWOUND, rewound
 
@@ -288,3 +290,20 @@ def test_a_replayed_message_renders_only_under_the_run_that_heard_it(mutable_db:
     # on the message, not only on the turn it belongs to.
     assert "## Mid-turn message from the person" not in spoken_into
     assert "## Mid-turn message from another agent\n[redacted]" in spoken_into
+
+
+def test_a_turn_a_notice_opened_is_cut_like_one_and_says_who_stopped_it(tmp_path: Path) -> None:
+    """The notice that woke a session gets a notice's width rather than a prompt's, and a turn
+    the person stopped does not read as a model that finished."""
+    path = tmp_path / "traces.duckdb"
+    [transcript] = (FRAGMENTS / "interrupted").glob("*.jsonl")
+    build_store(path, [transcript])
+    with enriching(path) as store:
+        [woken] = [item for item in store.turn_items() if item.interrupted]
+        # The recorded notice is redacted short, so its report is lengthened here past its cap.
+        long = woken.prompt.replace("</task-notification>", "x" * 1000 + "</task-notification>")
+        rendered = render(replace(woken, prompt=long))
+    prompt = rendered.split("## Prompt\n")[1].split("\n\n## ")[0]
+    assert prompt.startswith("<task-notification>")
+    assert len(prompt) == TURN_BUDGETS.task_notice
+    assert ended(rendered) == "## Ended: interrupted by the person"

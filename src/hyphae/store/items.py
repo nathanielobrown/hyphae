@@ -94,7 +94,7 @@ class ItemReader:
         """
         turns = self._select(
             f"""SELECT t.session_id, t.source, t.id, t."index", t.prompt,
-                       t.command_name, t.command_args
+                       t.command_name, t.command_args, t.interrupted
                 FROM live_turns t JOIN sessions s ON s.id = t.session_id
                 WHERE {_source_clause("t", main=True)}{_PROJECT_SCOPE}
                 ORDER BY t.session_id, t."index" """,
@@ -120,8 +120,18 @@ class ItemReader:
                 command_result=results.get((session_id, source, turn_id)),
                 heard=tuple(heard.get((session_id, source, turn_id), ())),
                 api_calls=tuple(by_turn.get((session_id, source, turn_id), ())),
+                interrupted=interrupted,
             )
-            for session_id, source, turn_id, index, prompt, command_name, command_args in turns
+            for (
+                session_id,
+                source,
+                turn_id,
+                index,
+                prompt,
+                command_name,
+                command_args,
+                interrupted,
+            ) in turns
         ]
 
     def _command_results(self, *, project: str | None) -> dict[tuple[str, str, str], str]:

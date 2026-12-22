@@ -46,6 +46,8 @@ The default export sends the structure of the work: span ids and times, project 
 
 The default omits transcript-derived text: prompts, command arguments, model responses and thinking, tool inputs and results, session titles, session agent names, subagent briefs, PR URLs, and repository names. PR links still become events on the session root, but those events contain only the PR number by default.
 
+A compaction span carries the tokens and dollars of the request that wrote its summary under `claude_code.compaction.*`, where Claude Code recorded one. A backend that sums spend from the model-call spans alone misses them. The root span carries [Claude Code's own total](store.md) as `claude_code.session.reported_cost_usd`; don't add it to the spans' costs.
+
 Each session becomes one trace. Its root span has children for turns, model calls, tool calls, subagent runs, and compactions. A tool call that starts a subagent becomes the subagent span rather than a second tool span. Rows copied into a fork emit no span because sending them would double-count the work. The tags an extract stamped on a session stay in the store: no span carries one, and `--include-text` does not add them ([the store guide](store.md)). Interjections stay there too: no span carries one, so a message sent mid-turn never ships.
 
 `session_spans()` in `src/hyphae/export/otlp.py` defines what ships. `tests/export/test_otlp__privacy.py` scans the raw request bytes for every excluded field.

@@ -66,6 +66,8 @@ GROUP BY ALL;
 
 So 180 of the 2,735 runs with a spawning call — 6.6% — have no ask to read, because a fan-out is launched once and the launcher is asked in other words. The one `Agent` run without a result is a run whose parent received nothing. No result in the store is JSON, so what comes back is prose.
 
+A background run's `result` is only a receipt that it was launched. What it answered reaches its caller later, in the task notice that says it ended ([reading a transcript](transcript-reading.md)). `agent_runs.background` tells the two apart where the run's meta says, and is NULL where it doesn't.
+
 Count runs, not calls. `tool_calls.id` is unique within a session, not across the store: the same query keyed on `id` alone counts 2,629 `Agent` rows, 74 of which belong to a session whose runs point at something else.
 
 *Evidence:* `tests/fixtures/spine/`, CC 2.1.221, contains an `Agent` call carrying a `prompt` and the result it returned; `tests/fixtures/workflow/`, CC 2.1.207, contains the `Workflow` call, whose input is a name and its arguments.

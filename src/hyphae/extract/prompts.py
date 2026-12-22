@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import NamedTuple
 
 from hyphae.extract.drift import Drift, DriftLog
+from hyphae.extract.records.assistant import AssistantRecord
 from hyphae.extract.records.attachments import (
     AttachmentRecord,
     Origin,
@@ -21,9 +22,12 @@ from hyphae.extract.records.attachments import (
 )
 from hyphae.extract.records.blocks import Block, TextBlock, ToolResultBlock
 from hyphae.extract.records.registry import ContentBlock, MachineTag, TurnTag
+from hyphae.extract.records.system import CompactBoundaryRecord
 from hyphae.extract.records.user import UserRecord
 from hyphae.extract.transcript import Line, required, required_timestamp, timestamp_of
+from hyphae.models.prompt import TASK_NOTICE_TAG
 from hyphae.models.trace import MAIN_SOURCE, Interjection, Sender, Turn, TurnOrigin
+from hyphae.pricing import SYNTHETIC_MODEL
 
 # A leading tag, with or without attributes: `<teammate-message teammate_id="...">` names
 # who sent it, so the name ends at whitespace as well as at the closing bracket.
@@ -55,8 +59,11 @@ _MID_TURN_LEADS = {
 }
 # A peer's message to an idle session: no turn was running to hear it, so it opens one.
 _IDLE_LEADS = frozenset({"Another Claude session sent a message:"})
-# Where a task's notice begins below the preamble, as a queued command's does.
-_TASK_NOTICE_TAG = "<task-notification>"
+# The whole of the record Claude Code writes when a person stops the model, or refuses the tool it
+# was about to run. It is shaped like a prompt and nobody typed it.
+_INTERRUPTS = frozenset(
+    {"[Request interrupted by user]", "[Request interrupted by user for tool use]"}
+)
 
 
 @dataclass(frozen=True)
@@ -74,12 +81,13 @@ def turns_of(
 ) -> tuple[list[Turn], dict[int, str | None]]:
     """The session's turns, and which turn each line belongs to.
 
-    A turn runs from its prompt until the next one, so its end is the latest timestamp
-    among the records in between — records are not written in timestamp order.
+    A turn holds every line from its prompt until the next one, but ends at the last of its work
+    (`_worked`): what Claude Code writes while it waits would stretch it over the wait.
     """
     turn_by_line: dict[int, str | None] = {}
     open_turn: str | None = None
     spans: dict[str, list[datetime]] = {}
+    interrupted: set[str] = set()
     turns: list[Turn] = []
     for line in lines:
         prompt = _prompt(line, session_id, source, drift)
@@ -99,15 +107,52 @@ def turns_of(
                     started_at=required_timestamp(line, session_id),
                     # Replaced below, once the turn's span is known.
                     ended_at=required_timestamp(line, session_id),
+                    interrupted=False,
                     replayed=line.line_no in replayed,
                 )
             )
         turn_by_line[line.line_no] = open_turn
+        if open_turn is None:
+            continue
+        stopped = _interrupts(line)
+        if stopped:
+            interrupted.add(open_turn)
         moment = timestamp_of(line.record)
-        if open_turn is not None and moment is not None:
+        # Records are not written in timestamp order, so the last of them need not be the latest.
+        if moment is not None and (stopped or prompt is not None or _worked(line)):
             spans[open_turn].append(moment)
     # Every span holds at least the prompt's own timestamp, which the loop above required.
-    return [replace(turn, ended_at=max(spans[turn.id])) for turn in turns], turn_by_line
+    return [
+        replace(turn, ended_at=max(spans[turn.id]), interrupted=turn.id in interrupted)
+        for turn in turns
+    ], turn_by_line
+
+
+def _worked(line: Line) -> bool:
+    """Whether a line is work its turn did: a reply, a tool's answer, or a compaction.
+
+    Not the placeholder Claude Code writes in the model's name when a session it left unanswered is
+    opened again, which can be days later. An API error's report is one the turn did wait for.
+    """
+    record = line.record
+    if isinstance(record, AssistantRecord):
+        model = record.message.model if record.message is not None else None
+        return model != SYNTHETIC_MODEL or bool(record.isApiErrorMessage)
+    if isinstance(record, UserRecord):
+        content = record.message.content if record.message is not None else None
+        return isinstance(content, list) and any(
+            isinstance(block, ToolResultBlock) for block in content
+        )
+    return isinstance(record, CompactBoundaryRecord)
+
+
+def _interrupts(line: Line) -> bool:
+    """Whether this record says the person stopped the turn."""
+    record = line.record
+    if not isinstance(record, UserRecord) or record.message is None:
+        return False
+    content = record.message.content
+    return isinstance(content, list) and _block_prompt(content) in _INTERRUPTS
 
 
 def _prompt(line: Line, session_id: str, source: str, drift: DriftLog) -> _Prompt | None:
@@ -132,7 +177,7 @@ def _prompt(line: Line, session_id: str, source: str, drift: DriftLog) -> _Promp
     content = required(message.content, line, session_id, "message.content")
     if isinstance(content, list):
         words = _block_prompt(content)
-        if words is None:
+        if words is None or words in _INTERRUPTS:
             return None
         if not any(isinstance(block, ToolResultBlock) for block in content):
             return _Prompt(text=words, command_name=None, command_args=None, origin=origin)
@@ -145,10 +190,12 @@ def _prompt(line: Line, session_id: str, source: str, drift: DriftLog) -> _Promp
         return _Prompt(text=content, command_name=None, command_args=None, origin=origin)
     match = _LEADING_TAG.match(text)
     tag = match.group(1) if match else None
-    if tag in MachineTag:
+    if tag in MachineTag and not (tag == _TASK_NOTICE and record.turnOrigin is not None):
+        # A task's notice that woke an idle session is the exception: it opens the turn Claude
+        # Code spends on it, and says so. Before 2.1.278 nothing did, so those stay unread.
         return None
     # A person can open on markup of their own, which says nothing about Claude Code's tags.
-    if tag is not None and tag not in TurnTag and not _typed(record):
+    if tag is not None and tag not in (*TurnTag, *MachineTag) and not _typed(record):
         drift.note(Drift.PROMPT_TAG, tag, session_id, line.line_no)
     return _Prompt(
         text=content,
@@ -303,9 +350,9 @@ def _relayed(
     sender = _SENDERS[expected]
     if sender is not Sender.TASK:
         return _Heard(sender, body)
-    at = body.find(_TASK_NOTICE_TAG)
+    at = body.find(TASK_NOTICE_TAG)
     if at < 0:
-        return unread(f"with no {_TASK_NOTICE_TAG}")
+        return unread(f"with no {TASK_NOTICE_TAG}")
     return _Heard(sender, body[at:])
 
 

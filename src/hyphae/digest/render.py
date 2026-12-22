@@ -19,7 +19,7 @@ from hyphae.digest.options import Caps, DigestOptions, OutputHandler, Outputs, S
 from hyphae.digest.tokens import Fragment, Kind, TokenReport
 from hyphae.digest.walk import Section, ToolItem, walk
 from hyphae.digest.writers import Block, Element, Summaries, write, write_header
-from hyphae.models.prompt import unwrap_teammate
+from hyphae.models.prompt import TASK_NOTICE_TAG, unwrap_teammate
 from hyphae.models.trace import (
     MAIN_SOURCE,
     AgentRun,
@@ -135,11 +135,13 @@ class _Renderer:
         seen: dict[tuple[str, str], str],
     ) -> Block:
         turn = section.turn
-        started = "outside any turn"
+        attributes = [("started", "outside any turn")]
         children: list[Block] = []
         if turn is not None:
-            started = _clock(turn.started_at)
-            body = prompt_blocks(_asked(turn), block_chars=self.options.caps.prompt_block_chars)
+            attributes = [("started", _clock(turn.started_at))]
+            if turn.interrupted:
+                attributes.append(("interrupted", _clock(turn.ended_at)))
+            body = self._asked(turn)
             children.append(Block(Element.PROMPT, Kind.PROMPT, body=body))
         for item in section.items:
             match item:
@@ -155,9 +157,21 @@ class _Renderer:
             Element.TURN,
             Kind.FRAMING,
             label=prefix + section.label,
-            attributes=(("started", started),),
+            attributes=tuple(attributes),
             children=tuple(children),
         )
+
+    def _asked(self, turn: Turn) -> Body:
+        """What opened the turn, as its sender would recognise it."""
+        caps = self.options.caps
+        if turn.command_name is not None:
+            asked = f"{turn.command_name} {turn.command_args or ''}".strip()
+        elif turn.prompt.startswith(TASK_NOTICE_TAG):
+            # A background task's report, cut the way one heard mid-turn is.
+            return middle_out(turn.prompt, chars=caps.agent_report_chars, handle=None)
+        else:
+            asked = unwrap_teammate(turn.prompt)
+        return prompt_blocks(asked, block_chars=caps.prompt_block_chars)
 
     def _reply(self, call: ApiCall) -> list[Block]:
         blocks: list[Block] = []
@@ -286,13 +300,6 @@ class _Renderer:
         )
 
 
-def _asked(turn: Turn) -> str:
-    """The prompt as its sender would recognise it, without the markup it was stored in."""
-    if turn.command_name is not None:
-        return f"{turn.command_name} {turn.command_args or ''}".strip()
-    return unwrap_teammate(turn.prompt)
-
-
 def _compaction(compaction: Compaction) -> Block:
     return Block(
         Element.COMPACTION,
@@ -329,8 +336,7 @@ def _facts(trace: SessionTrace, thread: str) -> list[tuple[str, str]]:
         duration = _duration(ended - began)
         if thread == MAIN_SOURCE:
             duration += " wall"
-            # Zero is a session whose turns recorded no duration, not one that sat idle.
-            if session.active_ms:
+            if session.active_ms is not None:
                 duration += f", {_duration(timedelta(milliseconds=session.active_ms))} active"
         facts.append(("duration", duration))
     # The summaries the thread's compactions wrote were billed to it too.
@@ -339,6 +345,9 @@ def _facts(trace: SessionTrace, thread: str) -> list[tuple[str, str]]:
     if unpriced := sum(call.cost_usd is None and not call.synthetic for call in calls):
         cost += f", excluding {unpriced:,} unpriced api calls"
     facts.append(("thread cost", cost))
+    if thread == MAIN_SOURCE and session.reported_cost_usd is not None:
+        # Every thread's requests, and the ones no transcript records.
+        facts.append(("Claude Code's session total", f"${session.reported_cost_usd:.2f}"))
     return facts
 
 

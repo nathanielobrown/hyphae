@@ -94,10 +94,10 @@ OLDEST_MIGRATABLE = min(MIGRATIONS) - 1
 
 # Every column version 12 added, by table.
 ADDED_AT_12 = {
-    "sessions": ("continues_session_id", "continues_via"),
-    "turns": ("origin",),
+    "sessions": ("continues_session_id", "continues_via", "reported_cost_usd"),
+    "turns": ("origin", "interrupted"),
     "api_calls": ("thinking_tokens", "thinking_ms"),
-    "tool_calls": ("permission_source", "permission_reason", "denial_kind"),
+    "tool_calls": ("permission_source", "permission_reason", "denial_kind", "hidden_failure"),
     "agent_runs": ("background", "stopped_by_user"),
     "compactions": (
         "model",
@@ -142,6 +142,9 @@ def old_store(path: Path, *traces: SessionTrace) -> dict[str, list[str]]:
         for table, columns in ADDED_AT_12.items():
             for column in columns:
                 aged.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+        # A session that reported no time at all was stored as one that worked for none.
+        aged.execute("UPDATE sessions SET active_ms = 0 WHERE active_ms IS NULL")
+        aged.execute("ALTER TABLE sessions ALTER COLUMN active_ms SET NOT NULL")
         aged.execute("UPDATE meta SET schema_version = ?", [OLDEST_MIGRATABLE])
     return shape(path)
 
@@ -280,6 +283,11 @@ def test_an_older_store_is_migrated_and_keeps_its_rows(db: Path, fixture_trace: 
     assert stored_rows(db, "SELECT DISTINCT background, stopped_by_user FROM agent_runs") == [
         (None, False)
     ]
+    # ...a session that stored no working time reads as unmeasured rather than idle, and no turn
+    # as one a person stopped...
+    assert stored_rows(db, "SELECT count(*) FROM sessions WHERE active_ms = 0") == [(0,)]
+    assert stored_rows(db, "SELECT count(*) > 0 FROM sessions WHERE active_ms IS NULL") == [(True,)]
+    assert stored_rows(db, "SELECT DISTINCT interrupted FROM turns") == [(False,)]
     # ...and the store stamped at the version this build writes.
     assert stored_rows(db, "SELECT schema_version FROM meta") == [(SCHEMA_VERSION,)]
     assert stamped_version(db) == SCHEMA_VERSION

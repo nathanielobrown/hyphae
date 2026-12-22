@@ -70,6 +70,8 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
         # what started a turn or how much of a reply was thinking.
         continues_session_id=None,
         continues_via=None,
+        # ...nor wrote a running total of its own.
+        reported_cost_usd=None,
     )
 
     # ...four of the eleven `user` records in its own transcript open a turn (its subagent's
@@ -87,6 +89,7 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             origin=None,
             started_at=at("2026-08-06T10:43:50.675"),
             ended_at=at("2026-08-06T10:43:50.675"),
+            interrupted=False,
             # ...none of them a replay, no transcript here having copied another's work...
             replayed=False,
         ),
@@ -101,7 +104,9 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             command_args="[redacted]",
             origin=None,
             started_at=at("2026-08-06T10:44:27.629"),
-            ended_at=at("2026-08-06T10:50:00.205"),
+            # ...ending with the last reply, not the `turn_duration` written after it...
+            ended_at=at("2026-08-06T10:47:54.500"),
+            interrupted=False,
             replayed=False,
         ),
         # ...a plain string prompt...
@@ -116,6 +121,7 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             origin=None,
             started_at=at("2026-08-06T18:40:38.883"),
             ended_at=at("2026-08-06T18:41:14.084"),
+            interrupted=False,
             replayed=False,
         ),
         # ...and one whose content is blocks rather than a string.
@@ -129,8 +135,10 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             command_args=None,
             origin=None,
             started_at=at("2026-07-31T19:39:58.872"),
-            # ...running to the last record the excerpt holds, a `pr-link`.
-            ended_at=at("2026-08-06T11:52:57.977"),
+            # ...over as soon as it began: the excerpt keeps no reply to it, and the `pr-link`
+            # under it is bookkeeping.
+            ended_at=at("2026-07-31T19:39:58.872"),
+            interrupted=False,
             replayed=False,
         ),
     ]

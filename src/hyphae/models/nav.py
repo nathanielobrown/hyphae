@@ -41,6 +41,8 @@ class NavTurnRow:
     turn_id: str
     # What was typed, cut to the NavTree's width: the command on a slash turn.
     prompt: str
+    # The summary a background task's notice carries, where one opened the turn.
+    notice: str | None
     command_name: str | None
     command_args: str | None
     started_at: dt.datetime

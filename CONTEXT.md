@@ -16,12 +16,14 @@ What one session recorded. Entities: `src/hyphae/models/trace.py`; relationships
 - **Base project** — the repository a recorded working directory extends: the path above a `worktrees/<name>` segment, then what git says where the path is still on disk; the picker folds project directories that share one (`src/hyphae/extract/grouping.py`)
 - **Thread** — one stream of records within a session: `main` or an agent run's id (`source` in the store)
 - **Transcript** — the JSONL file Claude Code wrote for one thread
-- **Turn** — one prompt and all the work it drove until the next prompt; what opens one is a person's prompt, a slash command, an agent's task, a fork's assignment, or a message that woke an idle thread (`docs/transcript-reading.md`)
+- **Turn** — one prompt and all the work it drove until the next prompt; what opens one is a person's prompt, a slash command, an agent's task, a fork's assignment, or a message or task notice that woke an idle thread (`docs/transcript-reading.md`)
 - **API call** — one model response, reassembled from the records sharing its message id
 - **Tool call** — one tool the model requested, plus its result (`tool_use` is Claude Code's spelling, not ours)
 - **Agent run** — one subagent execution; its turns, calls, and tools form the thread keyed by the run id
-- **Compaction** — where Claude Code summarized the conversation to free context; the transcript after one is lossy
-- **Interjection** — a message delivered while a turn is running (a mid-turn user message, a coordinator or peer message to a running agent, or a background task's completion notice); belongs to the open turn where it landed, or to none if before the thread's first prompt
+- **Compaction** — where Claude Code summarized the conversation to free context; the transcript after one is lossy; the request that wrote the summary is its *spend*, not an api call
+- **Origin** — what started a turn, as Claude Code recorded it: a person, an SDK program, another session, a schedule, or itself (`src/hyphae/models/trace.py:TurnOrigin`)
+- **Continuation** — a session's link to the earlier one it carries on from, and how: clear, resume, fork, or background
+- **Interjection** — a message delivered while a turn is running (a mid-turn user message, a coordinator or peer message to a running agent, or a background task's completion notice, unless it woke an idle session, which makes it a turn); belongs to the open turn where it landed, or to none if before the thread's first prompt
 - **Sender** — who sent an interjection: a person, an agent, or a task (`src/hyphae/models/trace.py:Sender`)
 - **Record** — one verbatim transcript line; the flat archive every normalized row derives from
 - **Record model** — the pydantic class in `src/hyphae/extract/records/` that parses one record kind; declared fields may be read, undeclared fields are unknown
@@ -50,6 +52,8 @@ The extract → store → export seam: `src/hyphae/pipeline.py`; the store: `src
 - **Citation** — the query name and bindings a store read ran with, returned beside its rows so footers and the query page never name a query themselves (`src/hyphae/models/citation.py`)
 - **Scope** — corpus or keyed: whether a statement reads a relation `store.analysis` builds from `--project` (`src/hyphae/store/analysis.py`), which determines the flags a query accepts
 - **Live** — rows no fork copied, plus every agent run: what a sink counts or ships; the trace's `live()` and the store's `live_*` views select the same rows
+- **Spend** — every request a model was paid for: the api calls plus the summaries compactions wrote; `live_spend` and `corpus_spend` hold them, and dollars are summed from there (`docs/store.md`)
+- **Reported cost** — Claude Code's own running total for a session, stored beside ours and above it (`docs/store.md`)
 - **Rollup** — one row per session: counts, tokens, cost
 - **Timeline** — one thread in outline, one row per turn in execution order: `session_timeline` for `main`, `run_timeline` for an agent run
 - **Span** — a store row's OTLP shadow; one OTLP trace per session

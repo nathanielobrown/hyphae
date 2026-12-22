@@ -60,12 +60,13 @@ CREATE TABLE IF NOT EXISTS sessions (
     entrypoint VARCHAR,
     started_at TIMESTAMPTZ,
     ended_at TIMESTAMPTZ,
-    active_ms BIGINT NOT NULL,
+    active_ms BIGINT,
     transcript_path VARCHAR NOT NULL,
     title VARCHAR,
     agent_name VARCHAR,
     continues_session_id VARCHAR,
-    continues_via VARCHAR
+    continues_via VARCHAR,
+    reported_cost_usd DOUBLE
 );
 CREATE TABLE IF NOT EXISTS turns (
     id VARCHAR NOT NULL,
@@ -78,6 +79,7 @@ CREATE TABLE IF NOT EXISTS turns (
     origin VARCHAR,
     started_at TIMESTAMPTZ NOT NULL,
     ended_at TIMESTAMPTZ NOT NULL,
+    interrupted BOOLEAN NOT NULL,
     replayed BOOLEAN NOT NULL,
     PRIMARY KEY (session_id, source, id)
 );
@@ -132,6 +134,7 @@ CREATE TABLE IF NOT EXISTS tool_calls (
     permission_source VARCHAR,
     permission_reason VARCHAR,
     denial_kind VARCHAR,
+    hidden_failure VARCHAR,
     replayed BOOLEAN NOT NULL,
     PRIMARY KEY (session_id, source, id)
 );

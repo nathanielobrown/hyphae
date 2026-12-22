@@ -290,8 +290,7 @@ class FallbackBlock(Block):
 
 
 class TextResult(ResultPart):
-    """Prose a tool returned, inside a block-form `tool_result`. The only part that carries into
-    `ToolCall.result`."""
+    """Prose a tool returned, inside a block-form `tool_result`."""
 
     BLOCK = ResultBlock.TEXT
     EVIDENCE = (Cited(SPINE, "2.1.221"),)
@@ -305,8 +304,8 @@ class TextResult(ResultPart):
 
 
 class ImageResult(ResultPart):
-    """A picture a tool returned, inside a block-form `tool_result`. It carries no text, so
-    nothing of it reaches `ToolCall.result`."""
+    """A picture a tool returned, inside a block-form `tool_result`. `ToolCall.result` says
+    `[image]` where one was."""
 
     BLOCK = ResultBlock.IMAGE
     EVIDENCE = _IMAGE_EVIDENCE
@@ -334,8 +333,8 @@ class ToolReferenceResult(ResultPart):
 
 
 class DocumentResult(ResultPart):
-    """A PDF a tool read, held whole inside a block-form `tool_result`. It carries no text, so
-    nothing of it reaches `ToolCall.result`."""
+    """A PDF a tool read, held whole inside a block-form `tool_result`. `ToolCall.result` says
+    `[document]` where one was."""
 
     BLOCK = ResultBlock.DOCUMENT
     EVIDENCE = (Cited(scan=DISK_CENSUS, note="4 sessions"),)
