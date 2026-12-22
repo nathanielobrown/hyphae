@@ -197,15 +197,16 @@ def fits(*, measured: int, budget: int) -> bool:
 
 # What the markup around one row of the list costs, with the content the row carries taken off.
 # Re-measured through the app by `test_bounds__lists.py`, every cap full of `&`, at the dearest
-# row the list holds rather than at whichever one sorted second: one more row cost 4,337 B,
+# row the list holds rather than at whichever one sorted second: one more row cost 4,338 B,
 # against the 2,833 B of content and marks the arithmetic below prices at those caps, leaving
-# 1,504 B of stacked cells, counted lists, the enrichment block and the row around them — which
+# 1,505 B of stacked cells, counted lists, the enrichment block and the row around them — which
 # is what this and the allowance under it are pinned at together. Down 274 B when the pages
 # became components, and `bounds.SESSIONS` rose from 97 rows to 113 on it. The dearest row is
-# one whose cost carries the unpriced mark: a call on a model `pricing.MODELS` lacks.
-MEASURED_SESSION_ROW_MARKUP = 1_204
+# one whose cost carries the unpriced mark: a call on a model `pricing.MODELS` lacks. The
+# clock is held where every session is three digits of days old, the widest age budgeted.
+MEASURED_SESSION_ROW_MARKUP = 1_205
 # What the markup around one row's enrichment costs on top of that, with the model's own words
-# taken off — the share of the 1,504 B above that the block holds, rather than a measurement of
+# taken off — the share of the 1,505 B above that the block holds, rather than a measurement of
 # its own: the row is weighed whole and the pair is what the arithmetic spends. The list never
 # renders the stale tag — it joins what a pass wrote
 # and not the versions that would judge it — so this is the two tags and the block around them.

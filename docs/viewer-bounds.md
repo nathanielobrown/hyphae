@@ -71,7 +71,7 @@ Each page is weighed against its ceiling at the widest response its route can be
 | --- | --- |
 | Node page | 6,583,694 of the 6,600,000 it is allowed |
 | Expansion | 621,164 of 625,000 |
-| Session list | 499,427 of 500,000 |
+| Session list | 499,540 of 500,000 |
 | Projects | 301,575 of 500,000 |
 | A session's errors | 96,628 of 500,000 |
 | Raw records | 288,000 of 500,000 |
