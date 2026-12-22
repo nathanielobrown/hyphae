@@ -1,6 +1,6 @@
 -- What an enrichment pass said about one session, about one of its threads' turns, and about
 -- its agent runs — the rows the viewer shows beside what each item actually did.
--- `enrichment_digest` is the same question for a report: it reads the `enriched_*` views, so
+-- `enrichment_summary` is the same question for a report: it reads the `enriched_*` views, so
 -- an undescribed item keeps a row with a NULL description and coverage reads honestly. This
 -- one reads the enrichment tables directly, because a page shows an undescribed item as an
 -- item with nothing beside it — a row of NULLs would be markup standing in for absence.

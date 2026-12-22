@@ -14,13 +14,15 @@ from typing import Any
 import pytest
 
 from hyphae import cli
+from hyphae.digest.command import DEFAULT_MAX_TOKENS
+from hyphae.digest.options import Format, InputHandler, OutputHandler, Outputs
 from hyphae.enrich.client import DEFAULT_CONCURRENCY, DEFAULT_MODEL
 from hyphae.export.otlp import DEFAULT_MAX_CHARS
 from hyphae.export.otlp_delivery import DEFAULT_RATE, GENERIC
 from hyphae.extract.layout import DEFAULT_PROJECTS_ROOT
 from hyphae.projects import encode_project_path
 from hyphae.view.app import PORT
-from tests.conftest import PINNED_DB
+from tests.conftest import BASH_TOOL, PINNED_DB, SPINE
 from tests.extract.test_layout import make_projects_root
 
 PROJECT = Path("repos/mycelia")
@@ -114,6 +116,25 @@ SURFACES: dict[str, tuple[tuple[str, ...], dict[str, Any]]] = {
             "list": False,
         },
     ),
+    "digest": (
+        (SPINE,),
+        {
+            "id": SPINE,
+            "db": PINNED_DB,
+            "format": Format.MD,
+            "outputs": Outputs.HEAD_TAIL,
+            "summarizer": None,
+            "input_handlers": frozenset(InputHandler),
+            "output_handlers": frozenset(OutputHandler),
+            "thinking": True,
+            "depth": 0,
+            "max_tokens": DEFAULT_MAX_TOKENS,
+        },
+    ),
+    "show": (
+        (BASH_TOOL,),
+        {"id": BASH_TOOL, "db": PINNED_DB, "input": False, "lines": None},
+    ),
     "view": ((), {"db": PINNED_DB, "port": PORT, "no_browser": False, "dev": False}),
 }
 
@@ -160,7 +181,7 @@ def _parse_as_of(local_zone: Callable[[str], None], zone: str) -> dt.date:
 
 
 def test_every_subcommand_the_parser_exposes_is_pinned_above() -> None:
-    """The surfaces are checked against the parser, so a seventh subcommand cannot arrive
+    """The surfaces are checked against the parser, so a ninth subcommand cannot arrive
     unpinned.
 
     Without this the table above is a list someone maintains rather than the whole surface.
@@ -171,12 +192,12 @@ def test_every_subcommand_the_parser_exposes_is_pinned_above() -> None:
 def test_the_store_flag_is_one_flag_wherever_it_appears() -> None:
     """`--db` means the same path, typed the same way, in every subcommand that names a store.
 
-    The default is pinned per subcommand above; what this adds is that the five share one
+    The default is pinned per subcommand above; what this adds is that the seven share one
     declaration — same type, same flag — while `sessions` reads transcripts off disk and takes
     no store at all.
     """
     stores = {name for name, (_, options) in SURFACES.items() if "db" in options}
-    assert stores == {"extract", "enrich", "export-otlp", "query", "view"}
+    assert stores == {"extract", "enrich", "export-otlp", "query", "view", "digest", "show"}
     for name in sorted(stores):
         required, _ = SURFACES[name]
         parsed = cli.build_parser().parse_args([name, *required, "--db", "elsewhere.duckdb"])

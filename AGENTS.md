@@ -1,6 +1,6 @@
 # hyphae
 
-hyphae turns AI coding-agent telemetry (mostly traces) into queryable data and evidence-backed findings about how to improve agents. Claude Code is the first target.
+hyphae turns AI coding-agent telemetry (mostly traces) into queryable data and evidence-backed findings for improving agents. Claude Code is the first target.
 
 The project is early: prefer clean breaking changes over compatibility shims and deprecation paths.
 
@@ -14,7 +14,7 @@ The project is early: prefer clean breaking changes over compatibility shims and
 | --- | --- |
 | `mise run setup` | Fresh clone: syncs environment and installs git hooks (new worktrees self-provision via `tools/setup-worktree`) |
 | `mise run sync` | Sync after a dependency change |
-| `mise run check-fast` | Iterate: Ruff format/lint, Pyrefly type checks, import contracts (`docs/layering.md`), prose formatting, link/path checks |
+| `mise run check-fast` | Iterate: Ruff formatting and linting, Pyrefly type checks, import contracts (`docs/layering.md`), prose formatting, and link and path checks |
 | `mise run check` | Pre-PR gate: `check-fast` plus tests, hook linter, and generated-block freshness (`.github/workflows/check.yml`) |
 | `mise run e2e` | Browser tests in real Chromium; separate from `check` (`.github/workflows/e2e.yml`, `docs/ui-development.md`) |
 | `mise run cogs` | Regenerate `aigarden` blocks (`aigarden.toml`, `docs/documentation.md`) |
@@ -25,9 +25,9 @@ Passing gates print `✅ <task>  <elapsed>`; failing gates replay full tool outp
 
 # Repository profile
 
-- **Data:** raw extracts stay in gitignored `data/`; the store (`~/.hyphae/traces.duckdb`) is unredacted; fixtures are redacted excerpts. Inspect transcript text before pasting it anywhere, and never commit or print an ingest key
+- **Data:** Raw extracts stay in gitignored `data/`; the trace store (`~/.hyphae/traces.duckdb`) is unredacted; fixtures are redacted excerpts. Inspect transcript text before pasting it anywhere, and never commit or print an ingest key.
 - **Invariants:** `docs/layering.md`
-- **PR extras:** after pushing a viewer page change, run `save chromatic sync --wait`
+- **PR extras:** After pushing a viewer page change, run `save chromatic sync --wait`.
 
 # Layout
 
@@ -38,8 +38,9 @@ src/hyphae/              Analyze AI coding agents from their telemetry
   export/                The OTLP exporter: `SessionTrace` in, spans to a backend out
   enrich/                The enrichment layer: what a model wrote about each run, turn and session in the store
   analyze/               The analysis layer: the production defaults and the runner that binds and cites a library query
+  digest/                The digest: one thread as text for a model to review, with the bulk cut and its size marked
   view/                  The trace viewer: a local web app serving every node of a session as its own page
-  store/                 The trace store: the schema, the writers that own every table in the DuckDB file, the reader that rebuilds a session from its rows, the versioned SQL library and macros every query reads through, the page reads a viewer request runs and the repositories that answer those reads and `hp query` in models, and the `Store` handle that hands those repositories out — the only reads any other package makes, since the driver never leaves this package
+  store/                 The trace store: the schema, the writers that own every table in the DuckDB file, the reader that rebuilds a session from its rows, the versioned SQL library and macros every query reads through, the page reads a viewer request runs, the thread a digest prints, and the repositories that answer those reads and `hp query` in models, and the `Store` handle that hands those repositories out — the only reads any other package makes, since the driver never leaves this package
   models/                The types that cross package lines: the trace model every extractor builds and sink writes, the enrichment types a pass, the store and a page share — the vocabulary, the items it describes and the row it writes — and what a store read hands back: the citation beside every answer, a node's values, the rows each repository builds for the page that reads them, and the answer `hp query` prints whole
   pipeline.py            The seams: what an extractor and an exporter owe each other, and the loop that drives them
 tests/                   The suite, mirroring the package layout; fixtures are recorded sessions, and `gallery/` serves them as pages (`docs/ui-development.md`)
@@ -52,6 +53,7 @@ docs/
   session-layout.md      Where a Claude Code session's files sit on disk, and how the extractor joins them: a subagent transcript to the call that spawned it, a fan-out agent to its launcher, a copied record to the transcript that ran it first
   store.md               The trace store is one DuckDB file at `~/.hyphae/traces.duckdb`, shared by every checkout: the archive `hp extract` writes to and every query reads
   enrichment.md          Enrichment describes every agent run, main turn, and session in the trace store
+  digest.md              `hp digest` prints one thread as text for a model to review: its prompts, replies, thinking, and tool calls, with bulky content elided
   viewer.md              `hp view` opens the trace store in a local browser
   viewer-bounds.md       What a viewer URL may ask for, and what the page that comes back is allowed to weigh
   viewer-titles.md       One title names a node on every surface that prints it, and one mark says what kind of node it is
@@ -70,17 +72,17 @@ data/                    Gitignored: analysis scratch, and any store `--db` poin
 
 ## Evidence for findings
 
-- **Every claim carries its query:** include dataset, filter, time window, and count.
-- **Bound absences:** only claim "no session did X" after showing the data could have contained X.
-- **Scope to the corpus:** match recommendations to the sessions and codebases analyzed, and account for confounding changes before inferring causation.
-- **Flag wasted context:** when analyzing sessions, treat unnecessary loaded context (unneeded doc reads, bloated tool output, pasted fixtures) as a finding.
+- **Every claim carries its query:** Include dataset, filter, time window, and count.
+- **Bound absences:** Claim "no session did X" only after showing the data could have contained X.
+- **Scope to the corpus:** Match recommendations to the sessions and codebases analyzed, and account for confounding changes before inferring causation.
+- **Flag wasted context:** When analyzing sessions, treat unnecessary loaded context (unneeded doc reads, bloated tool output, pasted fixtures) as a finding.
 
 ## Session data and privacy
 
 - Keep raw extracts in gitignored `data/`; never commit them.
-- The store (`~/.hyphae/traces.duckdb`) keeps all session data unredacted (`docs/store.md`), but repo fixtures must be redacted excerpts trimmed to what tests need (`.claude/rules/testing.md`).
+- The trace store (`~/.hyphae/traces.duckdb`) keeps all session data unredacted (`docs/store.md`), but repo fixtures must be redacted excerpts trimmed to what tests need (`.claude/rules/testing.md`).
 - Inspect transcript text before pasting it into a PR, report, or chat.
-- Keep ingest keys in environment variables, never in committed files (`docs/otlp-export.md`). Validate them at startup, refuse to run if missing or empty, and never print them.
+- Keep ingest keys in environment variables, never in committed files (`docs/otlp-export.md`). Validate them at startup, refuse to run if they are missing or empty, and never print them.
 
 ## Schema verification
 

@@ -13,6 +13,7 @@ from typing import Any, NamedTuple
 from hyphae import user_settings
 from hyphae.analyze.manifest import catalog
 from hyphae.analyze.runner import run
+from hyphae.digest import command
 from hyphae.enrich.client import (
     DEFAULT_CONCURRENCY,
     DEFAULT_MODEL,
@@ -544,6 +545,18 @@ def _add_db_argument(subcommand: argparse.ArgumentParser, description: str) -> N
     )
 
 
+def _reading(
+    arguments: Callable[[argparse.ArgumentParser], None],
+) -> Callable[[argparse.ArgumentParser], None]:
+    """`arguments`, for a subcommand declared elsewhere, behind the store flag it reads from."""
+
+    def declare(subcommand: argparse.ArgumentParser) -> None:
+        _add_db_argument(subcommand, "The trace store")
+        arguments(subcommand)
+
+    return declare
+
+
 def _key_value(text: str) -> tuple[str, str]:
     """One `KEY=VALUE` pair off the command line, split once so a value keeps its own `=`.
 
@@ -580,6 +593,16 @@ SUBCOMMANDS: dict[str, Subcommand] = {
         help="Ship the store's sessions to an OTLP backend as spans",
         arguments=_export_otlp_arguments,
         run=_export_otlp,
+    ),
+    "digest": Subcommand(
+        help="Print one thread as text for a model to review, with the bulk elided",
+        arguments=_reading(command.add_digest_arguments),
+        run=command.run_digest,
+    ),
+    "show": Subcommand(
+        help="Print what a digest elided: one tool call whole, or an agent run",
+        arguments=_reading(command.add_show_arguments),
+        run=command.run_show,
     ),
     "query": Subcommand(
         help="Run a library query against the trace store",

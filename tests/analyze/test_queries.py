@@ -225,7 +225,7 @@ FIXTURE_BINDINGS: dict[str, dict[str, str]] = {
     "view_record": {"session_id": RESUME, "source": MAIN, "line_no": str(RESUME_LONG_RECORD)},
     # The enrichment family, at the fixture session the plant describes at every level and
     # the level holding the most planted rows.
-    "enrichment_digest": {"session_id": SPINE},
+    "enrichment_summary": {"session_id": SPINE},
     "select_enrichments": {"level": "agent_run"},
     # The landing page's clock. Inside the corpus's own dates, so both trailing windows hold
     # sessions on a store whose recordings recede: the fixture sessions ran up to 2026-08-06.
