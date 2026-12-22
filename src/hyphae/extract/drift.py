@@ -110,7 +110,12 @@ class DriftLog:
 
 
 def validated[M: Described](
-    model: type[M], raw: dict[str, Any], kind: str, session_id: str, line_no: int, drift: DriftLog
+    model: type[M],
+    raw: dict[str, Any],
+    kind: str,
+    session_id: str,
+    line_no: int | None,
+    drift: DriftLog,
 ) -> M:
     """One raw object through its model, with everything the model does not cover noted.
 
@@ -197,7 +202,7 @@ def _drop(raw: dict[str, Any], path: tuple[str | int, ...]) -> None:
 
 
 def note_undeclared(
-    model: Described, path: str, session_id: str, line_no: int, drift: DriftLog
+    model: Described, path: str, session_id: str, line_no: int | None, drift: DriftLog
 ) -> None:
     """Walk one validated model for keys no model declares.
 

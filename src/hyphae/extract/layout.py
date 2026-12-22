@@ -43,6 +43,8 @@ TOOL_RESULTS_DIR = "tool-results"
 AGENT_PREFIX = "agent-"
 META_SUFFIX = ".meta.json"
 JOURNAL_NAME = "journal.jsonl"
+# Under `subagents/`, the requests a compaction made of a model (`records/model_calls.py`).
+MODEL_CALLS_PATH = ("model-calls", "calls.jsonl.record")
 # The session's title, written beside the transcript that also holds it as a `custom-title`
 # record. Nothing reads the sidecar: `extract/transcript.py` takes the title from the records.
 TITLE_SIDECAR = "custom-title.json"
@@ -52,6 +54,8 @@ CLASSIFIER_ERROR_FILE = "auto-mode-classifier-error.txt"
 
 # The `source` a workflow journal records under, after its `wf_<id>/` directory.
 JOURNAL_SOURCE = "journal"
+# The `source` those requests record under, which is also the `agentId` their records carry.
+MODEL_CALLS_SOURCE = "model-calls"
 
 
 @dataclass(frozen=True)
@@ -151,6 +155,8 @@ class ClassifiedFiles(NamedTuple):
     # Each workflow journal, paired with its `wf_<id>/journal` source. Archive only: the
     # runs it logs write their own transcripts.
     journals: list[tuple[str, Path]]
+    # The requests made of a model outside every thread, or None when the session made none.
+    model_calls: Path | None
     offloads: list[Path]
 
 
@@ -166,6 +172,7 @@ def classify(session: SessionFiles, drift: DriftLog) -> ClassifiedFiles:
     metas: dict[str, Path] = {}
     workflows: dict[str, str | None] = {}
     journals: list[tuple[str, Path]] = []
+    model_calls: Path | None = None
     offloads: list[Path] = []
     for path in session.files():
         if path == transcript:
@@ -178,6 +185,9 @@ def classify(session: SessionFiles, drift: DriftLog) -> ClassifiedFiles:
         if parts[:1] == (WORKFLOWS_DIR,):
             continue
         if parts in ((TITLE_SIDECAR,), (CLASSIFIER_ERROR_FILE,)):
+            continue
+        if parts == (SUBAGENTS_DIR, *MODEL_CALLS_PATH):
+            model_calls = path
             continue
         place = _companion(parts)
         if place is None:
@@ -200,7 +210,11 @@ def classify(session: SessionFiles, drift: DriftLog) -> ClassifiedFiles:
         for agent in transcripts
     ]
     return ClassifiedFiles(
-        transcript=transcript, agents=agents, journals=journals, offloads=offloads
+        transcript=transcript,
+        agents=agents,
+        journals=journals,
+        model_calls=model_calls,
+        offloads=offloads,
     )
 
 

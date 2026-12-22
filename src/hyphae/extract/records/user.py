@@ -1,4 +1,4 @@
-"""The two records that carry an API message: what the person sent, and what the model replied."""
+"""The `user` record: what a person sent, what a tool answered, or a note Claude Code wrote."""
 
 from typing import Annotated, Any
 
@@ -9,32 +9,27 @@ from hyphae.extract.records.base import MetaFlagged, SessionContext
 from hyphae.extract.records.evidence import (
     CENSUS,
     COMPACTION,
+    DISK_CENSUS,
     DUP_UUID,
-    FORK_ORIGIN,
     INTERJECTION,
     LEGACY_ENTRYPOINT,
-    OFFLOAD,
-    SERVER_TOOLS,
     SPINE,
     Cited,
 )
-from hyphae.extract.records.messages import AssistantMessage, ToolUseResult, UserMessage
+from hyphae.extract.records.messages import MESSAGE, MESSAGE_EVIDENCE, UserMessage
 from hyphae.extract.records.registry import RecordType
-
-# What `message` says on both records that carry one: they narrow the type, not the meaning.
-_MESSAGE = "The API message the record carried: a role and its content"
-_MESSAGE_EVIDENCE = Cited(SPINE, "2.1.221")
+from hyphae.extract.records.tool_answer import ToolAnswer
 
 
-class UserRecord(SessionContext, MetaFlagged):
+class UserRecord(SessionContext, MetaFlagged, ToolAnswer):
     """A prompt, a tool result, or something Claude Code wrote on the operator's behalf."""
 
     RECORD_TYPE = RecordType.USER
 
     message: Annotated[
         UserMessage | None,
-        Field(default=None, description=_MESSAGE),
-        _MESSAGE_EVIDENCE,
+        Field(default=None, description=MESSAGE),
+        MESSAGE_EVIDENCE,
     ]
     isCompactSummary: Annotated[
         bool | None,
@@ -46,19 +41,6 @@ class UserRecord(SessionContext, MetaFlagged):
             ),
         ),
         Cited(DUP_UUID, "2.1.211"),
-    ]
-    toolUseResult: Annotated[
-        ToolUseResult | str | list[Any] | None,
-        Field(
-            default=None,
-            description=(
-                "The tool's structured report beside the result block. Most are objects, but "
-                "3,590 of 137,255 corpus values are strings and 795 are lists (scanned "
-                "2026-08-07)"
-            ),
-        ),
-        Cited(OFFLOAD, "2.1.220"),
-        Cited(FORK_ORIGIN, "2.1.215", note="a string-valued one"),
     ]
     promptId: Annotated[
         str | None,
@@ -115,17 +97,6 @@ class UserRecord(SessionContext, MetaFlagged):
         ),
         Cited(COMPACTION, "2.1.198"),
     ]
-    sourceToolAssistantUUID: Annotated[
-        str | None,
-        Field(
-            default=None,
-            description=(
-                "The assistant record this one answers, by uuid. Nothing reads it: a result is "
-                "joined to its call through `tool_use_id`"
-            ),
-        ),
-        Cited(SPINE, "2.1.221"),
-    ]
     interruptedMessageId: Annotated[
         str | None,
         Field(
@@ -144,52 +115,6 @@ class UserRecord(SessionContext, MetaFlagged):
             ),
         ),
         Cited(LEGACY_ENTRYPOINT, "1.0.128"),
-    ]
-    sourceToolUseID: Annotated[
-        str | None,
-        Field(
-            default=None,
-            description=(
-                "The tool call this record answers, by `tool_use` id. It names the same link as "
-                "`sourceToolAssistantUUID` and never appears beside it — 613 corpus records "
-                "carry one and none carries both. Nothing reads either"
-            ),
-        ),
-        Cited(scan=CENSUS),
-    ]
-    toolDenialKind: Annotated[
-        str | None,
-        Field(
-            default=None,
-            description=(
-                "Why a tool call was refused. The 306 corpus records carrying one say "
-                "`automode-blocked`, `permission-rule`, `automode-unavailable`, `user-rejected` "
-                "or `automode-parsing-error`"
-            ),
-        ),
-        Cited(scan=CENSUS),
-    ]
-    userFeedback: Annotated[
-        str | None,
-        Field(
-            default=None,
-            description=(
-                "What the operator said when refusing a tool call. Both corpus records carrying "
-                "it also say `toolDenialKind: user-rejected`"
-            ),
-        ),
-        Cited(scan=CENSUS),
-    ]
-    toolEndsTurn: Annotated[
-        bool | None,
-        Field(
-            default=None,
-            description=(
-                "The tool result ends the turn rather than feeding another reply. Recorded only "
-                "as true, on 108 records in 2 corpus sessions, so the false shape is unrecorded"
-            ),
-        ),
-        Cited(scan=CENSUS),
     ]
     turnCompanion: Annotated[
         bool | None,
@@ -246,18 +171,6 @@ class UserRecord(SessionContext, MetaFlagged):
         ),
         Cited(scan=CENSUS),
     ]
-    mcpMeta: Annotated[
-        dict[str, Any] | None,
-        Field(
-            default=None,
-            description=(
-                "What an MCP tool returned beside its result, as an object holding `_meta` and "
-                "`structuredContent`. One corpus record carries it, which is too thin to declare "
-                "an interior on"
-            ),
-        ),
-        Cited(scan=CENSUS),
-    ]
     scheduledTaskId: Annotated[
         str | None,
         Field(
@@ -277,136 +190,220 @@ class UserRecord(SessionContext, MetaFlagged):
         ),
         Cited(scan=CENSUS, note="only `2.1.259` writes it"),
     ]
-
-
-class AssistantRecord(SessionContext):
-    """One content block of one model reply."""
-
-    RECORD_TYPE = RecordType.ASSISTANT
-
-    message: Annotated[
-        AssistantMessage | None,
-        Field(default=None, description=_MESSAGE),
-        _MESSAGE_EVIDENCE,
-    ]
-    requestId: Annotated[
-        str | None,
-        Field(default=None, description="The API request id the reply came back on"),
-        Cited(SPINE, "2.1.221"),
-    ]
-    attributionSkill: Annotated[
-        str | None,
-        Field(
-            default=None,
-            description="The skill loaded when the reply returned. Absent when none was loaded",
-        ),
-        Cited(SPINE, "2.1.221"),
-    ]
-    effort: Annotated[
-        str | None,
-        Field(
-            default=None,
-            description='The reasoning-effort setting as an opaque string, such as `"high"`',
-        ),
-        Cited(SPINE, "2.1.221"),
-    ]
-    attributionAgent: Annotated[
+    turnOrigin: Annotated[
         str | None,
         Field(
             default=None,
             description=(
-                "The agent the reply is attributed to, beside `attributionSkill`. Redacted in "
-                "the fixtures, so no value is recorded"
+                "What started the turn this record opens: `human`, `task_notification`, `sdk`, "
+                "`peer`, `scheduled` or `system`. Main threads only"
             ),
         ),
-        Cited(SPINE, "2.1.221"),
+        Cited(scan=DISK_CENSUS),
     ]
-    advisorModel: Annotated[
+    turnPosition: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=(
+                "Where the turn sits in the session, as a `promptIndex` and a `turnIndex`. Claude "
+                "Code counts a task's notice as a turn and hyphae does not, so neither is a "
+                "`Turn.index`"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    turnPromptId: Annotated[
         str | None,
         Field(
             default=None,
             description=(
-                "The model behind a server-side advisor call. Only `server_tools/` records one, "
-                "which is also the only fixture holding a `server_tool_use` block"
+                "A uuid shared by the records of one prompt. It is not the prompt record's own "
+                "`uuid`"
             ),
         ),
-        Cited(SERVER_TOOLS, "2.1.201"),
+        Cited(scan=DISK_CENSUS),
     ]
-    isApiErrorMessage: Annotated[
+    turnAttributionKey: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description=("A uuid on 61 records that Claude Code files a turn's spending under"),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    sentAtMs: Annotated[
+        int | None,
+        Field(
+            default=None,
+            description=(
+                "When the person sent the prompt, in Unix milliseconds. `timestamp` says when it "
+                "was written"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    brief: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description=(
+                "Recorded as `asked` or `other`, on 25 records. What it says of the prompt is "
+                "unestablished"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    rowSource: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description=("What wrote the record: `recorded`, `local`, `harness` or `hook`"),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    invokedSkill: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=(
+                "The skill a slash command loaded, as a `name` and a `path` naming the settings "
+                "it came from. Six records carry it"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    hookText: Annotated[
         bool | None,
         Field(
             default=None,
             description=(
-                "The reply is Claude Code's own report of an API error rather than the model's. "
-                "Recorded once, as false, so the true shape is unrecorded"
+                "The text is a hook's output. Recorded only as true, on 7 `isMeta` records"
             ),
         ),
-        Cited(SPINE, "2.1.201"),
+        Cited(scan=DISK_CENSUS),
     ]
-    error: Annotated[
+    hookTextLead: Annotated[
+        str | None,
+        Field(default=None, description="Claude Code's own sentence introducing that output"),
+        Cited(scan=DISK_CENSUS),
+    ]
+    isUntagged: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=(
+                "Recorded only as true, on the instruction Claude Code sends a model outside the "
+                "conversation"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    notificationsRead: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=(
+                "The messages read with the prompt, by session. Both records carrying it list none"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    usageLimitNote: Annotated[
         str | None,
         Field(
             default=None,
             description=(
-                "What failed, when the reply is Claude Code's error report. Every one of the 222 "
-                "corpus records carrying it also says `isApiErrorMessage`, and the values are "
-                "`rate_limit`, `server_error`, `oauth_org_not_allowed`, `authentication_failed` "
-                "and `model_not_found`"
+                "What a usage-limit note asked for, `wrap_up` or `release`. Two records carry it"
             ),
         ),
-        Cited(scan=CENSUS),
+        Cited(scan=DISK_CENSUS),
     ]
-    errorDetails: Annotated[
-        str | None,
+    queueSkipSlashCommands: Annotated[
+        bool | None,
         Field(
             default=None,
             description=(
-                "More about that failure, as a free string. Six corpus records carry it, each "
-                "beside an `error`"
+                "The queued prompt is text even where it opens like a slash command. Recorded "
+                "only as true"
             ),
         ),
-        Cited(scan=CENSUS),
+        Cited(scan=DISK_CENSUS),
     ]
-    apiErrorStatus: Annotated[
-        int | None,
+    queueTranscriptOnly: Annotated[
+        bool | None,
         Field(
             default=None,
             description=(
-                "The HTTP status behind the failure. The 181 corpus records carrying one say "
-                "429, 403, 529, 404 or 500"
+                "Recorded only as true, on 21 queued prompts. What it changes is unestablished"
             ),
         ),
-        Cited(scan=CENSUS),
+        Cited(scan=DISK_CENSUS),
     ]
-    apiBlockIndex: Annotated[
-        int | None,
+    joinedNoticeLengths: Annotated[
+        list[int] | None,
         Field(
             default=None,
             description=(
-                "Which block of the reply this record holds, counting from zero within the API "
-                "message. Claude Code added it late: 220 corpus records over 90 message ids, "
-                "all written by `2.1.259`, running 0 to 5"
+                "The length of each task notice joined into this one record. Seven records of one "
+                "session carry it"
             ),
         ),
-        Cited(scan=CENSUS, note="only `2.1.259` writes it"),
+        Cited(scan=DISK_CENSUS),
     ]
-    attributionMcpServer: Annotated[
-        str | None,
+    joinedNoticeOwn: Annotated[
+        list[bool] | None,
         Field(
             default=None,
             description=(
-                "The MCP server the reply is attributed to, beside `attributionSkill`. Always "
-                "written with `attributionMcpTool`: 4,732 corpus records in 27 sessions carry "
-                "both and none carries one alone"
+                "Whether each joined notice is for this session's own task, beside "
+                "`joinedNoticeLengths`"
             ),
         ),
-        Cited(scan=CENSUS),
+        Cited(scan=DISK_CENSUS),
     ]
-    attributionMcpTool: Annotated[
-        str | None,
+    joinedNoticeRunIds: Annotated[
+        list[str] | None,
         Field(
             default=None,
-            description="The tool on that server, beside `attributionMcpServer`",
+            description=("The run each joined notice is about, beside `joinedNoticeLengths`"),
         ),
-        Cited(scan=CENSUS),
+        Cited(scan=DISK_CENSUS),
+    ]
+    earlierMessages: Annotated[
+        list[dict[str, Any]] | None,
+        Field(
+            default=None,
+            description=(
+                "The conversation a compaction kept beside its summary, as a list of `user`, "
+                "`reply`, `call`, `note` and `card` items. Nothing has opened it"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    repeatsCompactSummary: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=(
+                "The record repeats a summary an earlier one already gave. Recorded only as true"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    summarizedTurnPromptUuids: Annotated[
+        list[str] | None,
+        Field(
+            default=None,
+            description=("The prompts whose turns a compaction summary covers, by uuid"),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    interruptedByCancel: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=("The person cancelled the turn. Recorded only as true, on 3 records"),
+        ),
+        Cited(scan=DISK_CENSUS),
     ]

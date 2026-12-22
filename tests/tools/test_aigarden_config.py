@@ -42,8 +42,9 @@ def per_file_ignores(config: dict) -> dict[str, list[str]]:
 
 @pytest.fixture(scope="module")
 def raised_budgets(config: dict) -> dict[str, dict[str, int]]:
-    """The ceilings `aigarden.toml` raises above the built-in budget, per pattern."""
-    return config["file-length"]["extend-budgets"]
+    """The ceilings `aigarden.toml` raises above the built-in budget, per pattern. None today:
+    the one there was went when its document was split."""
+    return config.get("file-length", {}).get("extend-budgets", {})
 
 
 def matches(pattern: str) -> list[str]:
@@ -119,7 +120,6 @@ def test_every_raised_budget_names_a_file_the_built_in_budget_would_stop(
     # A raised ceiling rots the way an exemption does, and more quietly: it reads as a budget,
     # so nothing about it looks off once the file it was written for is split. Measured against
     # the built-in budget — the raise is dead the moment the file would pass without it.
-    assert raised_budgets, "no raised budgets left to check"
     dead = [
         pattern
         for pattern in raised_budgets

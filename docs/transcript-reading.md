@@ -12,7 +12,7 @@ When a `user` record contains a string, its leading XML-like tag often determine
 - Count `<teammate-message>` as a turn
 - Don't count `<task-notification>`, `<local-command-stdout>`, `<bash-input>`, or `<bash-stdout>`. Claude Code wrote these to itself
 
-Counting every string-valued `user` record as a turn inflates the total several-fold. The mycelia corpus contains 2,157 `<task-notification>` records but 968 prompts ([trace-pipeline design](../plans/trace-pipeline/design.md)). The extractor crashes on an unregistered tag instead of guessing, because the next machine-written tag would silently inflate the count again.
+Counting every string-valued `user` record as a turn inflates the total several-fold. The mycelia corpus contains 2,157 `<task-notification>` records but 968 prompts ([trace-pipeline design](../plans/trace-pipeline/design.md)). The extractor counts a prompt with an unregistered tag as a turn, and reports the tag as [drift](store.md#one-process-writes-at-a-time-and-the-others-queue) so someone decides which it is.
 
 Tags can carry attributes, as in `<teammate-message teammate_id="team-lead" summary="…">`. Parse the name only to the first whitespace or `>`. Keep the full opening tag in `Turn.prompt` because it identifies the sender. The 132 corpus `<teammate-message>` records all occur in subagent transcripts from one mycelia session, so a census of main transcripts misses them (scanned 2026-08-07).
 
@@ -81,7 +81,7 @@ Subagents compact much more often than main threads. Attribute a compaction to t
 
 ## Preserve both cache-creation totals
 
-The total and the split disagree in 53 of about 290,000 mycelia assistant records, as [the `cache_creation` rows](schema.md#api-replies-models-and-tokens) record. The extractor stores the total as `cache_creation_tokens` and the split as `cache_5m_tokens` and `cache_1h_tokens`. Cost uses the split when present, so those 53 calls use a value that the total does not confirm.
+The total and the split disagree in 53 of about 290,000 mycelia assistant records, as [the `cache_creation` rows](schema-api.md#replies-models-and-tokens) record. The extractor stores the total as `cache_creation_tokens` and the split as `cache_5m_tokens` and `cache_1h_tokens`. Cost uses the split when present, so those 53 calls use a value that the total does not confirm.
 
 ## Split records only on newline characters
 

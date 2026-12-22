@@ -4,12 +4,13 @@ Which records carry a field is derived from inheritance rather than written down
 field lives on the mixin whose subclasses have it, so nothing states the set twice.
 """
 
-from typing import Annotated, ClassVar
+from typing import Annotated, Any, ClassVar
 
 from pydantic import Field
 
 from hyphae.extract.records.evidence import (
     CENSUS,
+    DISK_CENSUS,
     DUP_UUID,
     LEGACY_ENTRYPOINT,
     REGISTRY_ZOO,
@@ -233,6 +234,27 @@ class SessionContext(Identified):
             ),
         ),
         Cited(scan=CENSUS, note="only `2.1.220` writes it"),
+    ]
+    dataFlowOn: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=(
+                "Claude Code was tracking which data reached the thread (`data-flow-records`). "
+                "Recorded only as true, from `2.1.332`"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    toolLimits: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=(
+                "The tools the thread was allowed, as a `tools` list; `*` means every one"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
     ]
 
 

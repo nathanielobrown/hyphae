@@ -5,29 +5,29 @@ its transcript holds the work. Both are read here — the meta for what the run 
 for when it started and ended.
 """
 
+import json
 import logging
-from typing import Any
 
+from hyphae.extract.drift import DriftLog, validated
+from hyphae.extract.errors import TranscriptSchemaError
 from hyphae.extract.layout import AgentFiles
+from hyphae.extract.records.meta import AgentMeta
 from hyphae.extract.transcript import Line, fork_context, timestamp_of
 from hyphae.models.trace import AgentRun
 
 logger = logging.getLogger(__name__)
 
 
-def is_fork(meta: dict[str, Any]) -> bool:
-    """Whether a run continues another transcript's conversation.
-
-    `agentType: "fork"` agrees with the flag on all 52 fork metas on this machine
-    (scanned 2026-08-07), so the flag alone answers it.
-    """
-    return bool(meta.get("isFork"))
+def read_meta(agent: AgentFiles, session_id: str, drift: DriftLog) -> AgentMeta:
+    """What Claude Code wrote about one run, validated the way a transcript line is."""
+    raw = json.loads(agent.meta.read_text())
+    return validated(AgentMeta, raw, "agent-meta", session_id, None, drift)
 
 
 def agent_runs(
     agents: list[AgentFiles],
     kept: dict[str, list[Line]],
-    metas: dict[str, dict[str, Any]],
+    metas: dict[str, AgentMeta],
     replays: dict[str, set[int]],
     launches: dict[str, str],
     session_id: str,
@@ -36,9 +36,13 @@ def agent_runs(
     runs = []
     for agent in agents:
         meta = metas[agent.id]
+        if meta.agentType is None:
+            raise TranscriptSchemaError(
+                f"Session {session_id}: the meta of agent run {agent.id} has no agentType"
+            )
         # A fan-out's agents are not spawned one by one, so their metas name no call. The
         # call that launched the whole fan-out stands in — it is what asked for the work.
-        tool_use_id = meta.get("toolUseId") or launches.get(agent.workflow_id or "")
+        tool_use_id = meta.toolUseId or launches.get(agent.workflow_id or "")
         if tool_use_id is None:
             # Real and expected: a teammate is started by the team mechanism, not by a
             # tool call. Said out loud because a silently dropped run hides a whole
@@ -62,16 +66,16 @@ def agent_runs(
                 id=agent.id,
                 session_id=session_id,
                 # Absent for a run the session itself spawned.
-                parent_agent_id=meta.get("parentAgentId"),
+                parent_agent_id=meta.parentAgentId,
                 tool_use_id=tool_use_id,
-                agent_type=meta["agentType"],
+                agent_type=meta.agentType,
                 # Both absent when the caller named none.
-                brief=meta.get("description"),
-                model=meta.get("model"),
+                brief=meta.description,
+                model=meta.model,
                 workflow_id=agent.workflow_id,
                 # Absent on one meta of the 2764 on this machine, a 2.1.186 session.
-                spawn_depth=meta.get("spawnDepth"),
-                is_fork=is_fork(meta),
+                spawn_depth=meta.spawnDepth,
+                is_fork=bool(meta.isFork),
                 fork_context_uuid=fork_context(lines),
                 started_at=min(own) if own else None,
                 ended_at=max(moments) if moments else None,

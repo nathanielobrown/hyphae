@@ -12,6 +12,7 @@ from hyphae.extract.records.base import MetaFlagged, SessionContext
 from hyphae.extract.records.evidence import (
     CENSUS,
     COMPACTION,
+    DISK_CENSUS,
     MODEL_ONLY,
     REGISTRY_ZOO,
     SPINE,
@@ -178,6 +179,44 @@ class CompactMetadata(Described):
         ),
         Cited(COMPACTION, "2.1.198"),
     ]
+    runningTurnPrompt: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=("Empty on all 32 records carrying it, so its interior is unrecorded"),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    runningTurnSends: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=(
+                "The prompts of the turn the compaction interrupted, as an `openerUuid` and every "
+                "one's uuid. Nothing has opened it"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    preCompactOrganizations: Annotated[
+        list[str] | None,
+        Field(
+            default=None,
+            description=(
+                "The organisations the summarized conversation was billed to, by uuid. "
+                "Identifying, so nothing should read it"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    preCompactOrganizationsCoverStart: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=("That list reaches back to the thread's start. Recorded only as true"),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
 
 
 class CompactBoundaryRecord(SystemRecord):
@@ -213,11 +252,33 @@ class CompactBoundaryRecord(SystemRecord):
 class LocalCommandRecord(SystemRecord):
     """What a slash command printed, in the shape Claude Code uses less often.
 
-    It adds no field of its own: the output sits in `SystemRecord.content`, which every `system`
-    subtype that says anything writes to.
+    The output sits in `SystemRecord.content`, which every `system` subtype that says anything
+    writes to.
     """
 
     SUBTYPE = SystemSubtype.LOCAL_COMMAND
+
+    commandRun: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=(
+                "The slash command behind the output, as a `command` and its `args`. The turn it "
+                "opened holds the same two"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    isDisplayOnly: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=(
+                "The output was shown to the person and never to the model. Recorded only as true"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
 
 
 class ModelConsentFallbackRecord(SystemRecord):

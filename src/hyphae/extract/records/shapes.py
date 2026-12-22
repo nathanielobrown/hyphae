@@ -1,22 +1,24 @@
 """Every record shape in one roster, and the dispatch from a raw record to its model.
 
-The families live beside this module: `base` holds the mixin ladder, and `conversation`,
+The families live beside this module: `base` holds the mixin ladder, and `user`, `assistant`,
 `attachments`, `system` and `bookkeeping` hold the models themselves. `ArchivedRecord` here takes
 every registered kind no reader opens, and outside a test run every kind neither registry names.
 """
 
 from typing import Any
 
+from hyphae.extract.records.assistant import AssistantRecord
 from hyphae.extract.records.attachments import AttachmentRecord, attachment_kind
 from hyphae.extract.records.base import Record, SessionContext
 from hyphae.extract.records.bookkeeping import (
     AgentNameRecord,
     AiTitleRecord,
+    CallStartedRecord,
     CustomTitleRecord,
+    DerivedFromRecord,
     ForkContextRefRecord,
     PrLinkRecord,
 )
-from hyphae.extract.records.conversation import AssistantRecord, UserRecord
 from hyphae.extract.records.registry import (
     ArchiveRecordType,
     AttachmentKind,
@@ -30,6 +32,7 @@ from hyphae.extract.records.system import (
     SystemRecord,
     TurnDurationRecord,
 )
+from hyphae.extract.records.user import UserRecord
 
 
 class ArchivedRecord(SessionContext):
@@ -64,6 +67,8 @@ RECORD_MODELS: tuple[type[Record], ...] = (
     AgentNameRecord,
     PrLinkRecord,
     ForkContextRefRecord,
+    CallStartedRecord,
+    DerivedFromRecord,
 )
 
 

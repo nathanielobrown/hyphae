@@ -1,10 +1,10 @@
 """The records that keep the session's books rather than converse in it.
 
-Its titles, the names it gave its agent runs, the pull requests it opened, and the transcript
-a fork carried by reference.
+Its titles, the names it gave its agent runs, the pull requests it opened, the transcript a fork
+carried by reference, the sessions it carries on from, and when each tool began.
 """
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import Field
 
@@ -18,8 +18,10 @@ from hyphae.extract.records.base import (
 from hyphae.extract.records.evidence import (
     FORK_BYREF,
     LEGACY_TITLE,
+    MODEL_CALLS,
     SPINE,
     Cited,
+    Described,
 )
 from hyphae.extract.records.registry import RecordType
 
@@ -137,4 +139,89 @@ class ForkContextRefRecord(Record):
         str | None,
         Field(default=None, description=AGENT_ID),
         AGENT_ID_EVIDENCE,
+    ]
+
+
+class CallStartedRecord(Timestamped):
+    """A tool began running. Written on the main thread only, from `2.1.340`.
+
+    Its `timestamp` is the one measured start a tool call has: without it, calls sharing a
+    message share the message's time.
+    """
+
+    RECORD_TYPE = RecordType.CALL_STARTED
+
+    toolUseId: Annotated[
+        str | None,
+        Field(default=None, description="The `tool_use` block that began"),
+        Cited(MODEL_CALLS, "2.1.355"),
+    ]
+    name: Annotated[
+        str | None,
+        Field(default=None, description="The tool's name, as the block says it"),
+        Cited(MODEL_CALLS, "2.1.355"),
+    ]
+    input: Annotated[
+        dict[str, Any] | None,
+        Field(default=None, description="The arguments it ran with, repeated from the block"),
+        Cited(MODEL_CALLS, "2.1.355"),
+    ]
+    promptUuid: Annotated[
+        str | None,
+        Field(default=None, description="The `user` record whose turn the call belongs to"),
+        Cited(MODEL_CALLS, "2.1.355"),
+    ]
+    lastRowUuid: Annotated[
+        str | None,
+        Field(default=None, description="The transcript's last record when the tool began"),
+        Cited(MODEL_CALLS, "2.1.355"),
+    ]
+
+
+class Ancestor(Described):
+    """One session another carries on from."""
+
+    id: Annotated[
+        str | None,
+        Field(default=None, description="The earlier session's id"),
+        Cited(MODEL_CALLS, "2.1.355"),
+    ]
+    type: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description=("What the earlier work was. Every value is `claude_code_session`"),
+        ),
+        Cited(MODEL_CALLS, "2.1.355"),
+    ]
+    via: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description=(
+                "How the session came from it: `compact`, `clear`, `resume`, `fork` or "
+                "`background`. A `compact` names the session itself"
+            ),
+        ),
+        Cited(MODEL_CALLS, "2.1.355"),
+    ]
+
+
+class DerivedFromRecord(SessionScoped):
+    """The sessions this one carries on from, rewritten as that changes."""
+
+    RECORD_TYPE = RecordType.DERIVED_FROM
+
+    sessions: Annotated[
+        list[Ancestor] | None,
+        Field(
+            default=None,
+            description=("The earlier sessions, each with how this one came from it"),
+        ),
+        Cited(MODEL_CALLS, "2.1.355"),
+    ]
+    v: Annotated[
+        int | None,
+        Field(default=None, description="The record's own format version. Every value is 1"),
+        Cited(MODEL_CALLS, "2.1.355"),
     ]

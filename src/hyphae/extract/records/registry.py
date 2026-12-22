@@ -28,6 +28,10 @@ class RecordType(StrEnum):
     FORK_CONTEXT_REF = "fork-context-ref"
     # Context slipped in beside a turn (`AttachmentKind`).
     ATTACHMENT = "attachment"
+    # A tool began running, stamped as it did.
+    CALL_STARTED = "call-started"
+    # The sessions this one carries on from.
+    DERIVED_FROM = "derived-from"
 
 
 class ArchiveRecordType(StrEnum):

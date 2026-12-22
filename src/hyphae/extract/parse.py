@@ -18,6 +18,7 @@ from pathlib import PurePath
 from typing import NamedTuple
 
 from hyphae.extract.drift import Drift, DriftLog
+from hyphae.extract.records.assistant import AssistantRecord
 from hyphae.extract.records.attachments import (
     AttachmentRecord,
     Origin,
@@ -36,7 +37,6 @@ from hyphae.extract.records.blocks import (
     ToolResultBlock,
     ToolUseBlock,
 )
-from hyphae.extract.records.conversation import AssistantRecord, UserRecord
 from hyphae.extract.records.messages import AssistantMessage, ToolUseResult
 from hyphae.extract.records.registry import (
     AdvisorResult,
@@ -45,6 +45,7 @@ from hyphae.extract.records.registry import (
     TurnTag,
 )
 from hyphae.extract.records.system import CompactBoundaryRecord
+from hyphae.extract.records.user import UserRecord
 from hyphae.extract.transcript import Line, required, required_timestamp, timestamp_of
 from hyphae.models.trace import (
     MAIN_SOURCE,

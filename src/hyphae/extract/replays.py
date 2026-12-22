@@ -8,10 +8,9 @@ Ordering the transcripts is the whole problem, and `_transcript_order` says how 
 """
 
 from datetime import UTC, datetime
-from typing import Any
 
-from hyphae.extract.agent_runs import is_fork
 from hyphae.extract.errors import TranscriptSchemaError
+from hyphae.extract.records.meta import AgentMeta
 from hyphae.extract.transcript import Line, timestamp_of
 from hyphae.models.trace import MAIN_SOURCE
 
@@ -21,7 +20,7 @@ _UNKNOWN_DEPTH = 1_000_000
 
 
 def replayed_lines(
-    kept: dict[str, list[Line]], metas: dict[str, dict[str, Any]], session_id: str
+    kept: dict[str, list[Line]], metas: dict[str, AgentMeta], session_id: str
 ) -> dict[str, set[int]]:
     """Which lines of each transcript an earlier one already held.
 
@@ -39,7 +38,7 @@ def replayed_lines(
             for line in kept[name]
             if (uuid := line.uuid) is not None and uuid in owner
         }
-        if copies and not is_fork(metas.get(name, {})):
+        if copies and (name == MAIN_SOURCE or not metas[name].isFork):
             copied = copies[min(copies)]
             raise TranscriptSchemaError(
                 f"Session {session_id}: transcript {name} repeats record {copied} from "
@@ -52,7 +51,7 @@ def replayed_lines(
     return replays
 
 
-def _transcript_order(kept: dict[str, list[Line]], metas: dict[str, dict[str, Any]]) -> list[str]:
+def _transcript_order(kept: dict[str, list[Line]], metas: dict[str, AgentMeta]) -> list[str]:
     """The session's transcripts, first to record a uuid first.
 
     Spawn depth leads, because a copied-history fork is spawned *by* the transcript it
@@ -66,7 +65,7 @@ def _transcript_order(kept: dict[str, list[Line]], metas: dict[str, dict[str, An
     def key(name: str) -> tuple[int, datetime, str]:
         # A meta that names no depth sorts last. The one such transcript on this machine
         # shares no uuid with any sibling, so where it sits changes nothing (2.1.186).
-        depth = metas[name].get("spawnDepth")
+        depth = metas[name].spawnDepth
         moments = [t for t in (timestamp_of(line.record) for line in kept[name]) if t]
         return (
             _UNKNOWN_DEPTH if depth is None else depth,

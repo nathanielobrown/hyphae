@@ -19,7 +19,8 @@ from hyphae.extract.records.blocks import (
     ToolUseBlock,
 )
 from hyphae.extract.records.evidence import (
-    CENSUS,
+    DISK_CENSUS,
+    MODEL_CALLS,
     OFFLOAD,
     PARALLEL_TOOLS,
     SPINE,
@@ -52,12 +53,12 @@ class OutputTokensDetails(Described):
         Field(
             default=None,
             description=(
-                "How many of `output_tokens` the model spent thinking. Across the 114 corpus "
-                "records carrying the object it runs from 0 to 3,241, never above "
-                "`output_tokens`, so it is a share of that total and not an addition to it"
+                "How many of `output_tokens` the model spent thinking: a share of that total and "
+                "not an addition to it. 3 of the 51,750 assistant records on disk with one "
+                "report more than their `output_tokens`"
             ),
         ),
-        Cited(scan=CENSUS, note="only `2.1.259` writes it"),
+        Cited(MODEL_CALLS, "2.1.355"),
     ]
 
 
@@ -107,11 +108,11 @@ class Usage(Described):
         Field(
             default=None,
             description=(
-                "How the generated tokens break down. Claude Code added it late: 114 corpus "
-                "records in 2 sessions carry it, all written by `2.1.259`"
+                "How the generated tokens break down. Claude Code added it late: the first "
+                "recorded one is from `2.1.259`"
             ),
         ),
-        Cited(scan=CENSUS),
+        Cited(MODEL_CALLS, "2.1.355"),
     ]
     service_tier: Annotated[
         str | None,
@@ -164,6 +165,14 @@ class Usage(Described):
         ),
         Cited(SPINE, "2.1.221"),
     ]
+    fallback_credit: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=("Null on all 22,231 records carrying it, so its shape is unrecorded"),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
 
 
 # What every message says about its content list, which is one field on one base class.
@@ -176,6 +185,11 @@ _CONTENT = (
 
 # The one citation both content declarations carry, so the tables print them as one row.
 _CONTENT_EVIDENCE = Cited(SPINE, "2.1.220", note="for the block form")
+
+
+# What `message` says on both records that carry one: they narrow the type, not the meaning.
+MESSAGE = "The API message the record carried: a role and its content"
+MESSAGE_EVIDENCE = Cited(SPINE, "2.1.221")
 
 
 class Message(Described):
@@ -333,6 +347,29 @@ class AssistantMessage(Message):
             ),
         ),
         Cited(PARALLEL_TOOLS, "2.1.211"),
+    ]
+    input_transformations: Annotated[
+        list[dict[str, Any]] | None,
+        Field(
+            default=None,
+            description=(
+                "What the API changed in the request before the model read it. The one kind "
+                "recorded is `thinking_dropped`, naming the block and a `reason`, on 4,686 of "
+                "47,463 records"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    safeguard_results: Annotated[
+        list[dict[str, Any]] | None,
+        Field(
+            default=None,
+            description=(
+                "What the API's own safeguards said of the reply's tool calls. Three records "
+                "carry it, each finding nothing"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
     ]
 
 

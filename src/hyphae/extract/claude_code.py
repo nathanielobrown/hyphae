@@ -12,17 +12,17 @@ what it met. What each field means, and the session that proves it, is in
 """
 
 import hashlib
-import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
 from hyphae import settings
-from hyphae.extract.agent_runs import agent_runs
+from hyphae.extract.agent_runs import agent_runs, read_meta
 from hyphae.extract.drift import DriftLog
 from hyphae.extract.layout import (
     DEFAULT_PROJECTS_ROOT,
+    MODEL_CALLS_SOURCE,
     SessionFiles,
     classify,
     find_sessions,
@@ -109,7 +109,9 @@ class ClaudeCodeExtractor:
         ]
         lines = {name: read_lines(path, source.id, self.drift) for name, path in transcripts}
         journals = {name: read_lines(path, source.id, self.drift) for name, path in files.journals}
-        metas = {agent.id: json.loads(agent.meta.read_text()) for agent in files.agents}
+        if files.model_calls is not None:
+            journals[MODEL_CALLS_SOURCE] = read_lines(files.model_calls, source.id, self.drift)
+        metas = {agent.id: read_meta(agent, source.id, self.drift) for agent in files.agents}
         # The archive keeps every line of every file, duplicates included; the normalized
         # tables below read each transcript's deduplicated view.
         raw_records = [

@@ -11,7 +11,7 @@ Use this guide to decide where project documentation belongs and how to keep it 
 | Conventions for a set of files, such as tests | `.claude/rules/` |
 | A guide to one project topic | `docs/`, linked from the `AGENTS.md` Layout tree |
 | This guide | `docs/documentation.md` |
-| The meaning and source of a telemetry field | Its field on a record model in `src/hyphae/extract/records/`, which `docs/schema.md` prints |
+| The meaning and source of a telemetry field | Its field on a record model in `src/hyphae/extract/records/`, which `docs/schema.md` and the `docs/schema-*.md` beside it print |
 | A table restating something the code already holds | A generator in `tools/`, spliced into the document; see [Generate a table from the code that owns it](#generate-a-table-from-the-code-that-owns-it) |
 | A picture of how parts connect or data moves | A ` ```mermaid ` block in the document that owns the topic; draw it with the shared `mermaid` skill |
 | A finding about an AI coding agent and its evidence | `reports/`; see [the report guide](../reports/README.md) |
@@ -64,7 +64,7 @@ To move a document, run `mise run mv-doc <src> <dst>`: it moves the file and rew
 
 Every file carries a size budget: code in readable lines, prose in the context tokens it costs a reader who loads it. `mise run check` reports a file over its budget, and `aigarden explain file-length` prints the budgets. A document past its budget is one a reader skims and an agent loads whole to reach the paragraph it needed.
 
-No file in the repository is over budget. `docs/schema.md` carries a raised ceiling in `aigarden.toml` rather than an exemption, with the reason beside it: it prints what Claude Code writes, so its length is the schema's and not a writer's to cut. Raise one there the same way, for the one file that earns it, rather than raising the budget for everyone. Get under by cutting ideas or moving a topic to its own document, not by compressing sentences.
+No file in the repository is over budget. No file carries a raised ceiling either: the telemetry schema had one until its tables were split into a document each, which is the first thing to try. If one file does earn a higher ceiling, raise it in `aigarden.toml` with the reason beside it, rather than raising the budget for everyone. Get under by cutting ideas or moving a topic to its own document, not by compressing sentences.
 
 ## Keep each source paragraph on one line
 

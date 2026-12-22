@@ -23,7 +23,7 @@ class SessionLayoutError(ExtractionError):
 
 
 def invalid_record(
-    error: ValidationError, model: type[BaseModel], session_id: str, line_no: int
+    error: ValidationError, model: type[BaseModel], session_id: str, line_no: int | None
 ) -> TranscriptSchemaError:
     """A pydantic failure as an error a reader can act on: which model, which field, and where.
 
@@ -35,6 +35,6 @@ def invalid_record(
         f"{'.'.join(str(part) for part in fault['loc'])}: {fault['msg']}"
         for fault in error.errors(include_input=False, include_url=False)
     )
-    return TranscriptSchemaError(
-        f"{model.__name__} in session {session_id}, line {line_no} — {faults}"
-    )
+    # An agent run's meta is one object rather than a line of a file.
+    at = f", line {line_no}" if line_no is not None else ""
+    return TranscriptSchemaError(f"{model.__name__} in session {session_id}{at} — {faults}")

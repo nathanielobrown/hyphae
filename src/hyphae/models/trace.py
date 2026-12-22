@@ -333,7 +333,8 @@ class RawRecord:
     """
 
     session_id: str
-    # "main", a subagent's agentId, or "wf_<id>/journal".
+    # "main", a subagent's agentId, "wf_<id>/journal", or "model-calls" for the requests a
+    # compaction made outside every thread.
     source: str
     # 1-based line number in the file this record came from.
     line_no: int

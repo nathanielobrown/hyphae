@@ -22,6 +22,7 @@ from typing import Any
 
 from hyphae.extract.drift import Drift, DriftLog, validated
 from hyphae.extract.errors import TranscriptSchemaError
+from hyphae.extract.records.assistant import AssistantRecord
 from hyphae.extract.records.base import Identified, Record, SessionContext, Timestamped
 from hyphae.extract.records.blocks import ToolResultBlock
 from hyphae.extract.records.bookkeeping import (
@@ -31,10 +32,10 @@ from hyphae.extract.records.bookkeeping import (
     ForkContextRefRecord,
     PrLinkRecord,
 )
-from hyphae.extract.records.conversation import AssistantRecord, UserRecord
 from hyphae.extract.records.messages import ToolUseResult
 from hyphae.extract.records.shapes import ArchivedRecord, is_registered, kind_of, model_for
 from hyphae.extract.records.system import TurnDurationRecord
+from hyphae.extract.records.user import UserRecord
 from hyphae.models.trace import PrLink, RawRecord, Session
 
 logger = logging.getLogger(__name__)

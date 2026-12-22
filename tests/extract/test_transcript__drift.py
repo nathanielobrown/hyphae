@@ -22,7 +22,7 @@ from hyphae import settings
 from hyphae.extract.claude_code import ClaudeCodeExtractor
 from hyphae.extract.drift import Drift, DriftLog
 from hyphae.extract.errors import TranscriptSchemaError
-from hyphae.extract.records.conversation import AssistantRecord
+from hyphae.extract.records.assistant import AssistantRecord
 from hyphae.extract.records.shapes import ArchivedRecord
 from hyphae.extract.transcript import read_lines
 from tests.conftest import FIXTURES
