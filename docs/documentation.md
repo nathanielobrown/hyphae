@@ -1,6 +1,6 @@
 # Documentation
 
-Use this guide to decide where project documentation belongs and how to keep it current. Start with the documentation summary in `AGENTS.md`, then follow the [writing style guide](writing_style_guide.md) as you write.
+Use this guide to decide where project documentation belongs and how to keep it current. Start with the documentation summary in `AGENTS.md`, then follow the shared `writing` skill as you write.
 
 ## Give each fact one home
 
@@ -13,11 +13,11 @@ Use this guide to decide where project documentation belongs and how to keep it 
 | This guide | `docs/documentation.md` |
 | The meaning and source of a telemetry field | Its field on a record model in `src/hyphae/extract/records/`, which `docs/schema.md` prints |
 | A table restating something the code already holds | A generator in `tools/`, spliced into the document; see [Generate a table from the code that owns it](#generate-a-table-from-the-code-that-owns-it) |
-| A picture of how parts connect or data moves | A ` ```mermaid ` block in the document that owns the topic; see [the Mermaid guide](mermaid-guide.md) |
+| A picture of how parts connect or data moves | A ` ```mermaid ` block in the document that owns the topic; draw it with the shared `mermaid` skill |
 | A finding about an AI coding agent and its evidence | `reports/`; see [the report guide](../reports/README.md) |
 | A bug, feature, or design question that needs action | A GitHub issue |
 | A design or test plan that should remain after the change lands | `plans/<change>/`, committed on the implementing branch |
-| Scratch passed between agent runs | `handoffs/`; see [the handoff guide](handoffs.md) |
+| Scratch passed between agent runs | `handoffs/`; the `Handoffs` key in `AGENTS.md` names the files |
 
 Keep details about a module, function, or configuration beside the code in comments or docstrings.
 
@@ -54,7 +54,7 @@ A generator exposes `generate()`, which returns the block's body with no trailin
 Write references as backticked paths or Markdown links:
 
 - In `AGENTS.md` and `.claude/rules/`, use short backticked paths. Use a Markdown link for an anchor, an external URL, or a name without a path
-- In other prose documents, link to prose by name, as in `[the PR guide](pull-requests.md)`. Use backticked paths for source artifacts such as code and diagrams
+- In other prose documents, link to prose by name, as in `[the layering guide](layering.md)`. Use backticked paths for source artifacts such as code and diagrams
 
 Markdown links resolve from the file that contains them. Backticked paths resolve from the repository root. Paths in code comments, docstrings, TOML, and YAML also resolve from the repository root and must match the target's case. `mise run check` holds the whole repository to this, so a reference that no longer resolves is a red gate rather than something the next reader discovers.
 
@@ -72,7 +72,7 @@ Write each paragraph and list item on one physical line, and let the editor wrap
 
 ## Keep shared agent guidance in one place
 
-`.claude/rules/` and `.claude/skills/` are the sources for project rules and skills used by our AI coding agents.
+`.claude/rules/` holds this project's rules. The skills and agents it shares with other repos (`commit`, `pr`, `doc-sync`, `auditor` and the rest) are installed from aiplaybook `user/`, so change them there. A skill or agent only this project needs, such as `.claude/agents/telemetry.md`, stays here.
 
 `@` imports work in rules and skills loaded by a harness, but they don't work in agent prompts. Tell a subagent to read a path from the repository root instead.
 
@@ -80,6 +80,8 @@ A skill should usually import the document that owns its procedure and keep only
 
 ## Update documentation with the code
 
-After implementation, dispatch the `doc-writer` agent in `.claude/agents/doc-writer.md`. Its `doc-sync` skill checks the branch and reports what to update or why no update is needed. The `pr` skill runs this step.
+After implementation, dispatch the shared `doc-writer` agent. Its `doc-sync` skill checks the branch and reports what to update or why no update is needed. The `pr` skill runs this step.
+
+A new package or top-level module needs a docstring whose first sentence reads as its gloss, because the `AGENTS.md` Layout tree is generated from those. A new child of `hyphae` also needs its line in [the layers contract](layering.md#the-layers-contract), or `lint-imports` is red.
 
 After an analysis pass, update the report under `reports/` and any guidance changed by the finding in the same change.
