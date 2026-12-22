@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import httpx
 import pytest
 
@@ -135,6 +136,21 @@ def test_only_an_output_no_rule_claims_is_summarized(
     assert f"elided · hp show {BASH_TOOL} …]\n```" in out
     # The failure keeps its own words.
     assert FAILURE.split("\n")[-1] in out
+
+
+def test_the_store_is_free_while_a_model_answers(
+    planted_db: Path, tmp_path: Path, hp: Hp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Waiting on OpenRouter never makes an extract wait too."""
+
+    # DuckDB refuses a writer while this process still holds the store open to read.
+    def answer(_request: httpx.Request) -> httpx.Response:
+        duckdb.connect(str(planted_db)).close()
+        return answering("Compiled sixty modules.")
+
+    use(monkeypatch, summarizer(tmp_path, answer))
+    argv = ("--db", str(planted_db), "--outputs", "summary", "--summarizer", "mercury")
+    assert "Summary: Compiled" in hp("digest", SPINE, *argv).out
 
 
 def test_a_digest_too_big_without_its_summaries_buys_none(

@@ -4,8 +4,10 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import duckdb
 import pytest
 
+from hyphae.store.schema import MIGRATE_REMEDY, SCHEMA_VERSION
 from tests.conftest import (
     BYREF_FORK,
     COMPACTED,
@@ -276,3 +278,24 @@ def test_a_flag_that_means_nothing_stops_at_the_flag(
     with pytest.raises(SystemExit):
         hp(*argv)
     assert reason in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("argv", [("digest", SPINE), ("show", OFFLOAD_TOOL)])
+def test_a_store_that_cannot_be_read_is_reported_in_one_line(
+    argv: tuple[str, str], corpus_db: Path, tmp_path: Path, hp: Hp
+) -> None:
+    """A mistyped `--db`, or a store an older build wrote, is an answer rather than a crash."""
+    # If nothing was ever extracted to the path, the reason names it...
+    missing = tmp_path / "nothing.duckdb"
+    with pytest.raises(SystemExit) as refused:
+        hp(*argv, "--db", str(missing))
+    assert str(missing) in str(refused.value)
+    # ...and if the store is one version behind, stamped onto a copy here...
+    old = tmp_path / "old.duckdb"
+    old.write_bytes(corpus_db.read_bytes())
+    with duckdb.connect(str(old)) as connection:
+        connection.execute("UPDATE meta SET schema_version = ?", [SCHEMA_VERSION - 1])
+    # ...the reason says how to bring it forward.
+    with pytest.raises(SystemExit) as refused:
+        hp(*argv, "--db", str(old))
+    assert MIGRATE_REMEDY in str(refused.value)

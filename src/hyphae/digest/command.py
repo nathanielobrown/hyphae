@@ -7,7 +7,9 @@ import argparse
 import os
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from pathlib import Path
 from typing import NamedTuple
 
 from hyphae.digest.elide import lines_of
@@ -32,8 +34,9 @@ from hyphae.digest.summarize import (
 from hyphae.models.thread import NodeRef, RefKind
 from hyphae.models.trace import MAIN_SOURCE
 from hyphae.store.handle import Store, open_store
+from hyphae.store.schema import SchemaVersionError
 from hyphae.store.threads import AmbiguousNodeError, UnknownNodeError
-from hyphae.store.trace_store import CLI_WAIT
+from hyphae.store.trace_store import CLI_WAIT, StoreLocked
 
 # The most tokens a digest may hold unless told otherwise: a one-shot reader's comfortable input.
 DEFAULT_MAX_TOKENS = 100_000
@@ -67,22 +70,12 @@ def run_digest(args: argparse.Namespace) -> None:
         )
     except (OptionsError, SummarizerError) as error:
         raise SystemExit(str(error)) from error
-    with open_store(args.db, read_only=True, wait=CLI_WAIT) as store:
+    with _reading(args.db) as store:
         target = _target(store, args.id)
         if target.kind is RefKind.TOOL_CALL:
             raise SystemExit(f"{target.id} is a tool call. Print it with `hp show {target.id}`")
-        _print_digest(store, target, options)
-
-
-def _target(store: Store, node_id: str) -> NodeRef:
-    try:
-        return store.threads.resolve(node_id=node_id)
-    except (UnknownNodeError, AmbiguousNodeError) as error:
-        raise SystemExit(str(error)) from error
-
-
-def _print_digest(store: Store, target: NodeRef, options: DigestOptions) -> None:
-    trace = store.threads.trace(session_id=target.session_id)
+        trace = store.threads.trace(session_id=target.session_id)
+    # The store is closed by here, so an extract never waits for a summarizer.
     thread = MAIN_SOURCE if target.kind is RefKind.SESSION else target.id
     try:
         rendered = digest(trace, thread, options)
@@ -90,6 +83,23 @@ def _print_digest(store: Store, target: NodeRef, options: DigestOptions) -> None
         raise SystemExit(str(error)) from error
     print(rendered.text)
     print(rendered.report, file=sys.stderr)
+
+
+@contextmanager
+def _reading(db: Path) -> Generator[Store]:
+    """The store at `db`, with a file that cannot be read reported in one line."""
+    try:
+        with open_store(db, read_only=True, wait=CLI_WAIT) as store:
+            yield store
+    except (FileNotFoundError, SchemaVersionError, StoreLocked) as error:
+        raise SystemExit(str(error)) from error
+
+
+def _target(store: Store, node_id: str) -> NodeRef:
+    try:
+        return store.threads.resolve(node_id=node_id)
+    except (UnknownNodeError, AmbiguousNodeError) as error:
+        raise SystemExit(str(error)) from error
 
 
 def add_digest_arguments(subcommand: argparse.ArgumentParser) -> None:
@@ -173,20 +183,21 @@ class LineRange(NamedTuple):
 
 def run_show(args: argparse.Namespace) -> None:
     """Print what a digest's marker elided: a tool call's output or input, or a run's digest."""
-    with open_store(args.db, read_only=True, wait=CLI_WAIT) as store:
+    with _reading(args.db) as store:
         target = _target(store, args.id)
         if target.kind is RefKind.SESSION:
             raise SystemExit(f"{target.id} is a session. Print it with `hp digest {target.id}`")
-        if target.kind is RefKind.AGENT_RUN:
-            if args.input or args.lines is not None:
-                raise SystemExit(
-                    f"{target.id} is an agent run; --input and --lines take a tool call"
-                )
-            defaults = argparse.ArgumentParser()
-            add_digest_arguments(defaults)
-            run_digest(defaults.parse_args([target.id], argparse.Namespace(db=args.db)))
-            return
-        payload = store.threads.tool_call(target=target)
+        # A run's digest opens the store for itself, below.
+        payload = (
+            store.threads.tool_call(target=target) if target.kind is RefKind.TOOL_CALL else None
+        )
+    if payload is None:
+        if args.input or args.lines is not None:
+            raise SystemExit(f"{target.id} is an agent run; --input and --lines take a tool call")
+        defaults = argparse.ArgumentParser()
+        add_digest_arguments(defaults)
+        run_digest(defaults.parse_args([target.id], argparse.Namespace(db=args.db)))
+        return
     if args.input:
         text, note = input_text(payload.call), None
     else:
