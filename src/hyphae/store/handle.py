@@ -28,6 +28,7 @@ from hyphae.store.nodes import NodeRepository
 from hyphae.store.offloads import OffloadRepository
 from hyphae.store.records import RecordRepository
 from hyphae.store.sessions import SessionRepository
+from hyphae.store.threads import ThreadRepository
 from hyphae.store.trace_store import open_trace_store
 
 
@@ -91,6 +92,11 @@ class Store:
     def nav(self) -> NavRepository:
         """The NavTree: one level whole, and every agent run of the session."""
         return NavRepository(self)
+
+    @cached_property
+    def threads(self) -> ThreadRepository:
+        """The digest: what an id names, one session rebuilt whole, and one tool call."""
+        return ThreadRepository(self)
 
     def _rows(self, sql: str, bindings: Mapping[str, ParamValue]) -> Fetched:
         """Run one statement with every value bound by name, and hand back what it answered.

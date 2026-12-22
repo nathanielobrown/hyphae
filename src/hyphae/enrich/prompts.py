@@ -7,7 +7,6 @@ orders of magnitude short of the real budgets and elision could not otherwise be
 all; `enrich/levels.py` holds the budgets a pass really runs on.
 """
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -26,6 +25,7 @@ from hyphae.models.items import (
     ToolCallRow,
     TurnItem,
 )
+from hyphae.models.prompt import unwrap_teammate
 from hyphae.models.trace import Sender
 
 
@@ -192,7 +192,7 @@ def render_run(item: AgentRunItem, budgets: Budgets) -> str:
         else:
             opening = [
                 "## Task" if not task_seen else "## Instruction",
-                _cap(_unwrap_teammate(section.prompt), budgets.prompt),
+                _cap(unwrap_teammate(section.prompt), budgets.prompt),
             ]
             task_seen = True
         # Only the opening of the first section is protected from elision; its calls, and
@@ -230,19 +230,6 @@ def render_session(item: SessionItem, budgets: Budgets) -> str:
 # What a run with no prompt of its own says in place of a task. All 41 zero-turn runs of the
 # corpus are forks, and the conversation they continue is not in their transcript.
 _CONTINUATION = "This run continues a conversation another transcript holds; its task is not here."
-
-# The one turn opener that carries attributes. Its wrapper is markup — forwarding it would
-# spend budget on the tag and read as content, exactly as a slash command's tags would.
-_TEAMMATE_MESSAGE = re.compile(
-    r"\A<teammate-message\b[^>]*>(.*)</teammate-message>\Z", re.DOTALL | re.IGNORECASE
-)
-
-
-def _unwrap_teammate(prompt: str) -> str:
-    """An instruction from another agent, without the XML the transcript stores it in."""
-    match = _TEAMMATE_MESSAGE.fullmatch(prompt.strip())
-    return match.group(1).strip() if match else prompt
-
 
 # What opens each notice in a task's message; a message can batch several.
 _NOTICE_TAG = "<task-notification>"

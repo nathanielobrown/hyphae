@@ -91,32 +91,40 @@ class StoreExtractor:
 
     def extract(self, source: SessionSource) -> SessionTrace:
         """Rebuild one session's whole trace from its rows."""
+        return self.trace(source.id)
+
+    def trace(self, session_id: str) -> SessionTrace:
+        """`extract` for a caller holding an id and no source. Raises `UnknownSessionError`."""
         state = self.connection.execute(
             "SELECT extractor, extractor_version FROM extract_state WHERE session_id = ?",
-            [source.id],
+            [session_id],
         ).fetchone()
         if state is None:
-            raise UnknownSessionError(f"{source.id} is not in this store")
-        entities = {table: self._read(table, source.id) for table in TABLES}
+            raise UnknownSessionError(f"{session_id} is not in this store")
+        entities = {
+            table: self.read(table, **{spec.session_key: session_id})
+            for table, spec in TABLES.items()
+        }
         # Every other table is a list on the trace under the same name; `sessions` is the one
         # row they hang off.
         session = entities.pop("sessions")
         if len(session) != 1:
             raise UnknownSessionError(
-                f"{source.id} has an `extract_state` row but {len(session)} session rows"
+                f"{session_id} has an `extract_state` row but {len(session)} session rows"
             )
         return SessionTrace(
             extractor=state[0], extractor_version=state[1], session=session[0], **entities
         )
 
-    def _read(self, table: str, session_id: str) -> list[Any]:
-        """One table's rows for one session, as its model."""
+    def read(self, table: str, **keys: str) -> list[Any]:
+        """The rows of one table whose columns equal `keys`, as its model."""
         spec = TABLES[table]
         columns = ", ".join(f'"{field.name}"' for field in fields(spec.model))
         order = ", ".join(f'"{column}"' for column in spec.order)
+        where = " AND ".join(f'"{column}" = ?' for column in keys)
         rows = self.connection.execute(
-            f"SELECT {columns} FROM {table} WHERE {spec.session_key} = ? ORDER BY {order}",
-            [session_id],
+            f"SELECT {columns} FROM {table} WHERE {where} ORDER BY {order}",
+            list(keys.values()),
         ).fetchall()
         # DuckDB hands an enum column back as its string, which equals the member and so
         # passes a whole-object comparison while `.name` would fail; a value no member
