@@ -79,7 +79,7 @@ A session the extractor refuses costs only itself. Each session is one transacti
 
 **Drift** is the milder case: a record kind, field, tag or file that no model describes. The session is stored with what the extractor could read, every line archived verbatim, and `hp extract` lists what drifted under the summary. The test suite raises on the same shapes instead of listing them. `src/hyphae/extract/drift.py` names every kind of drift; to clear one, declare the shape on its record model ([schema](schema.md)).
 
-`mise run audit-transcripts` runs the same extraction over every session on the machine without writing to the store, and exits nonzero on any drift or refusal. It also catches what neither can see: it counts sessions' agent runs, replies, tokens, tool calls, results, compactions and prompts from the raw JSON, without the record models, and names every one the extracted rows lack. It checks what a present row can still have lost, too: a picture in a result, the file an output was offloaded to, a failure under a zero exit, and Claude Code's own cost total. Run it after a Claude Code upgrade.
+`mise run audit-transcripts` runs the same extraction over every session on the machine without writing to the store, and exits nonzero on any drift, refusal or loss. A loss is what the other two cannot see: the audit counts sessions' agent runs, replies, tokens, tool calls, results, compactions and prompts from the raw JSON, without the record models, and names every one the extracted rows lack. It checks what a present row can still have lost, too: a picture in a result, the file an output was offloaded to, a failure under a zero exit, and Claude Code's own cost total. Run it after a Claude Code upgrade.
 
 ## The store is the only durable archive
 

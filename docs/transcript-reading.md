@@ -16,7 +16,7 @@ When a `user` record contains a string, its leading XML-like tag often determine
 - Don't count `[Request interrupted by user]` or `[Request interrupted by user for tool use]`. A person's stop leaves one where a prompt would sit. It ends the open turn and sets `Turn.interrupted`
 - Don't count `<local-command-stdout>`, `<bash-input>`, or `<bash-stdout>`. Claude Code wrote these to itself
 
-Counting every string-valued `user` record as a turn inflates the total several-fold. The mycelia corpus contains 2,157 `<task-notification>` records but 968 prompts ([trace-pipeline design](../plans/trace-pipeline/design.md)). The extractor counts a prompt with an unregistered tag as a turn, and reports the tag as [drift](store.md#an-extract-reports-what-it-could-not-read) so someone decides which it is.
+Counting every string-valued `user` record as a turn inflates the total several-fold. The mycelia corpus contains 2,157 `<task-notification>` records but 968 prompts ([trace-pipeline design](../plans/trace-pipeline/design.md)). The extractor counts a prompt with an unregistered tag as a turn, and reports the tag as [drift](store.md#an-extract-reports-what-it-could-not-read) so someone decides which it is. Where the record says a person typed it (`origin.kind` is `human`), the tag is their own markup and isn't drift.
 
 Tags can carry attributes, as in `<teammate-message teammate_id="team-lead" summary="…">`. Parse the name only to the first whitespace or `>`. Keep the full opening tag in `Turn.prompt` because it identifies the sender. The 132 corpus `<teammate-message>` records all occur in subagent transcripts from one mycelia session, so a census of main transcripts misses them (scanned 2026-08-07).
 
