@@ -56,7 +56,7 @@ class Entry(NamedTuple):
 # Top-level directories the tree leaves out, each with why. Guidance for the agent rather than
 # the project's own layout: a reader of `AGENTS.md` is already inside the first.
 UNLISTED = {
-    ".claude/": "the agent's own configuration — rules, hooks, skills and agents",
+    ".claude/": "the agent's own configuration — rules, hooks and agents",
     ".github/": "CI, which runs exactly `mise run check`",
     ".vscode/": "editor settings, personal to whoever opens the repo",
 }
@@ -89,12 +89,6 @@ ENTRIES = (
     Entry("docs/otlp-export.md", Doc("docs/otlp-export.md")),
     Entry("docs/layering.md", Doc("docs/layering.md")),
     Entry("docs/documentation.md", Doc("docs/documentation.md")),
-    Entry("docs/writing_style_guide.md", Doc("docs/writing_style_guide.md")),
-    Entry("docs/mermaid-guide.md", Doc("docs/mermaid-guide.md")),
-    Entry("docs/pull-requests.md", Doc("docs/pull-requests.md")),
-    Entry("docs/commits.md", Doc("docs/commits.md")),
-    Entry("docs/doc-sync.md", Doc("docs/doc-sync.md")),
-    Entry("docs/handoffs.md", Doc("docs/handoffs.md")),
     Entry(
         "plans/",
         Words(
@@ -105,7 +99,7 @@ ENTRIES = (
     Entry("reports/", Doc("reports/README.md")),
     Entry(
         "handoffs/",
-        Words("Gitignored: scratch one agent run leaves for the next (`docs/handoffs.md`)"),
+        Words("Gitignored: scratch one agent run leaves for the next"),
         scratch=True,
     ),
     Entry(

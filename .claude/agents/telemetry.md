@@ -46,6 +46,6 @@ Write to memory generously when you finish. You're a specialist, so your notes r
 
 Your final message is the whole report. Hold it to 15 lines.
 
-Detail that won't fit: read `docs/handoffs.md`, then write a handoff.
+Detail that won't fit goes in a handoff, where the `Handoffs` key in `AGENTS.md` says. Report its absolute path.
 
 Mark what you **verified** and what you **inferred**.

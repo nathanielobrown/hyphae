@@ -49,3 +49,16 @@ The tier owns only what a `TestClient` structurally cannot see — whether the c
 A sweep also archives each full page — its DOM and every resource it fetched. `mise run e2e-chromatic` sends those archives to Chromatic, which renders each one in its own browser and diffs it against the project's baseline, so a font stack that differs between macOS and Linux never decides a diff. It wants `CHROMATIC_PROJECT_TOKEN` in `.env` or the environment and refuses before reaching the network without one (`tests/e2e/chromatic-upload.sh`). `.github/workflows/e2e.yml` runs the sweep and the upload on a pull request and on `main`; it is one of the two workflows in the repo holding a secret (`tests/tools/test_workflows.py` names both), and a fork's pull request runs everything but the upload rather than failing on a token it was never given. On a pull request it snapshots the branch's own tip rather than GitHub's merge preview, so a baseline you accept stays accepted when the base moves under it.
 
 What goes up is the redacted fixture corpus rendered as pages, and nothing else can be: the gallery serves only the store it builds. That is what makes sending these pages to a third party acceptable at all.
+
+## Show a page change in its PR
+
+A PR that changes a viewer page needs a Chromatic before/after image of each changed page. Chromatic gives every snapshot a story ID, which is what `save story` and `save chromatic sync` look up; this project uses Playwright with Chromatic, not Storybook.
+
+- **Story IDs:** `<spec file>-<describe title>-<test title>--snapshot-<n>`, in lowercase with dashes. The sweep in `tests/e2e/specs/pages.spec.ts` titles each test with the scenario `title` from `tests/e2e/routes.json`, so the Session list page is `pages-every-full-page-loads-with-nothing-in-the-console-session-list--snapshot-1`. Pass the full ID, because there is no local Storybook index
+- **Before pushing:** run `save story <story-id>`. It needs no login and prints the image URL, which returns 404 until the sync runs. GitHub's image proxy does not cache that 404, so the image appears once synced
+- **After pushing:** run `save chromatic sync --wait`. It waits for the `e2e` workflow's Chromatic build and fills in every page's URL. If the build has a baseline, it saves `.before.png` and `.diff.png` beside each snapshot
+- **Setup:** `.save.toml` holds `chromatic_app_id`. The sync reads `CHROMATIC_PROJECT_TOKEN` from `.env`, which `tools/setup-worktree` copies into new worktrees. Run `save chromatic login` once per machine
+
+Chromatic's `UI Tests` check stays pending until a person accepts the page changes, which makes `gh pr checks --watch` hang. Don't wait for it: a PR is ready once the `check` and `e2e` workflows pass.
+
+`save` uploads to a public bucket. Never `save` a screenshot or report drawn from a real trace store; the gallery renders only the redacted fixtures.

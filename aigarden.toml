@@ -29,3 +29,5 @@ reflow = "never-wrap"
 # Prompt templates: their bytes are model input. A reflow would change the prompt and stale
 # every enrichment stamp derived from it (`docs/enrichment.md`).
 "src/hyphae/analyze/templates/**" = ["markdown-style"]
+# Its rows are paths recorded sessions read in mycelia's tree, never this one.
+"tests/view/text/test_tool_names.py" = ["code-doc-ref"]
