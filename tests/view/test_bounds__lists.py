@@ -5,6 +5,7 @@ session: chrome measured once, then a row priced against what `tests/view/budget
 widest one can hold, times the ceiling the page admits.
 """
 
+import datetime as dt
 import re
 from html import unescape
 from itertools import pairwise
@@ -19,6 +20,7 @@ from hyphae.store import library
 from hyphae.store.handle import Store
 from hyphae.view import bounds
 from hyphae.view.app import build_app
+from hyphae.view.text import format as fmt
 from hyphae.view.text.format import ELLIPSIS
 from tests.conftest import (
     FORK_ORIGIN,
@@ -47,7 +49,9 @@ from tests.view.conftest import (
 
 
 def test_a_session_list_of_nothing_but_escapes_costs_what_the_ceiling_budgets(
-    enriched_plant: Planter, store: duckdb.DuckDBPyConnection
+    enriched_plant: Planter,
+    store: duckdb.DuckDBPyConnection,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A list row and the chrome around it weigh no more than the arithmetic gives them.
 
@@ -121,6 +125,13 @@ def test_a_session_list_of_nothing_but_escapes_costs_what_the_ceiling_budgets(
     assert sessions > bounds.LIST_WIDTHS.head_projects, (
         "the fixture corpus no longer fills the filter box"
     )
+    # A row prints how long ago its session started, so on the real clock the corpus would weigh
+    # a byte more each time its age gained a digit. The oldest session is held at 999 days and
+    # the rest at no fewer than 100, so every row carries three digits whenever this runs.
+    (oldest, newest) = one(store, "SELECT min(started_at), max(started_at) FROM sessions")
+    now = oldest + dt.timedelta(days=999)
+    assert now - newest >= dt.timedelta(days=100), "the fixture corpus spans too long to hold"
+    monkeypatch.setattr(fmt, "utcnow", lambda: now)
     with TestClient(build_app(path)) as planted:
 
         def served(size: int) -> str:
