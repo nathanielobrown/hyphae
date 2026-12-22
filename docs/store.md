@@ -71,6 +71,8 @@ A session the extractor refuses costs only itself. Each session is one transacti
 
 **Drift** is the milder case: a record kind, field, tag or file that no model describes. The session is stored with what the extractor could read, every line archived verbatim, and `hp extract` lists what drifted under the summary. The test suite raises on the same shapes instead of listing them. `src/hyphae/extract/drift.py` names every kind of drift; to clear one, declare the shape on its record model ([schema](schema.md)).
 
+`mise run audit-transcripts` runs the same extraction over every session on the machine without writing to the store, and exits nonzero on any drift or refusal. It also catches what neither can see: it counts sessions' agent runs, replies, tokens, tool calls, results, compactions and prompts from the raw JSON, without the record models, and names every one the extracted rows lack. Run it after a Claude Code upgrade.
+
 `hp enrich` and `hp export-otlp` are the other way round: each holds one connection for its whole run. They queue for the store like anything else, and while one runs nothing else reaches the file at all — DuckDB's lock shuts out readers as well as writers, so [the viewer](viewer.md) answers 503 until the pass ends. Price a long pass accordingly.
 
 ## The store is the only durable archive

@@ -17,6 +17,7 @@ The project is early: prefer clean breaking changes over compatibility shims and
 | `mise run check-fast` | Iterate: Ruff formatting and linting, Pyrefly type checks, import contracts (`docs/layering.md`), prose formatting, and link and path checks |
 | `mise run check` | Pre-PR gate: `check-fast` plus tests, hook linter, and generated-block freshness (`.github/workflows/check.yml`) |
 | `mise run e2e` | Browser tests in real Chromium; separate from `check` (`.github/workflows/e2e.yml`, `docs/ui-development.md`) |
+| `mise run audit-transcripts` | Extract every session on this machine and report undescribed, refused or lost data; run after a Claude Code upgrade (`docs/store.md`) |
 | `mise run cogs` | Regenerate `aigarden` blocks (`aigarden.toml`, `docs/documentation.md`) |
 | `mise run diagram-check <file>` | Validate Mermaid diagrams |
 | `mise run mutate` | Run mutation testing (`.claude/rules/testing.md`) |
