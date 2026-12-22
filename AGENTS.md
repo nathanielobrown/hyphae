@@ -1,6 +1,6 @@
 # hyphae
 
-hyphae turns AI coding-agent telemetry (mostly traces) into queryable data and evidence-backed findings about how to improve agents. Claude Code is the first target.
+hyphae turns AI coding-agent telemetry (mostly traces) into queryable data and evidence-backed findings for improving agents. Claude Code is the first target.
 
 The project is early: prefer clean breaking changes over compatibility shims and deprecation paths.
 
@@ -14,7 +14,7 @@ The project is early: prefer clean breaking changes over compatibility shims and
 | --- | --- |
 | `mise run setup` | Fresh clone: syncs environment and installs git hooks (new worktrees self-provision via `tools/setup-worktree`) |
 | `mise run sync` | Sync after a dependency change |
-| `mise run check-fast` | Iterate: Ruff format/lint, Pyrefly type checks, import contracts (`docs/layering.md`), prose formatting, link/path checks |
+| `mise run check-fast` | Iterate: Ruff formatting and linting, Pyrefly type checks, import contracts (`docs/layering.md`), prose formatting, and link and path checks |
 | `mise run check` | Pre-PR gate: `check-fast` plus tests, hook linter, and generated-block freshness (`.github/workflows/check.yml`) |
 | `mise run e2e` | Browser tests in real Chromium; separate from `check` (`.github/workflows/e2e.yml`, `docs/ui-development.md`) |
 | `mise run cogs` | Regenerate `aigarden` blocks (`aigarden.toml`, `docs/documentation.md`) |
@@ -25,9 +25,9 @@ Passing gates print `✅ <task>  <elapsed>`; failing gates replay full tool outp
 
 # Repository profile
 
-- **Data:** raw extracts stay in gitignored `data/`; the store (`~/.hyphae/traces.duckdb`) is unredacted; fixtures are redacted excerpts. Inspect transcript text before pasting it anywhere, and never commit or print an ingest key
+- **Data:** Raw extracts stay in gitignored `data/`; the trace store (`~/.hyphae/traces.duckdb`) is unredacted; fixtures are redacted excerpts. Inspect transcript text before pasting it anywhere, and never commit or print an ingest key.
 - **Invariants:** `docs/layering.md`
-- **PR extras:** after pushing a viewer page change, run `save chromatic sync --wait`
+- **PR extras:** After pushing a viewer page change, run `save chromatic sync --wait`.
 
 # Layout
 
@@ -72,17 +72,17 @@ data/                    Gitignored: analysis scratch, and any store `--db` poin
 
 ## Evidence for findings
 
-- **Every claim carries its query:** include dataset, filter, time window, and count.
-- **Bound absences:** only claim "no session did X" after showing the data could have contained X.
-- **Scope to the corpus:** match recommendations to the sessions and codebases analyzed, and account for confounding changes before inferring causation.
-- **Flag wasted context:** when analyzing sessions, treat unnecessary loaded context (unneeded doc reads, bloated tool output, pasted fixtures) as a finding.
+- **Every claim carries its query:** Include dataset, filter, time window, and count.
+- **Bound absences:** Claim "no session did X" only after showing the data could have contained X.
+- **Scope to the corpus:** Match recommendations to the sessions and codebases analyzed, and account for confounding changes before inferring causation.
+- **Flag wasted context:** When analyzing sessions, treat unnecessary loaded context (unneeded doc reads, bloated tool output, pasted fixtures) as a finding.
 
 ## Session data and privacy
 
 - Keep raw extracts in gitignored `data/`; never commit them.
-- The store (`~/.hyphae/traces.duckdb`) keeps all session data unredacted (`docs/store.md`), but repo fixtures must be redacted excerpts trimmed to what tests need (`.claude/rules/testing.md`).
+- The trace store (`~/.hyphae/traces.duckdb`) keeps all session data unredacted (`docs/store.md`), but repo fixtures must be redacted excerpts trimmed to what tests need (`.claude/rules/testing.md`).
 - Inspect transcript text before pasting it into a PR, report, or chat.
-- Keep ingest keys in environment variables, never in committed files (`docs/otlp-export.md`). Validate them at startup, refuse to run if missing or empty, and never print them.
+- Keep ingest keys in environment variables, never in committed files (`docs/otlp-export.md`). Validate them at startup, refuse to run if they are missing or empty, and never print them.
 
 ## Schema verification
 
