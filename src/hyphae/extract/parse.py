@@ -1,30 +1,25 @@
 """One transcript's lines as the session's entities: turns, api calls, tool calls, compactions,
 interjections.
 
-`parse` drives the five readers below, each walking the same lines for what it is looking for.
-The lines arrive already validated against their record models (`extract/transcript.py`), so a
-reader here reads attributes and never guesses at a shape.
+`parse` drives the readers, each walking the same lines for what it is looking for. The two that
+read what was said to the model are `extract/prompts.py`; the rest are below. The lines arrive
+already validated against their record models (`extract/transcript.py`), so a reader reads
+attributes and never guesses at a shape.
 
 Every field these readers reach for is declared on a model in `extract/records/` with the
 session that proved it (`docs/schema.md`).
 """
 
 import json
-import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import PurePath
 from typing import NamedTuple
 
 from hyphae.extract.drift import Drift, DriftLog
+from hyphae.extract.prompts import interjections_of, turns_of
 from hyphae.extract.records.assistant import AssistantRecord
-from hyphae.extract.records.attachments import (
-    AttachmentRecord,
-    Origin,
-    PromptImage,
-    QueuedCommand,
-)
 from hyphae.extract.records.blocks import (
     AdvisorToolResultBlock,
     Block,
@@ -38,31 +33,12 @@ from hyphae.extract.records.blocks import (
     ToolUseBlock,
 )
 from hyphae.extract.records.messages import AssistantMessage, ToolUseResult
-from hyphae.extract.records.registry import (
-    AdvisorResult,
-    ContentBlock,
-    MachineTag,
-    TurnTag,
-)
+from hyphae.extract.records.registry import AdvisorResult
 from hyphae.extract.records.system import CompactBoundaryRecord
 from hyphae.extract.records.user import UserRecord
 from hyphae.extract.transcript import Line, required, required_timestamp, timestamp_of
-from hyphae.models.trace import (
-    MAIN_SOURCE,
-    ApiCall,
-    Compaction,
-    Interjection,
-    Sender,
-    ToolCall,
-    Turn,
-)
+from hyphae.models.trace import ApiCall, Compaction, Interjection, ToolCall, Turn
 from hyphae.pricing import SYNTHETIC_MODEL, TokenUsage, compute_cost
-
-# A leading tag, with or without attributes: `<teammate-message teammate_id="...">` names
-# who sent it, so the name ends at whitespace as well as at the closing bracket.
-_LEADING_TAG = re.compile(r"<([A-Za-z0-9_-]+)(?=[\s>])")
-_COMMAND_NAME = re.compile(r"<command-name>(.*?)</command-name>", re.DOTALL)
-_COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
 
 
 class Parsed(NamedTuple):
@@ -84,15 +60,6 @@ class _Result:
     is_error: bool
     offload_file: str | None
     ended_at: datetime | None
-
-
-@dataclass(frozen=True)
-class _Prompt:
-    """A user record that opens a turn."""
-
-    text: str
-    command_name: str | None
-    command_args: str | None
 
 
 class _Chunk(NamedTuple):
@@ -140,115 +107,14 @@ def parse(
     opened by such a line is a replay of that transcript's work. `drift` takes a prompt or a
     mid-turn message written in a form no registry names.
     """
-    turns, turn_by_line = _turns(lines, session_id, source, replayed, drift)
+    turns, turn_by_line = turns_of(lines, session_id, source, replayed, drift)
     return Parsed(
         turns=turns,
         api_calls=_api_calls(lines, turn_by_line, session_id, source, replayed, drift),
         tool_calls=_tool_calls(lines, session_id, source, replayed),
         compactions=_compactions(lines, session_id, source, replayed),
-        interjections=_interjections(lines, turn_by_line, session_id, source, replayed, drift),
+        interjections=interjections_of(lines, turn_by_line, session_id, source, replayed, drift),
     )
-
-
-def _turns(
-    lines: list[Line], session_id: str, source: str, replayed: set[int], drift: DriftLog
-) -> tuple[list[Turn], dict[int, str | None]]:
-    """The session's turns, and which turn each line belongs to.
-
-    A turn runs from its prompt until the next one, so its end is the latest timestamp
-    among the records in between — records are not written in timestamp order.
-    """
-    turn_by_line: dict[int, str | None] = {}
-    open_turn: str | None = None
-    spans: dict[str, list[datetime]] = {}
-    turns: list[Turn] = []
-    for line in lines:
-        prompt = _prompt(line, session_id, source, drift)
-        if prompt is not None:
-            open_turn = required(line.uuid, line, session_id, "uuid")
-            spans[open_turn] = []
-            turns.append(
-                Turn(
-                    id=open_turn,
-                    session_id=session_id,
-                    source=source,
-                    index=len(turns),
-                    prompt=prompt.text,
-                    command_name=prompt.command_name,
-                    command_args=prompt.command_args,
-                    started_at=required_timestamp(line, session_id),
-                    # Replaced below, once the turn's span is known.
-                    ended_at=required_timestamp(line, session_id),
-                    replayed=line.line_no in replayed,
-                )
-            )
-        turn_by_line[line.line_no] = open_turn
-        moment = timestamp_of(line.record)
-        if open_turn is not None and moment is not None:
-            spans[open_turn].append(moment)
-    # Every span holds at least the prompt's own timestamp, which the loop above required.
-    return [replace(turn, ended_at=max(spans[turn.id])) for turn in turns], turn_by_line
-
-
-def _prompt(line: Line, session_id: str, source: str, drift: DriftLog) -> _Prompt | None:
-    """Whether this record opens a turn, and the prompt if it does.
-
-    The filters run before the tag registry: `isMeta` records carry tags of their own that
-    the registry deliberately does not list. A tag it should list and does not still opens a
-    turn, because an extra turn shows itself and a lost one does not.
-    """
-    record = line.record
-    if not isinstance(record, UserRecord):
-        return None
-    # These flags are absent on ordinary prompts — absence means "no". `isSidechain` marks
-    # delegated work, and excludes it only in the main transcript, where the subagent's own
-    # file states it better; inside that file every record is sidechain.
-    if record.isMeta or record.isCompactSummary:
-        return None
-    if source == MAIN_SOURCE and record.isSidechain:
-        return None
-    message = required(record.message, line, session_id, "message")
-    content = required(message.content, line, session_id, "message.content")
-    if isinstance(content, list):
-        return _block_prompt(content)
-    text = content.strip()
-    if not text:
-        return None
-    if not text.startswith("<"):
-        return _Prompt(text=content, command_name=None, command_args=None)
-    match = _LEADING_TAG.match(text)
-    tag = match.group(1) if match else None
-    if tag in MachineTag:
-        return None
-    # A person can open on markup of their own, which says nothing about Claude Code's tags.
-    if tag is not None and tag not in TurnTag and not _typed(record):
-        drift.note(Drift.PROMPT_TAG, tag, session_id, line.line_no)
-    return _Prompt(
-        text=content,
-        command_name=_captured(_COMMAND_NAME, content),
-        command_args=_captured(_COMMAND_ARGS, content),
-    )
-
-
-def _typed(record: UserRecord) -> bool:
-    """Whether the record says a person typed it. An older one says nothing either way."""
-    return record.origin is not None and record.origin.kind == _PERSON
-
-
-def _block_prompt(blocks: Sequence[Block]) -> _Prompt | None:
-    """A block-content user record is a prompt unless it is carrying a tool result back."""
-    kinds = {block.BLOCK for block in blocks}
-    if ContentBlock.TOOL_RESULT in kinds:
-        return None
-    if not kinds & {ContentBlock.TEXT, ContentBlock.IMAGE}:
-        return None
-    text = "".join(block.text or "" for block in blocks if isinstance(block, TextBlock))
-    return _Prompt(text=text, command_name=None, command_args=None)
-
-
-def _captured(pattern: re.Pattern[str], content: str) -> str | None:
-    match = pattern.search(content)
-    return match.group(1).strip() if match else None
 
 
 def _api_calls(
@@ -547,154 +413,3 @@ def _compactions(
             )
         )
     return compactions
-
-
-# `origin.kind` on a message the person at the keyboard sent.
-_PERSON = "human"
-# `commandMode` on a background task's notice, which carries no `origin` of its own.
-_TASK_NOTICE = "task-notification"
-# Every `origin.kind` a mid-turn message has been recorded with (scanned 2026-09-25); a task's
-# notice names itself only on a `user` record.
-_SENDERS = {
-    _PERSON: Sender.PERSON,
-    "coordinator": Sender.AGENT,
-    "peer": Sender.AGENT,
-    _TASK_NOTICE: Sender.TASK,
-}
-# The first line of a mid-turn message written as a `user` record, and the `origin.kind` under
-# it (1,068 records, scanned 2026-09-25). The person's is the same notice Claude Code gives a
-# queued command; the task's opens a preamble above the notice's own markup.
-_MID_TURN_LEADS = {
-    "The coordinator sent a message while you were working:": "coordinator",
-    "Another Claude session sent a message while you were working:": "peer",
-    "The user sent a new message while you were working:": _PERSON,
-    "[SYSTEM NOTIFICATION - NOT USER INPUT]": _TASK_NOTICE,
-}
-# A peer's message to a session that was idle: no turn was running to hear it (32 records).
-_IDLE_LEADS = frozenset({"Another Claude session sent a message:"})
-# Where a task's notice begins below the preamble, as a queued command's does.
-_TASK_NOTICE_TAG = "<task-notification>"
-
-
-class _Heard(NamedTuple):
-    """One mid-turn message as its row stores it."""
-
-    sender: Sender
-    text: str
-
-
-def _interjections(
-    lines: list[Line],
-    turn_by_line: dict[int, str | None],
-    session_id: str,
-    source: str,
-    replayed: set[int],
-    drift: DriftLog,
-) -> list[Interjection]:
-    """Every message delivered while a turn ran, under the turn open where it sits in the file.
-
-    File order rather than the record's timestamp places it, as it places an api call: a
-    message typed during one turn can wait in the queue and land in the next.
-    """
-    interjections = []
-    for line in lines:
-        heard = _heard(line, session_id, drift)
-        if heard is None:
-            continue
-        interjections.append(
-            Interjection(
-                id=required(line.uuid, line, session_id, "uuid"),
-                session_id=session_id,
-                source=source,
-                turn_id=turn_by_line[line.line_no],
-                timestamp=required_timestamp(line, session_id),
-                sender=heard.sender,
-                text=heard.text,
-                replayed=line.line_no in replayed,
-            )
-        )
-    return interjections
-
-
-def _heard(line: Line, session_id: str, drift: DriftLog) -> _Heard | None:
-    """The mid-turn message a record carries, if it carries one we can attribute.
-
-    Claude Code writes one two ways, and an agent run still hears both: as a `queued_command`
-    attachment, and as a `user` record flagged `isMeta` whose `origin` names the sender. One
-    in a form neither reader knows is drift: its record is archived, and no row guesses at it.
-    """
-    record = line.record
-    if isinstance(record, AttachmentRecord) and isinstance(record.attachment, QueuedCommand):
-        command = record.attachment
-        sender = _sender(command, line, session_id)
-        if sender is None:
-            name = f"queued by {command.origin.kind if command.origin else None}"
-            drift.note(Drift.INTERJECTION, name, session_id, line.line_no)
-            return None
-        return _Heard(sender, _flattened(command, line, session_id))
-    if isinstance(record, UserRecord) and record.isMeta and record.origin is not None:
-        return _relayed(record, record.origin, line, session_id, drift)
-    return None
-
-
-def _sender(command: QueuedCommand, line: Line, session_id: str) -> Sender | None:
-    """Who sent a queued command: a task by its mode, anyone else by its `origin`. None for a
-    sender no recording has shown.
-
-    A peer's typed message is `prompt`-mode like the person's, so the mode alone cannot tell
-    the two apart.
-    """
-    if command.commandMode == _TASK_NOTICE:
-        return Sender.TASK
-    kind = required(command.origin, line, session_id, "origin").kind
-    return _SENDERS.get(kind) if kind is not None else None
-
-
-def _relayed(
-    record: UserRecord, origin: Origin, line: Line, session_id: str, drift: DriftLog
-) -> _Heard | None:
-    """A mid-turn message written as a `user` record, or None for one no turn was running for.
-
-    The lead line says what the message is and `origin.kind` who sent it; a record where the two
-    disagree is a shape nobody has recorded, so it is drift rather than a pick between them. A
-    task's text starts at its notice's tag, the shape a queued notice stores; anyone else's is
-    everything below the lead, Claude Code's closing advice included.
-    """
-    message = required(record.message, line, session_id, "message")
-    content = required(message.content, line, session_id, "message.content")
-
-    def unread(why: str) -> None:
-        # Named by its sender's kind and never by its lead line, which can be the sender's words.
-        name = f"relayed from {origin.kind}, {why}"
-        drift.note(Drift.INTERJECTION, name, session_id, line.line_no)
-
-    if not isinstance(content, str):
-        return unread("written as blocks")
-    lead, _, body = content.partition("\n")
-    if lead in _IDLE_LEADS:
-        return None
-    expected = _MID_TURN_LEADS.get(lead)
-    if expected is None:
-        return unread("under an unknown lead line")
-    if origin.kind != expected:
-        return unread(f"under the lead line for {expected}")
-    sender = _SENDERS[expected]
-    if sender is not Sender.TASK:
-        return _Heard(sender, body)
-    at = body.find(_TASK_NOTICE_TAG)
-    if at < 0:
-        return unread(f"with no {_TASK_NOTICE_TAG}")
-    return _Heard(sender, body[at:])
-
-
-def _flattened(command: QueuedCommand, line: Line, session_id: str) -> str:
-    """A queued prompt as text: a string whole, a block list as its text joined by blank lines
-    with each picture standing as `[image]`."""
-    if isinstance(command.prompt, str):
-        return command.prompt
-    return "\n\n".join(
-        "[image]"
-        if isinstance(block, PromptImage)
-        else required(block.text, line, session_id, "attachment.prompt.text")
-        for block in command.prompt
-    )
