@@ -5,7 +5,7 @@
 -- The pool is every session `--project` selects rather than the trailing window: a pass
 -- describes the whole store, and validating it reads the same set. `--since` narrows it.
 -- Each row carries what it takes to open the item — the session and source `run_timeline`,
--- `session_timeline` and `enrichment_digest` are bound at — and what it costs to read it.
+-- `session_timeline` and `enrichment_summary` are bound at — and what it costs to read it.
 -- The seed is bound, so the draw is one anyone can re-run and a later read can rotate.
 -- `$level` has no default: the three are different populations — 2,500 runs, 1,400 turns and
 -- 470 sessions on the mycelia corpus — and a draw over "some level" answers nobody.

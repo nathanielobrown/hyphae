@@ -78,7 +78,7 @@ DEFAULTS: dict[str, dict[str, ParamValue]] = {
     },
     # One level, or NULL for all three. A real default, not a missing key: the sheet a reader
     # opens first is the whole session, at every level it was described at.
-    "enrichment_digest": {"level": None},
+    "enrichment_summary": {"level": None},
     "error_records": {
         # Every thread of the session unless the caller names one. Unlike the session it is
         # keyed by, a sensible default exists and it is the question readers actually ask:

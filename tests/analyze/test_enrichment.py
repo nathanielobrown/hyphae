@@ -56,9 +56,9 @@ def draw(run: QueryRunner, level: str, *arguments: str) -> list[dict[str, str]]:
     return mappings(output)
 
 
-def digest(run: QueryRunner, session_id: str, *arguments: str) -> list[dict[str, str]]:
+def summary(run: QueryRunner, session_id: str, *arguments: str) -> list[dict[str, str]]:
     """One session's enrichment sheet."""
-    output = run("enrichment_digest", "--param", f"session_id={session_id}", "--csv", *arguments)
+    output = run("enrichment_summary", "--param", f"session_id={session_id}", "--csv", *arguments)
     return mappings(output)
 
 
@@ -160,11 +160,11 @@ def test_coverage_splits_a_level_by_the_stamp_its_rows_were_written_under(
     assert len({row["category"] for row in rows}) > 1
 
 
-def test_a_digest_lists_one_session_at_every_level_and_says_what_is_undescribed(
+def test_a_summary_lists_one_session_at_every_level_and_says_what_is_undescribed(
     enriched_query: QueryRunner, enriched_db: Path
 ) -> None:
     """A session's sheet holds its own turns, runs and session row, keyed as the timelines key."""
-    rows = digest(enriched_query, SPINE)
+    rows = summary(enriched_query, SPINE)
     # If the session's sheet holds a row per main turn, per agent run, and one for itself...
     assert {row["level"] for row in rows} == {TURN, AGENT_RUN, SESSION}
     for level, sql in (
@@ -195,16 +195,16 @@ def test_an_item_no_pass_has_described_keeps_its_row_on_the_sheet(
     assert undescribed
     # ...then its sheet still holds the session row, with the model's columns empty — which
     # is what tells a reader the pass has not reached it rather than that it does not exist.
-    rows = digest(enriched_query, undescribed[0], "--param", f"level={SESSION}")
+    rows = summary(enriched_query, undescribed[0], "--param", f"level={SESSION}")
     assert [row["description"] for row in rows] == [""]
     assert [row["category"] for row in rows] == [""]
     assert [row["enrichment_model"] for row in rows] == [""]
 
 
-def test_a_digest_narrows_to_one_level(enriched_query: QueryRunner) -> None:
+def test_a_summary_narrows_to_one_level(enriched_query: QueryRunner) -> None:
     """Bind `$level` and the sheet is that level's rows — the rest is the same sheet."""
-    every = digest(enriched_query, SPINE)
-    runs = digest(enriched_query, SPINE, "--param", f"level={AGENT_RUN}")
+    every = summary(enriched_query, SPINE)
+    runs = summary(enriched_query, SPINE, "--param", f"level={AGENT_RUN}")
     assert runs == [row for row in every if row["level"] == AGENT_RUN]
     assert 0 < len(runs) < len(every)
 
@@ -267,7 +267,7 @@ def test_a_query_that_reads_the_enrichment_tables_says_so_on_a_store_without_the
         run_query("enrichment_coverage", "--project", MYCELIA, "--as-of", AS_OF_WHOLE, "--csv")
 
 
-def test_the_draw_and_the_digest_agree_on_one_item(
+def test_the_draw_and_the_summary_agree_on_one_item(
     enriched_query: QueryRunner,
 ) -> None:
     """What the draw says about a run is what the session's sheet says about it."""
@@ -275,7 +275,7 @@ def test_the_draw_and_the_digest_agree_on_one_item(
     drawn = next(row for row in draw(enriched_query, AGENT_RUN, "--param", "per_category=99"))
     # ...then opening that session's sheet shows the same description under the same key,
     # which is the pairing a validation read is built on.
-    sheet = digest(enriched_query, drawn["session_id"], "--param", f"level={AGENT_RUN}")
+    sheet = summary(enriched_query, drawn["session_id"], "--param", f"level={AGENT_RUN}")
     row = next(row for row in sheet if row["item_id"] == drawn["item_id"])
     assert row["description"] == drawn["description"]
     assert row["category"] == drawn["stratum"]
