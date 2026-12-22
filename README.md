@@ -60,7 +60,8 @@ hp query session_counts --project ~/repos/mycelia   # one of them, with its cita
 ### Hand a thread to a model
 
 ```bash
-hp digest <session-or-agent-run-id> > thread.md   # the thread as text, bulky content elided
+hp digest > thread.md                             # pick a session; its thread as text, bulky content elided
+hp digest <session-or-agent-run-id> > thread.md   # the same, for an id you have
 hp show <tool-call-id>                            # one elided value, whole
 ```
 

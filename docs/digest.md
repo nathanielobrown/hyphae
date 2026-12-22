@@ -3,10 +3,13 @@
 `hp digest` prints one thread as text for a model to review: its prompts, replies, thinking, and tool calls, with bulky content elided. The output contains unredacted session data, so inspect it before sending it anywhere.
 
 ```console
+hp digest                               # pick a session from a list
 hp digest <session-id>                  # the main thread
 hp digest <agent-run-id>                # one subagent's thread
 hp digest <session-id> --format xml     # tags instead of headings
 ```
+
+Without an id, `hp digest` lists every session in the store, newest first. Type to search titles and project paths, then press Enter to digest the highlighted session with whatever flags you passed. The list is drawn on stderr, so stdout still carries only the digest when piped. Agent runs are not listed: take their ids from the session's digest.
 
 Both `hp digest` and `hp show` take full ids and read the trace store without writing to it. They refuse unknown ids and agent run ids shared by two sessions, explaining why.
 

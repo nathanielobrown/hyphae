@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
+from hyphae.digest import picker
 from hyphae.digest.elide import lines_of
 from hyphae.digest.handlers import input_text, resolve_output
 from hyphae.digest.options import (
@@ -70,8 +71,9 @@ def run_digest(args: argparse.Namespace) -> None:
         )
     except (OptionsError, SummarizerError) as error:
         raise SystemExit(str(error)) from error
+    node_id = _pick_session(args.db) if args.id is None else args.id
     with _reading(args.db) as store:
-        target = _target(store, args.id)
+        target = _target(store, node_id)
         if target.kind is RefKind.TOOL_CALL:
             raise SystemExit(f"{target.id} is a tool call. Print it with `hp show {target.id}`")
         trace = store.threads.trace(session_id=target.session_id)
@@ -83,6 +85,21 @@ def run_digest(args: argparse.Namespace) -> None:
         raise SystemExit(str(error)) from error
     print(rendered.text)
     print(rendered.report, file=sys.stderr)
+
+
+def _pick_session(db: Path) -> str:
+    """The session a person picks. The store is closed while they choose."""
+    with _reading(db) as store:
+        listing = store.sessions.listing(
+            sort="started_at",
+            direction="desc",
+            page=1,
+            size=picker.MOST_SESSIONS,
+            filters={},
+            widths=picker.WIDTHS,
+            described=False,
+        )
+    return picker.pick(listing.rows)
 
 
 @contextmanager
@@ -103,7 +120,12 @@ def _target(store: Store, node_id: str) -> NodeRef:
 
 
 def add_digest_arguments(subcommand: argparse.ArgumentParser) -> None:
-    subcommand.add_argument("id", help="A session id, for its main thread, or an agent run id")
+    subcommand.add_argument(
+        "id",
+        nargs="?",
+        help="A session id, for its main thread, or an agent run id. Left out, you pick a session "
+        "from a list",
+    )
     subcommand.add_argument(
         "--format", type=Format, choices=list(Format), default=Format.MD, help="(default: md)"
     )

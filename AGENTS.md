@@ -53,7 +53,7 @@ docs/
   session-layout.md      Where a Claude Code session's files sit on disk, and how the extractor joins them: a subagent transcript to the call that spawned it, a fan-out agent to its launcher, a copied record to the transcript that ran it first
   store.md               The trace store is one DuckDB file at `~/.hyphae/traces.duckdb`, shared by every checkout: the archive `hp extract` writes to and every query reads
   enrichment.md          Enrichment describes every agent run, main turn, and session in the trace store
-  digest.md              `hp digest` prints one thread as text for a model to review: its prompts, replies and thinking, and every tool call, with bulky content elided
+  digest.md              `hp digest` prints one thread as text for a model to review: its prompts, replies, thinking, and tool calls, with bulky content elided
   viewer.md              `hp view` opens the trace store in a local browser
   viewer-bounds.md       What a viewer URL may ask for, and what the page that comes back is allowed to weigh
   viewer-titles.md       One title names a node on every surface that prints it, and one mark says what kind of node it is

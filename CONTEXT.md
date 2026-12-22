@@ -38,7 +38,7 @@ The extract → store → export seam: `src/hyphae/pipeline.py`; the store: `src
 - **Store handle** — one open trace store (`src/hyphae/store/handle.py:Store`), held by pages, `hp query`, digests, and passes instead of a raw connection; its repositories are the only reads outside `store`, and the driver never leaves the package
 - **Repository** — one family of reads over the handle, one method per statement, taking widths and keys and returning models and, for a read a page or query cites, a citation; each is a property on the handle (`src/hyphae/store/handle.py`), modeled on `store.sessions` (`src/hyphae/store/sessions.py:SessionRepository`), so pages name the repository instead of SQL
 - **Fingerprint** — changes when any of a session's files change; the sole trigger for re-extraction
-- **Picker** — the multi-select opened by a bare `hp extract`: one row per base project, sorted by recent activity and pre-checked with the last pick; the only writer of the settings file (`src/hyphae/extract/picker.py`)
+- **Picker** — unless qualified, the multi-select opened by a bare `hp extract`: one row per base project, sorted by recent activity and pre-checked with the last pick; the only writer of the settings file (`src/hyphae/extract/picker.py`)
 - **Settings file** — `settings.json` beside the store in `~/.hyphae`: per-user preferences remembered between runs as a JSON object namespaced by command; not part of the archive, so `--db` never moves it (`docs/store.md`)
 - **Tag** — a `KEY=VALUE` pair stamped on an extract to describe what the run was for; a property of the extraction, replaced on re-extract (`docs/store.md`)
 - **Price table** — per-model token prices (per million tokens) and context windows in `src/hyphae/pricing.py:MODELS`, read by extract, the viewer, store macros, and the `hp enrich` quote
@@ -60,6 +60,7 @@ One thread as text for a model to review: `docs/digest.md`; the package: `src/hy
 - **Digest** — one thread rendered as Markdown or XML, with bulky content elided; printed by `hp digest`, never stored (a hash is a *fingerprint* or a *stamp*, not a digest)
 - **Elision marker** — the bracketed text where a digest removed something, giving the lines and tokens it held and, once per tool value or agent report, the `hp show` command that prints it (`src/hyphae/digest/elide.py:Elided`)
 - **Handler** — the rule that cuts one kind of tool input or output down; the first enabled one to claim a call wins, and the default handler takes the rest (`src/hyphae/digest/handlers.py`)
+- **Session picker** — the searchable list a bare `hp digest` opens over every session in the store, newest first; picking one is the same as typing its id (`src/hyphae/digest/picker.py`)
 - **Pointer** — an agent run as one entry in its caller's digest: type, brief, size and report, under the id `hp digest` takes
 - **Token report** — a digest's `o200k_base` tokens by kind and by tool, beside the same thread unelided (`src/hyphae/digest/tokens.py:TokenReport`)
 
