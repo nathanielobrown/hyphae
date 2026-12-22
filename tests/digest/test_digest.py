@@ -51,7 +51,7 @@ def test_a_thread_prints_as_a_header_and_its_turns(corpus_db: Path, hp: Hp) -> N
 - Claude Code: 2.1.198
 - models: claude-fable-5
 - started: 2026-07-02 04:15:56Z
-- duration: 19h 30m wall, 0s active
+- duration: 19h 30m wall
 - thread cost: $2.26
 
 This digest is elided: 168 tokens below stand for 168. Each […] marker says how much was removed, \
@@ -89,6 +89,16 @@ api-calls: 2 · tool-calls: 0
 
 """
     )
+
+
+def test_active_time_is_stated_only_where_it_was_recorded(corpus_db: Path, hp: Hp) -> None:
+    """A session that never recorded how long its turns took is not described as idle."""
+    # Claude Code timed this session's turns, so the header sets working time against wall time...
+    timed = hp("digest", INTERJECTION, "--db", str(corpus_db)).out
+    assert "- duration: 11m 42s wall, 8m 43s active\n" in timed
+    # ...and it never timed these, so there is only the wall time to give.
+    untimed = hp("digest", COMPACTED, "--db", str(corpus_db)).out
+    assert re.search(r"^- duration: .* wall$", untimed, re.MULTILINE)
 
 
 def test_the_token_report_goes_beside_the_digest_and_adds_up(corpus_db: Path, hp: Hp) -> None:

@@ -328,7 +328,10 @@ def _facts(trace: SessionTrace, thread: str) -> list[tuple[str, str]]:
     if began is not None and ended is not None:
         duration = _duration(ended - began)
         if thread == MAIN_SOURCE:
-            duration += f" wall, {_duration(timedelta(milliseconds=session.active_ms))} active"
+            duration += " wall"
+            # Zero is a session whose turns recorded no duration, not one that sat idle.
+            if session.active_ms:
+                duration += f", {_duration(timedelta(milliseconds=session.active_ms))} active"
         facts.append(("duration", duration))
     cost = f"${sum(call.cost_usd or 0 for call in calls):.2f}"
     if unpriced := sum(call.cost_usd is None and not call.synthetic for call in calls):
