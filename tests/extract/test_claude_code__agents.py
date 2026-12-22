@@ -112,6 +112,8 @@ def test_a_subagent_run_names_the_call_that_spawned_it(fixture_source: SourceFac
         # ...continuing no one else's conversation...
         is_fork=False,
         fork_context_uuid=None,
+        background=None,
+        stopped_by_user=False,
         # ...and spanning its own transcript, which starts a beat after the call.
         started_at=at("2026-08-06T12:04:25.042"),
         ended_at=at("2026-08-06T12:09:15.651"),
@@ -229,3 +231,20 @@ def test_a_teammate_run_is_an_orphan_and_says_so(
     # ...and the gap is announced, naming the run so it can be looked up.
     assert TEAM_AGENT in caplog.text
     assert TEAM in caplog.text
+
+
+def test_a_run_a_person_stopped_says_so(fragment_source: SourceFactory):
+    """A background run cut off by hand is told apart from one that finished."""
+    # If a person stopped an agent that was running in the background, no record of either
+    # transcript says it: the run's meta file does...
+    [stopped] = trace(fragment_source, "stopped", "3d92db9e-7386-4197-986a-e72ac4d6df74").agent_runs
+    assert (stopped.background, stopped.stopped_by_user) == (True, True)
+
+
+def test_a_run_its_caller_waited_for_is_not_in_the_background(fixture_source: SourceFactory):
+    """A foreground run says it was one, and a meta that names neither shape says nothing."""
+    [waited_for] = trace(
+        fixture_source, "model_calls", "1369ea8b-1046-4909-927a-1df8469c2ee9"
+    ).agent_runs
+    assert (waited_for.background, waited_for.stopped_by_user) == (False, False)
+    assert {run.background for run in trace(fixture_source, "spine", SPINE).agent_runs} == {None}

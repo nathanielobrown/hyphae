@@ -22,6 +22,9 @@ SELECT
     t.server_side,
     t.is_error,
     t.incomplete,
+    cut(t.permission_source, $head_chars) AS permission_source,
+    cut(t.permission_reason, $head_chars) AS permission_reason,
+    cut(t.denial_kind, $head_chars) AS denial_kind,
     t.offload_file,
     -- The run this call started, where it started one. A `Task` call is where an agent run
     -- begins, so its node view leads with the way there; NULL for every other tool. Joined by

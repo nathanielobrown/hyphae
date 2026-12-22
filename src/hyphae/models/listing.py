@@ -143,6 +143,10 @@ class SessionHeader(SessionFigures):
     git_branch: str | None
     version: str | None
     entrypoint: str | None
+    # The session this one carries on from, how, and whether the store holds it to link to.
+    continues_session_id: str | None
+    continues_via: str | None
+    continues_held: bool
     ended_at: dt.datetime | None
     pr_urls: list[str]
     pr_urls_cut: int

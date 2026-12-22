@@ -47,7 +47,7 @@ WITH described AS (
         e.category, a.session_id, a.id, a.id, a.session_id || '|' || a.id, a.agent_type,
         (SELECT count(*) FROM corpus_api_calls c
             WHERE c.session_id = a.session_id AND c.source = a.id),
-        (SELECT coalesce(sum(c.cost_usd), 0) FROM corpus_api_calls c
+        (SELECT coalesce(sum(c.cost_usd), 0) FROM corpus_spend c
             WHERE c.session_id = a.session_id AND c.source = a.id),
         (SELECT count(*) FILTER (c.cost_usd IS NULL) FROM corpus_api_calls c
             WHERE c.session_id = a.session_id AND c.source = a.id),

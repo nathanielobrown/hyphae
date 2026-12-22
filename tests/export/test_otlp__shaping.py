@@ -31,6 +31,7 @@ from tests.conftest import (
     TraceFactory,
 )
 from tests.export.conftest import any_value, attributes, digest, nanos, one
+from tests.extract.test_claude_code__compactions import BILLED
 
 # `spine/`'s `Agent` call that spawned `SPINE_RUN`, and the model call that issued it.
 SPINE_SPAWN = "toolu_015dP3eMe5GZn7BzFipupZwS"
@@ -390,6 +391,88 @@ def test_a_main_thread_compaction_is_a_span_under_the_root(fixture_trace: TraceF
         assert width == compaction.duration_ms * 1_000_000
         assert attributes(span)["claude_code.compaction.trigger"] == compaction.trigger
         assert attributes(span)["claude_code.compaction.pre_tokens"] == compaction.pre_tokens
+
+
+def test_a_summarys_price_rides_its_own_span(fixture_trace: TraceFactory) -> None:
+    """A compaction whose request was recorded ships what it spent, apart from any chat span."""
+    trace = fixture_trace("model_calls", BILLED)
+    [compaction] = trace.compactions
+    span = one(
+        session_spans(trace),
+        digest(BILLED, SpanKey.compaction, compaction.source, compaction.id),
+    )
+    # Under our own names: `gen_ai.*` here would have a backend count the summary as a chat.
+    spent = {name: value for name, value in attributes(span).items() if "compaction" in name}
+    assert spent == {
+        "claude_code.compaction.id": compaction.id,
+        "claude_code.compaction.trigger": compaction.trigger,
+        "claude_code.compaction.pre_tokens": compaction.pre_tokens,
+        "claude_code.compaction.post_tokens": compaction.post_tokens,
+        "claude_code.compaction.model": "claude-opus-5-6",
+        "claude_code.compaction.request_id": compaction.request_id,
+        "claude_code.compaction.input_tokens": 4296,
+        "claude_code.compaction.output_tokens": 6893,
+        "claude_code.compaction.cache_read_tokens": 143754,
+        "claude_code.compaction.cache_creation_tokens": 0,
+        "claude_code.compaction.cost_usd": compaction.cost_usd,
+    }
+    assert not [name for name in attributes(span) if name.startswith("gen_ai.")]
+
+
+def test_what_a_session_was_told_to_do_and_allowed_to_do_rides_its_spans(
+    fixture_trace: TraceFactory,
+) -> None:
+    """Where a session, a turn, a tool call and a run came from, and what each was allowed."""
+    # If a recorded session says who started its turn, who let its tools run and how much of a
+    # reply was thinking — and one of each says what only another session recorded, planted here:
+    # a session `/clear` opened, a call the classifier refused, a run the person stopped...
+    recorded = fixture_trace("model_calls", BILLED)
+    [run] = recorded.agent_runs
+    turn = next(row for row in recorded.turns if row.source == MAIN)
+    call = next(row for row in recorded.api_calls if row.thinking_ms and row.source == MAIN)
+    tool = next(row for row in recorded.tool_calls if row.id != run.tool_use_id)
+    trace = replace(
+        recorded,
+        session=replace(recorded.session, continues_session_id=SPINE, continues_via="clear"),
+        tool_calls=[
+            replace(row, denial_kind="automode-blocked") if row is tool else row
+            for row in recorded.tool_calls
+        ],
+        agent_runs=[replace(run, stopped_by_user=True)],
+    )
+    spans = session_spans(trace)
+
+    def said(key: SpanKey, source: str, natural_id: str, *names: str) -> dict[str, object]:
+        found = attributes(one(spans, digest(BILLED, key, source, natural_id)))
+        return {name: found.get(f"claude_code.{name}") for name in names}
+
+    # ...then each is an attribute of the span it describes.
+    assert said(
+        SpanKey.session, "", BILLED, "session.continues_session_id", "session.continues_via"
+    ) == {"session.continues_session_id": SPINE, "session.continues_via": "clear"}
+    assert said(SpanKey.turn, MAIN, turn.id, "turn.origin") == {"turn.origin": "sdk"}
+    assert said(
+        SpanKey.api_call, MAIN, call.id, "api_call.thinking_tokens", "api_call.thinking_ms"
+    ) == {
+        "api_call.thinking_tokens": call.thinking_tokens,
+        "api_call.thinking_ms": call.thinking_ms,
+    }
+    assert said(
+        SpanKey.tool_call,
+        tool.source,
+        tool.id,
+        "tool_call.permission_source",
+        "tool_call.permission_reason",
+        "tool_call.denial_kind",
+    ) == {
+        "tool_call.permission_source": "config",
+        "tool_call.permission_reason": "mode",
+        "tool_call.denial_kind": "automode-blocked",
+    }
+    # A caller that waited says so: false is an answer here, and absent would be none.
+    assert said(
+        SpanKey.agent_run, "", run.id, "agent_run.background", "agent_run.stopped_by_user"
+    ) == {"agent_run.background": False, "agent_run.stopped_by_user": True}
 
 
 def test_a_compaction_a_fork_replayed_ships_no_span(fixture_trace: TraceFactory) -> None:

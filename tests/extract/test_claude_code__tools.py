@@ -29,6 +29,11 @@ UNANSWERED = "srvtoolu_01FHMDigqBGzPfr9CkXyA91v"
 DELEGATION = "a3b37063695183556"
 ONE_RECORD = "msg_011Cd6RyHnMi8h4ZAceminTf"
 MANY_RECORDS = "msg_011Cd6SbrBGHDLxr2oKBJZCf"
+# The `model_calls/` session, recorded by a Claude Code that says when a call began and who
+# allowed it, and its batch of an `Agent` call and a `Bash` call that waited for the agent.
+MEASURED = "1369ea8b-1046-4909-927a-1df8469c2ee9"
+WAITED_ON = "toolu_012XXwVxP7bZC4W6xxwtdiYU"
+WAITING = "toolu_01YSQnuAhvTMEWoUu9WLcttr"
 
 
 def calls(fixture_source: SourceFactory, directory: str, stem: str) -> dict[str, ToolCall]:
@@ -65,6 +70,9 @@ def test_a_tool_call_carries_its_result(fixture_source: SourceFactory):
         started_at=at("2026-08-06T10:44:33.136"),
         ended_at=at("2026-08-06T10:44:33.589"),
         duration_synthetic=True,
+        permission_source=None,
+        permission_reason=None,
+        denial_kind=None,
         replayed=False,
     )
 
@@ -126,6 +134,9 @@ def test_calls_issued_in_one_record_keep_their_measured_start(fixture_source: So
         started_at=at("2026-07-16T21:17:43.798"),
         ended_at=at("2026-07-16T21:17:43.851"),
         duration_synthetic=False,
+        permission_source=None,
+        permission_reason=None,
+        denial_kind=None,
         replayed=False,
     )
     # ...and its sibling shares that start and that measured flag...
@@ -181,6 +192,9 @@ def test_a_server_side_tool_call_is_a_call_like_any_other(fixture_source: Source
         started_at=at("2026-07-06T18:19:03.233"),
         ended_at=at("2026-07-06T18:19:12.541"),
         duration_synthetic=False,
+        permission_source=None,
+        permission_reason=None,
+        denial_kind=None,
         replayed=False,
     )
 
@@ -240,4 +254,46 @@ def test_an_offloaded_result_names_the_file_holding_it(fixture_source: SourceFac
         at("2026-07-27T14:59:42.004"),
         at("2026-07-27T14:59:45.116"),
         False,
+    )
+
+
+def test_a_call_that_waited_in_its_batch_starts_when_it_began(fixture_source: SourceFactory):
+    """Where Claude Code wrote down when a call began, its duration leaves out the queue."""
+    # If one message issued an agent and a command, and the command ran only once the agent
+    # was done...
+    batch = calls(fixture_source, "model_calls", MEASURED)
+
+    # ...then the command starts where its `call-started` record says, 16 seconds after it was
+    # asked for, and the time it reports is its own...
+    waiting = batch[WAITING]
+    assert (waiting.started_at, waiting.ended_at, waiting.duration_synthetic) == (
+        at("2026-09-11T14:23:07.639"),
+        at("2026-09-11T14:23:10.079"),
+        False,
+    )
+    # ...while its neighbour, with no such record in the excerpt, keeps the batch's start and
+    # says so.
+    neighbour = batch[WAITED_ON]
+    assert (neighbour.started_at, neighbour.duration_synthetic) == (
+        at("2026-09-11T14:22:51.348"),
+        True,
+    )
+
+
+def test_a_call_says_who_let_it_run(fixture_source: SourceFactory):
+    """Each call a session's permission mode waved through carries that as its reason."""
+    allowed = calls(fixture_source, "model_calls", MEASURED).values()
+    assert [(c.permission_source, c.permission_reason, c.denial_kind) for c in allowed] == [
+        ("config", "mode", None)
+    ] * 4
+
+
+def test_a_refused_call_is_told_apart_from_a_failed_one(fragment_source: SourceFactory):
+    """A call that never ran says what refused it; `is_error` alone reads as a failure."""
+    [refused] = calls(fragment_source, "continued", "420286b1-9554-4c15-814e-94a1f6d1ca0d").values()
+    assert refused.is_error
+    assert (refused.permission_source, refused.permission_reason, refused.denial_kind) == (
+        "config",
+        "classifier",
+        "automode-blocked",
     )

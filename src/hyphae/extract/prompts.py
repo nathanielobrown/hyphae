@@ -23,7 +23,7 @@ from hyphae.extract.records.blocks import Block, TextBlock, ToolResultBlock
 from hyphae.extract.records.registry import ContentBlock, MachineTag, TurnTag
 from hyphae.extract.records.user import UserRecord
 from hyphae.extract.transcript import Line, required, required_timestamp, timestamp_of
-from hyphae.models.trace import MAIN_SOURCE, Interjection, Sender, Turn
+from hyphae.models.trace import MAIN_SOURCE, Interjection, Sender, Turn, TurnOrigin
 
 # A leading tag, with or without attributes: `<teammate-message teammate_id="...">` names
 # who sent it, so the name ends at whitespace as well as at the closing bracket.
@@ -42,6 +42,8 @@ _SENDERS = {
     "peer": Sender.AGENT,
     _TASK_NOTICE: Sender.TASK,
 }
+# The `origin.kind`s that say what started a turn, for a prompt with no `turnOrigin`.
+_ORIGINS = {_PERSON: TurnOrigin.HUMAN, "peer": TurnOrigin.PEER}
 # The first line of a mid-turn message written as a `user` record, and the `origin.kind` under
 # it (1,068 records, scanned 2026-09-25). The person's is the same notice Claude Code gives a
 # queued command; the task's opens a preamble above the notice's own markup.
@@ -64,6 +66,7 @@ class _Prompt:
     text: str
     command_name: str | None
     command_args: str | None
+    origin: TurnOrigin | None
 
 
 def turns_of(
@@ -92,6 +95,7 @@ def turns_of(
                     prompt=prompt.text,
                     command_name=prompt.command_name,
                     command_args=prompt.command_args,
+                    origin=prompt.origin,
                     started_at=required_timestamp(line, session_id),
                     # Replaced below, once the turn's span is known.
                     ended_at=required_timestamp(line, session_id),
@@ -123,19 +127,22 @@ def _prompt(line: Line, session_id: str, source: str, drift: DriftLog) -> _Promp
         return None
     if source == MAIN_SOURCE and record.isSidechain:
         return None
+    origin = _origin(record)
     message = required(record.message, line, session_id, "message")
     content = required(message.content, line, session_id, "message.content")
     if isinstance(content, list):
-        prompt = _block_prompt(content)
-        if prompt is None or not any(isinstance(block, ToolResultBlock) for block in content):
-            return prompt
+        words = _block_prompt(content)
+        if words is None:
+            return None
+        if not any(isinstance(block, ToolResultBlock) for block in content):
+            return _Prompt(text=words, command_name=None, command_args=None, origin=origin)
         # A tool result carrying words as well: only a fork's assignment has been recorded.
-        content = prompt.text
+        content = words
     text = content.strip()
     if not text:
         return None
     if not text.startswith("<"):
-        return _Prompt(text=content, command_name=None, command_args=None)
+        return _Prompt(text=content, command_name=None, command_args=None, origin=origin)
     match = _LEADING_TAG.match(text)
     tag = match.group(1) if match else None
     if tag in MachineTag:
@@ -147,7 +154,15 @@ def _prompt(line: Line, session_id: str, source: str, drift: DriftLog) -> _Promp
         text=content,
         command_name=_captured(_COMMAND_NAME, content),
         command_args=_captured(_COMMAND_ARGS, content),
+        origin=origin,
     )
+
+
+def _origin(record: UserRecord) -> TurnOrigin | None:
+    """What started the turn this record opens, where the record says."""
+    if record.turnOrigin is not None or record.origin is None or record.origin.kind is None:
+        return record.turnOrigin
+    return _ORIGINS.get(record.origin.kind)
 
 
 def _woke(record: UserRecord) -> bool:
@@ -167,13 +182,12 @@ def _typed(record: UserRecord) -> bool:
     return record.origin is not None and record.origin.kind == _PERSON
 
 
-def _block_prompt(blocks: Sequence[Block]) -> _Prompt | None:
-    """A block-content user record is a prompt unless a tool result is all it carries."""
+def _block_prompt(blocks: Sequence[Block]) -> str | None:
+    """A block-content user record's words, or None where a tool result is all it carries."""
     kinds = {block.BLOCK for block in blocks}
     if not kinds & {ContentBlock.TEXT, ContentBlock.IMAGE}:
         return None
-    text = "".join(block.text or "" for block in blocks if isinstance(block, TextBlock))
-    return _Prompt(text=text, command_name=None, command_args=None)
+    return "".join(block.text or "" for block in blocks if isinstance(block, TextBlock))
 
 
 def _captured(pattern: re.Pattern[str], content: str) -> str | None:

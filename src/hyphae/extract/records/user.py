@@ -19,6 +19,7 @@ from hyphae.extract.records.evidence import (
 from hyphae.extract.records.messages import MESSAGE, MESSAGE_EVIDENCE, UserMessage
 from hyphae.extract.records.registry import RecordType
 from hyphae.extract.records.tool_answer import ToolAnswer
+from hyphae.models.trace import TurnOrigin
 
 
 class UserRecord(SessionContext, MetaFlagged, ToolAnswer):
@@ -190,8 +191,9 @@ class UserRecord(SessionContext, MetaFlagged, ToolAnswer):
         ),
         Cited(scan=CENSUS, note="only `2.1.259` writes it"),
     ]
+    # Closed, so a turn started some new way is drift rather than a turn nobody can explain.
     turnOrigin: Annotated[
-        str | None,
+        TurnOrigin | None,
         Field(
             default=None,
             description=(

@@ -151,6 +151,7 @@ def _session(*, facts: SessionFacts) -> Html:
                     _fact("git_branch", facts.git_branch),
                     _fact("version", facts.version),
                     _fact("entrypoint", facts.entrypoint),
+                    _continues(facts=facts),
                     _fact("started_at", fmt.when(facts.started_at)),
                     _fact("wall_ms", fmt.duration(facts.wall_ms)),
                     _fact("active_ms", fmt.duration(facts.active_ms)),
@@ -169,6 +170,22 @@ def _session(*, facts: SessionFacts) -> Html:
                 ]
             ],
             _prs(facts=facts),
+        ]
+    ]
+
+
+def _continues(*, facts: SessionFacts) -> Html | None:
+    """The session this one carries on from, linked where the store holds it, and how it came."""
+    session = facts.continues_session_id
+    if session is None:
+        return None
+    link = htpy.a(href=f"/session/{quote(session)}")[session]
+    return htpy.fragment[
+        [
+            parts.labelled(name="continues_session_id", value=link)
+            if facts.continues_held
+            else _fact("continues_session_id", session),
+            _fact("continues_via", facts.continues_via),
         ]
     ]
 
@@ -222,6 +239,7 @@ def _turn(*, facts: TurnFacts) -> Html:
             htpy.dl(".facts")[
                 [
                     _fact("turn_index", fmt.count(facts.turn_index)),
+                    _fact("origin", facts.origin) if facts.origin else None,
                     _fact("started_at", fmt.clock(facts.started_at)),
                     _fact("replayed", fmt.flag(facts.replayed)),
                     _fact("api_calls", fmt.count(facts.api_calls)),
@@ -243,6 +261,12 @@ def _run(*, facts: RunFacts) -> Html:
             _fact("model", facts.model),
             _fact("spawn_depth", fmt.count(facts.spawn_depth)),
             _fact("is_fork", fmt.flag(facts.is_fork)),
+            _fact("background", fmt.flag(facts.background))
+            if facts.background is not None
+            else None,
+            _fact("stopped_by_user", fmt.flag(facts.stopped_by_user))
+            if facts.stopped_by_user
+            else None,
             _fact("started_at", fmt.clock(facts.started_at)),
             _fact("wall_ms", fmt.duration(facts.wall_ms)),
             _fact("turns", fmt.count(facts.turns)),
@@ -270,6 +294,10 @@ def _call(*, facts: CallFacts) -> Html:
             _fact("tool_calls", fmt.count(facts.tool_calls)),
             _fact("input_tokens", fmt.count(facts.input_tokens)),
             _fact("output_tokens", fmt.count(facts.output_tokens)),
+            _fact("thinking_tokens", fmt.count(facts.thinking_tokens))
+            if facts.thinking_tokens
+            else None,
+            _fact("thinking_ms", fmt.duration(facts.thinking_ms)) if facts.thinking_ms else None,
             _fact("cache_read_tokens", fmt.count(facts.cache_read_tokens)),
             _fact("cache_creation_tokens", fmt.count(facts.cache_creation_tokens)),
             _fact("cost_usd", fmt.money(facts.cost_usd)),
@@ -298,6 +326,13 @@ def _tool(*, facts: ToolFacts, suffix: str) -> Html:
                     _fact("server_side", fmt.flag(facts.server_side)),
                     _fact("is_error", fmt.flag(facts.is_error)),
                     _fact("incomplete", fmt.flag(facts.incomplete)),
+                    _fact("denial_kind", facts.denial_kind) if facts.denial_kind else None,
+                    _fact("permission_source", facts.permission_source)
+                    if facts.permission_source
+                    else None,
+                    _fact("permission_reason", facts.permission_reason)
+                    if facts.permission_reason
+                    else None,
                     _fact("started_at", fmt.clock(facts.started_at)),
                     _fact("wall_ms", fmt.duration(facts.wall_ms)),
                 ]
@@ -328,8 +363,21 @@ def _compaction(*, facts: CompactionFacts) -> Html:
             _fact("pre_tokens", fmt.count(facts.pre_tokens)),
             _fact("post_tokens", fmt.count(facts.post_tokens)),
             _fact("duration_ms", fmt.duration(facts.duration_ms)),
+            *(_summary_request(facts=facts) if facts.model else ()),
         ]
     ]
+
+
+def _summary_request(*, facts: CompactionFacts) -> tuple[Html, ...]:
+    """What the model was paid to write the summary, on a compaction that recorded it."""
+    return (
+        _fact("model", facts.model),
+        _fact("input_tokens", fmt.count(facts.input_tokens)),
+        _fact("output_tokens", fmt.count(facts.output_tokens)),
+        _fact("cache_read_tokens", fmt.count(facts.cache_read_tokens)),
+        _fact("cache_creation_tokens", fmt.count(facts.cache_creation_tokens)),
+        _fact("cost_usd", fmt.money(facts.cost_usd)),
+    )
 
 
 def _bucket(*, facts: BucketFacts) -> Html:

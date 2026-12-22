@@ -333,7 +333,9 @@ def _facts(trace: SessionTrace, thread: str) -> list[tuple[str, str]]:
             if session.active_ms:
                 duration += f", {_duration(timedelta(milliseconds=session.active_ms))} active"
         facts.append(("duration", duration))
-    cost = f"${sum(call.cost_usd or 0 for call in calls):.2f}"
+    # The summaries the thread's compactions wrote were billed to it too.
+    summaries = [each for each in trace.live().compactions if each.source == thread]
+    cost = f"${sum(each.cost_usd or 0 for each in (*calls, *summaries)):.2f}"
     if unpriced := sum(call.cost_usd is None and not call.synthetic for call in calls):
         cost += f", excluding {unpriced:,} unpriced api calls"
     facts.append(("thread cost", cost))

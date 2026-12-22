@@ -18,7 +18,7 @@ WITH agent_run AS (
             WHERE t.session_id = a.session_id AND t.source = a.id) AS tool_errors,
         (SELECT count(*) FROM corpus_api_calls c
             WHERE c.session_id = a.session_id AND c.source = a.id) AS api_calls,
-        (SELECT coalesce(sum(c.cost_usd), 0) FROM corpus_api_calls c
+        (SELECT coalesce(sum(c.cost_usd), 0) FROM corpus_spend c
             WHERE c.session_id = a.session_id AND c.source = a.id) AS cost_usd,
         (SELECT count(*) FILTER (c.cost_usd IS NULL) FROM corpus_api_calls c
             WHERE c.session_id = a.session_id AND c.source = a.id) AS unpriced_api_calls

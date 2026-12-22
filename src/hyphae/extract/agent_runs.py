@@ -77,6 +77,10 @@ def agent_runs(
                 spawn_depth=meta.spawnDepth,
                 is_fork=bool(meta.isFork),
                 fork_context_uuid=fork_context(lines),
+                # Absent before the field existed, which says nothing about how it was asked.
+                background=meta.requestShape == "background" if meta.requestShape else None,
+                # Written only when true.
+                stopped_by_user=bool(meta.stoppedByUser),
                 started_at=min(own) if own else None,
                 ended_at=max(moments) if moments else None,
             )

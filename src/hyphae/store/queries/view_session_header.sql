@@ -39,6 +39,11 @@ SELECT
     cut(s.git_branch, $head_chars) AS git_branch,
     cut(s.version, $head_chars) AS version,
     cut(s.entrypoint, $head_chars) AS entrypoint,
+    cut(s.continues_session_id, $head_chars) AS continues_session_id,
+    cut(s.continues_via, $head_chars) AS continues_via,
+    -- Whether the session it carries on from has a page to link to: one Claude Code deleted
+    -- before an extract read it is named here and held nowhere.
+    coalesce(s.continues_session_id IN (SELECT id FROM sessions), false) AS continues_held,
     r.started_at,
     r.ended_at,
     -- Wall time counts the gaps the user spent away; `active_ms` is what Claude Code

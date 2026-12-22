@@ -64,6 +64,8 @@ class TurnHeader:
     command_name: str | None
     command_args: str | None
     command_args_chars: int | None
+    # What started the turn, in `trace.TurnOrigin`'s words; None where nothing recorded it.
+    origin: str | None
     started_at: dt.datetime
     ended_at: dt.datetime
     replayed: bool
@@ -95,6 +97,9 @@ class RunHeader:
     result_chars: int | None
     spawn_depth: int | None
     is_fork: bool
+    # None where the run's meta file does not say whether its caller waited.
+    background: bool | None
+    stopped_by_user: bool
     parent_agent_id: str | None
     tool_use_id: str | None
     started_at: dt.datetime | None
@@ -128,6 +133,10 @@ class CallHeader:
     started_at: dt.datetime
     input_tokens: int
     output_tokens: int
+    # The share of the output spent thinking, and how long it took; None on a reply that did
+    # not say.
+    thinking_tokens: int | None
+    thinking_ms: int | None
     cache_read_tokens: int
     cache_creation_tokens: int
     # None where the price table does not price the model, which `unpriced_api_calls` counts.
@@ -157,6 +166,11 @@ class ToolHeader:
     is_error: bool
     # No result reached the transcript: the session ended, or the call was refused, first.
     incomplete: bool
+    # Who settled whether the call could run, on what grounds, and why it was refused if it
+    # was. See `trace.ToolCall`.
+    permission_source: str | None
+    permission_reason: str | None
+    denial_kind: str | None
     offload_file: str | None
     # The agent run this call spawned, where it did.
     run_id: str | None
@@ -297,6 +311,13 @@ class CompactionRow:
     pre_tokens: int
     post_tokens: int
     duration_ms: int
+    # The request that wrote the summary: None throughout where Claude Code did not record it.
+    model: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    cache_read_tokens: int | None
+    cache_creation_tokens: int | None
+    cost_usd: float | None
     context: Context
 
 
@@ -368,6 +389,8 @@ class CompactionNumbers:
     post_tokens: int
     freed: int
     trigger: str
+    # What writing the summary cost; None where the request went unrecorded or unpriced.
+    cost_usd: float | None
     citation: Citation
 
 

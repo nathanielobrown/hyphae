@@ -25,8 +25,11 @@ from tests.conftest import (
     SPINE_RUN,
     TEAMMATE,
     TEAMMATE_RUN,
+    build_store,
 )
 from tests.digest.conftest import Hp
+from tests.extract.conftest import FRAGMENTS
+from tests.extract.test_claude_code__compactions import BILLED
 
 
 def headings(markdown: str) -> list[str]:
@@ -299,3 +302,27 @@ def test_a_store_that_cannot_be_read_is_reported_in_one_line(
     with pytest.raises(SystemExit) as refused:
         hp(*argv, "--db", str(old))
     assert MIGRATE_REMEDY in str(refused.value)
+
+
+def test_a_threads_cost_covers_the_summaries_it_paid_for(corpus_db: Path, hp: Hp) -> None:
+    """A thread that compacted cost what its calls did and what writing the summary did."""
+    with duckdb.connect(str(corpus_db), read_only=True) as store:
+        [(calls, summaries)] = store.execute(
+            "SELECT (SELECT sum(cost_usd) FROM live_api_calls WHERE session_id = $id AND source ="
+            " 'main'), (SELECT sum(cost_usd) FROM live_compactions WHERE session_id = $id)",
+            {"id": BILLED},
+        ).fetchall()
+    assert summaries > 0.01, "the summary is too cheap to show in a cost to the cent"
+    out = hp("digest", BILLED, "--db", str(corpus_db)).out
+    assert f"- thread cost: ${calls + summaries:.2f}\n" in out
+
+
+def test_a_refused_call_says_so_rather_than_that_it_failed(tmp_path: Path, hp: Hp) -> None:
+    """A call nothing ran is marked as refused and by what, since its output reads as an error."""
+    # The fragment's one call is a command the auto-mode classifier blocked.
+    [transcript] = (FRAGMENTS / "continued").glob("*.jsonl")
+    path = tmp_path / "traces.duckdb"
+    build_store(path, [transcript])
+    out = hp("digest", transcript.stem, "--db", str(path)).out
+    assert "output · status: refused: automode-blocked\n" in out
+    assert "status: error" not in out

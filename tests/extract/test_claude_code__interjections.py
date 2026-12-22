@@ -8,11 +8,10 @@ from pathlib import Path
 import pytest
 
 from hyphae import settings
-from hyphae.extract.claude_code import ClaudeCodeExtractor, ClaudeCodeSource
+from hyphae.extract.claude_code import ClaudeCodeExtractor
 from hyphae.extract.drift import Drift
 from hyphae.extract.errors import TranscriptSchemaError
-from hyphae.extract.layout import SessionFiles
-from hyphae.models.trace import MAIN_SOURCE, Interjection, Sender
+from hyphae.models.trace import MAIN_SOURCE, Interjection, Sender, TurnOrigin
 from tests.conftest import (
     FIXTURES,
     INTERJECTION,
@@ -25,8 +24,6 @@ from tests.conftest import (
     SourceFactory,
 )
 from tests.redaction import padded
-
-WAKEUPS = Path(__file__).parent / "fixtures" / "wakeups"
 
 
 def test_each_message_comes_out_whole_under_the_turn_it_landed_in(
@@ -274,32 +271,29 @@ def test_a_message_written_as_a_user_record_comes_out_like_a_queued_one(
 
 
 @pytest.mark.parametrize(
-    ("session_id", "prompt"),
+    ("session_id", "origin", "prompt"),
     [
         # A task the session had scheduled came due...
-        ("3d92db9e-7386-4197-986a-e72ac4d6df74", "[redacted]"),
+        ("3d92db9e-7386-4197-986a-e72ac4d6df74", TurnOrigin.SCHEDULED, "[redacted]"),
         # ...Claude Code told it another session had gone idle...
-        ("d2149c4d-c311-4894-9962-9e22384be71d", "[redacted]"),
+        ("d2149c4d-c311-4894-9962-9e22384be71d", TurnOrigin.SYSTEM, "[redacted]"),
         # ...and another session wrote to it.
         (
             "02f2b80b-d37d-438b-8d07-08c3cb84b827",
+            TurnOrigin.PEER,
             "Another Claude session sent a message:\n[redacted]",
         ),
     ],
 )
-def test_a_message_that_wakes_an_idle_session_opens_a_turn(session_id: str, prompt: str):
+def test_a_message_that_wakes_an_idle_session_opens_a_turn(
+    session_id: str, origin: TurnOrigin, prompt: str, fragment_source: SourceFactory
+):
     """What set an idle session working is a turn, though no person typed it and Claude Code
     flags its record as it flags injected context."""
-    transcript = WAKEUPS / f"{session_id}.jsonl"
-    source = ClaudeCodeSource(
-        id=session_id,
-        fingerprint="fixture-fingerprint",
-        files=SessionFiles(id=session_id, transcript=transcript),
-    )
-    trace = ClaudeCodeExtractor().extract(source)
+    trace = ClaudeCodeExtractor().extract(fragment_source("wakeups", session_id))
 
-    # The message is the turn's prompt, whole...
-    assert [turn.prompt for turn in trace.turns] == [prompt]
+    # The message is the turn's prompt, whole, and the turn says what kind of thing sent it...
+    assert [(turn.origin, turn.prompt) for turn in trace.turns] == [(origin, prompt)]
     # ...and interrupted nothing.
     assert trace.interjections == []
 

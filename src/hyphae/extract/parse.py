@@ -2,7 +2,8 @@
 interjections.
 
 `parse` drives the readers, each walking the same lines for what it is looking for. The two that
-read what was said to the model are `extract/prompts.py`; the rest are below. The lines arrive
+read what was said to the model are `extract/prompts.py`, and compactions are
+`extract/compactions.py`; the rest are below. The lines arrive
 already validated against their record models (`extract/transcript.py`), so a reader reads
 attributes and never guesses at a shape.
 
@@ -17,7 +18,8 @@ from datetime import datetime
 from pathlib import PurePath
 from typing import NamedTuple
 
-from hyphae.extract.drift import Drift, DriftLog
+from hyphae.extract.compactions import SummaryRequest, compactions_of
+from hyphae.extract.drift import DriftLog
 from hyphae.extract.prompts import interjections_of, turns_of
 from hyphae.extract.records.assistant import AssistantRecord
 from hyphae.extract.records.blocks import (
@@ -32,13 +34,14 @@ from hyphae.extract.records.blocks import (
     ToolResultBlock,
     ToolUseBlock,
 )
+from hyphae.extract.records.bookkeeping import CallStartedRecord
 from hyphae.extract.records.messages import AssistantMessage, ToolUseResult
 from hyphae.extract.records.registry import AdvisorResult
-from hyphae.extract.records.system import CompactBoundaryRecord
 from hyphae.extract.records.user import UserRecord
+from hyphae.extract.spending import spending_of
 from hyphae.extract.transcript import Line, required, required_timestamp, timestamp_of
 from hyphae.models.trace import ApiCall, Compaction, Interjection, ToolCall, Turn
-from hyphae.pricing import SYNTHETIC_MODEL, TokenUsage, compute_cost
+from hyphae.pricing import SYNTHETIC_MODEL
 
 
 class Parsed(NamedTuple):
@@ -60,6 +63,9 @@ class _Result:
     is_error: bool
     offload_file: str | None
     ended_at: datetime | None
+    permission_source: str | None
+    permission_reason: str | None
+    denial_kind: str | None
 
 
 class _Chunk(NamedTuple):
@@ -99,12 +105,18 @@ def _replies(lines: Iterable[Line], session_id: str) -> Iterator[_Chunk]:
 
 
 def parse(
-    lines: list[Line], session_id: str, source: str, replayed: set[int], drift: DriftLog
+    lines: list[Line],
+    session_id: str,
+    source: str,
+    replayed: set[int],
+    requests: Sequence[SummaryRequest],
+    drift: DriftLog,
 ) -> Parsed:
     """Turns, calls and tools from one transcript, keyed to the source that wrote it.
 
     `replayed` holds the line numbers this transcript copied from an earlier one; a row
-    opened by such a line is a replay of that transcript's work. `drift` takes a prompt or a
+    opened by such a line is a replay of that transcript's work. `requests` is what the session
+    spent summarizing its threads, which no transcript records. `drift` takes a prompt or a
     mid-turn message written in a form no registry names.
     """
     turns, turn_by_line = turns_of(lines, session_id, source, replayed, drift)
@@ -112,7 +124,7 @@ def parse(
         turns=turns,
         api_calls=_api_calls(lines, turn_by_line, session_id, source, replayed, drift),
         tool_calls=_tool_calls(lines, session_id, source, replayed),
-        compactions=_compactions(lines, session_id, source, replayed),
+        compactions=compactions_of(lines, session_id, source, replayed, requests, drift),
         interjections=interjections_of(lines, turn_by_line, session_id, source, replayed, drift),
     )
 
@@ -141,12 +153,11 @@ def _api_calls(
         # The chunks of one message repeat the same usage and the rest of the reply's envelope;
         # the last is the file's final word on all of it.
         model = required(last.message.model, last.line, session_id, "message.model")
-        tokens = _tokens(last, session_id)
-        cost = compute_cost(model, tokens)
-        if cost is None:
-            drift.note(Drift.UNPRICED, model, session_id, last.line.line_no)
-        for modifier in _unpriced_modifiers(last):
-            drift.note(Drift.UNPRICED, f"{model} {modifier}", session_id, last.line.line_no)
+        usage = required(last.message.usage, last.line, session_id, "message.usage")
+        tokens, cost = spending_of(model, usage, last.line, session_id, "message.usage", drift)
+        details = usage.output_tokens_details
+        # Each `thinking` block's own record times that block, so the reply's time is their sum.
+        thought = [ms for one in group if (ms := one.record.thinkingDurationMs) is not None]
         # None when the record this call answers is not in this file — after a compaction, or
         # in a fork that opens mid-conversation — and when the reply answers nothing at all,
         # which 23 records in the store say with a null `parentUuid` (scanned 2026-09-04).
@@ -174,6 +185,8 @@ def _api_calls(
                 cache_creation_tokens=tokens.cache_creation,
                 cache_5m_tokens=tokens.cache_5m,
                 cache_1h_tokens=tokens.cache_1h,
+                thinking_tokens=details.thinking_tokens if details else None,
+                thinking_ms=sum(thought) if thought else None,
                 cost_usd=cost,
                 synthetic=model == SYNTHETIC_MODEL,
                 text=_blocks(group, TextBlock, lambda block: block.text),
@@ -184,39 +197,6 @@ def _api_calls(
             )
         )
     return calls
-
-
-def _tokens(chunk: _Chunk, session_id: str) -> TokenUsage:
-    """What one reply reported spending, as the pricing table charges it.
-
-    Every chunk of a reply repeats the counts, so the caller passes the one it is reading from.
-    A count that is missing is not a zero — it is a reply nothing can be priced from.
-    """
-
-    def counted(value: int | None, field: str) -> int:
-        return required(value, chunk.line, session_id, f"message.usage.{field}")
-
-    usage = required(chunk.message.usage, chunk.line, session_id, "message.usage")
-    split = usage.cache_creation
-    return TokenUsage(
-        input=counted(usage.input_tokens, "input_tokens"),
-        output=counted(usage.output_tokens, "output_tokens"),
-        cache_read=counted(usage.cache_read_input_tokens, "cache_read_input_tokens"),
-        cache_creation=counted(usage.cache_creation_input_tokens, "cache_creation_input_tokens"),
-        cache_5m=split.ephemeral_5m_input_tokens if split else None,
-        cache_1h=split.ephemeral_1h_input_tokens if split else None,
-    )
-
-
-def _unpriced_modifiers(chunk: _Chunk) -> Iterator[str]:
-    """What the reply says raised its price that the table has no multiplier for."""
-    usage = chunk.message.usage
-    if usage is None:
-        return
-    if usage.speed == "fast":
-        yield "in fast mode"
-    if usage.inference_geo == "us":
-        yield "on US-only inference"
 
 
 def _fallback_from(group: Iterable[_Chunk], session_id: str) -> str | None:
@@ -238,9 +218,11 @@ def _tool_calls(
 ) -> list[ToolCall]:
     """Every tool the transcript asked for, paired with the record that answered it.
 
-    A message issuing several calls usually writes one record per call, in the order Claude
-    Code got round to running them — so the batch shares the earliest of those timestamps
-    and says the start is synthetic, rather than reporting an execution order as a duration.
+    A call whose start Claude Code recorded keeps it (`call-started`, main thread only, from
+    `2.1.355`). For the rest, a message issuing several calls usually writes one record per
+    call, in the order Claude Code got round to running them — so the batch shares the
+    earliest of those timestamps and says the start is synthetic, rather than reporting an
+    execution order as a duration.
 
     A server-side call sits in that same stream but is not part of that batch: its record
     is the request itself, so it keeps its own start.
@@ -252,6 +234,7 @@ def _tool_calls(
         for block in chunk.blocks
         if isinstance(block, ToolUseBlock | ServerToolUseBlock)
     ]
+    measured = _measured_starts(lines, session_id)
     # A batch is the *records* a message issued its calls from, not the calls: several
     # `tool_use` blocks in one record were issued together and share that record's real
     # timestamp, so counting blocks would call a measured start synthetic (both shapes are
@@ -264,9 +247,10 @@ def _tool_calls(
     calls = []
     for index, (chunk, block) in enumerate(issued):
         server_side = isinstance(block, ServerToolUseBlock)
-        batch = [] if server_side else list(batches[chunk.call_id].values())
+        batch: list[datetime] = [] if server_side else list(batches[chunk.call_id].values())
         tool_use_id = required(block.id, chunk.line, session_id, "tool_use.id")
         result = results.get(tool_use_id)
+        began = measured.get(tool_use_id)
         calls.append(
             ToolCall(
                 id=tool_use_id,
@@ -281,16 +265,29 @@ def _tool_calls(
                 offload_file=result.offload_file if result else None,
                 is_error=result.is_error if result else False,
                 incomplete=result is None,
-                started_at=(
-                    required_timestamp(chunk.line, session_id) if server_side else min(batch)
-                ),
+                started_at=began
+                or (required_timestamp(chunk.line, session_id) if server_side else min(batch)),
                 ended_at=result.ended_at if result else None,
-                duration_synthetic=len(batch) > 1,
+                duration_synthetic=began is None and len(batch) > 1,
+                permission_source=result.permission_source if result else None,
+                permission_reason=result.permission_reason if result else None,
+                denial_kind=result.denial_kind if result else None,
                 # The issuing record decides: a fork copies the call and its answer together.
                 replayed=chunk.line.line_no in replayed,
             )
         )
     return calls
+
+
+def _measured_starts(lines: list[Line], session_id: str) -> dict[str, datetime]:
+    """When each tool really began, for the calls Claude Code wrote a record about."""
+    return {
+        required(line.record.toolUseId, line, session_id, "toolUseId"): required_timestamp(
+            line, session_id
+        )
+        for line in lines
+        if isinstance(line.record, CallStartedRecord)
+    }
 
 
 def _tool_results(lines: list[Line], session_id: str) -> dict[str, _Result]:
@@ -311,6 +308,7 @@ def _tool_results(lines: list[Line], session_id: str) -> dict[str, _Result]:
         # which carry no offload pointer.
         details = record.toolUseResult
         path = details.persistedOutputPath if isinstance(details, ToolUseResult) else None
+        decision = record.permissionDecision
         for block in message.content:
             if not isinstance(block, ToolResultBlock):
                 continue
@@ -321,6 +319,9 @@ def _tool_results(lines: list[Line], session_id: str) -> dict[str, _Result]:
                 is_error=bool(block.is_error),
                 offload_file=PurePath(path).name if path else None,
                 ended_at=timestamp_of(record),
+                permission_source=decision.source if decision else None,
+                permission_reason=decision.reasonType if decision else None,
+                denial_kind=record.toolDenialKind,
             )
     return results
 
@@ -349,6 +350,10 @@ def _advisor_results(lines: list[Line], session_id: str) -> dict[str, _Result]:
                 is_error=error,
                 offload_file=None,
                 ended_at=timestamp_of(chunk.record),
+                # Anthropic ran it, so nothing on this machine was asked to allow it.
+                permission_source=None,
+                permission_reason=None,
+                denial_kind=None,
             )
     return results
 
@@ -377,39 +382,3 @@ def _blocks[B: Block](
     return "".join(
         words(block) or "" for chunk in group for block in chunk.blocks if isinstance(block, kind)
     )
-
-
-def _compactions(
-    lines: list[Line], session_id: str, source: str, replayed: set[int]
-) -> list[Compaction]:
-    """Every point this transcript summarised itself to free context.
-
-    Each boundary is written alongside the summary that replaced the history, so one row
-    here is one `isCompactSummary` user record in the same file.
-    """
-    compactions = []
-    for line in lines:
-        record = line.record
-        if not isinstance(record, CompactBoundaryRecord):
-            continue
-        # All 1,510 boundaries in the store carry the object and its four numbers (scanned
-        # 2026-09-04), so a boundary missing one is a shape nobody has recorded.
-        meta = required(record.compactMetadata, line, session_id, "compactMetadata")
-        compactions.append(
-            Compaction(
-                id=required(record.uuid, line, session_id, "uuid"),
-                session_id=session_id,
-                source=source,
-                timestamp=required_timestamp(line, session_id),
-                trigger=required(meta.trigger, line, session_id, "compactMetadata.trigger"),
-                pre_tokens=required(meta.preTokens, line, session_id, "compactMetadata.preTokens"),
-                post_tokens=required(
-                    meta.postTokens, line, session_id, "compactMetadata.postTokens"
-                ),
-                duration_ms=required(
-                    meta.durationMs, line, session_id, "compactMetadata.durationMs"
-                ),
-                replayed=line.line_no in replayed,
-            )
-        )
-    return compactions

@@ -24,9 +24,16 @@ SELECT
     k.pre_tokens,
     k.post_tokens,
     k.duration_ms,
+    -- The request that wrote the summary. NULL throughout where Claude Code did not record it.
+    cut(k.model, $chip_chars) AS model,
+    k.input_tokens,
+    k.output_tokens,
+    k.cache_read_tokens,
+    k.cache_creation_tokens,
+    round(k.cost_usd, 4) AS cost_usd,
     -- The one bar read backwards: the fill is where the window stood before the boundary and
     -- what it "added" is what it gave back, so the row draws the freed span between the two.
-    -- A compaction records no model, so the window comes off the thread — the nearest call of
+    -- Few compactions record a model, so the window comes off the thread — the nearest call of
     -- the same source at or before it, else the first after it, through the macro the api call
     -- and turn rows already draw against. A thread with no answered call, or a model our price
     -- table lacks, leaves it NULL, which is a bar the NavTree does not draw.

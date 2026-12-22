@@ -143,7 +143,7 @@ class ForkContextRefRecord(Record):
 
 
 class CallStartedRecord(Timestamped):
-    """A tool began running. Written on the main thread only, from `2.1.340`.
+    """A tool began running. Written on the main thread only, from `2.1.355`.
 
     Its `timestamp` is the one measured start a tool call has: without it, calls sharing a
     message share the message's time.

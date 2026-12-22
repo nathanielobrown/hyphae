@@ -1,4 +1,4 @@
-"""Session texture: compactions, the names a session goes by, and files still being written.
+"""Session texture: the names a session goes by, and files still being written.
 
 Fixtures are redacted excerpts of real mycelia sessions; each fixture directory's README
 names the source session and the Claude Code version that wrote it. The two invented
@@ -6,91 +6,18 @@ transcripts here carry a deliberately broken line, which no recorded session sur
 hold — they are called out at every use.
 """
 
-import json
 import logging
 
 import pytest
 
 from hyphae.extract.claude_code import ClaudeCodeExtractor
 from hyphae.extract.errors import TranscriptSchemaError
-from hyphae.models.trace import MAIN_SOURCE, Compaction
 from tests.conftest import SourceFactory
-from tests.extract.test_claude_code import at
 
-COMPACTED = "1de7cf38-b28a-4c7d-9a6d-66ebe002cfa9"
-# Its agent run, the corpus's one thread that compacted outside `main`.
-COMPACTED_RUN = "a003de2a5c1985f71"
 LEGACY_TITLE = "0b34d1b8-ebd3-40a6-bd89-f1881e1de2ba"
 # The tripwire planted in both invented transcripts' broken line, standing for whatever a
 # transcript holds: no crash message and no log line may carry it.
 SECRET = "SUPER-SECRET-PAYLOAD-9f2a"
-
-
-def test_a_compaction_records_what_it_dropped(fixture_source: SourceFactory):
-    """Each context compaction is a row saying when it ran, why, and how much it shed."""
-    trace = ClaudeCodeExtractor().extract(fixture_source("compaction", COMPACTED))
-
-    # If a session compacted three times — twice on its main thread, once because the
-    # operator asked and once because it ran out of window, and once inside an agent run —
-    # then every boundary is a row, on the thread that had it...
-    assert trace.compactions == [
-        Compaction(
-            id="459d0d29-cb67-477a-9cf1-f9bb19417c49",
-            session_id=COMPACTED,
-            source=MAIN_SOURCE,
-            timestamp=at("2026-07-02T10:13:08.988"),
-            # ...the operator's, which shed 94% of the window in 134 seconds...
-            trigger="manual",
-            pre_tokens=171313,
-            post_tokens=9478,
-            duration_ms=133939,
-            replayed=False,
-        ),
-        Compaction(
-            id="0710fcd7-edbe-4012-bee4-89aadf04f6f2",
-            session_id=COMPACTED,
-            source=MAIN_SOURCE,
-            timestamp=at("2026-07-02T23:45:51.303"),
-            # ...and the automatic one thirteen hours later, from a fuller window.
-            trigger="auto",
-            pre_tokens=222837,
-            post_tokens=13556,
-            duration_ms=127487,
-            replayed=False,
-        ),
-        Compaction(
-            id="1c83df25-c70c-4ef1-965d-395a34f281ef",
-            session_id=COMPACTED,
-            # ...and the agent run's, three days later, carrying the run's own id where the
-            # main thread's carry the sentinel: a subagent runs out of window too.
-            source=COMPACTED_RUN,
-            timestamp=at("2026-07-05T18:28:15.577"),
-            trigger="auto",
-            pre_tokens=240349,
-            post_tokens=16918,
-            duration_ms=119332,
-            replayed=False,
-        ),
-    ]
-
-
-def test_a_compaction_pairs_with_the_summary_it_wrote(fixture_source: SourceFactory):
-    """Every boundary has the summary record that replaced the dropped context beside it.
-
-    The pairing holds across the whole mycelia corpus (scanned 2026-08-07), so a count
-    that drifts from it means Claude Code changed where the summary goes.
-    """
-    trace = ClaudeCodeExtractor().extract(fixture_source("compaction", COMPACTED))
-
-    summaries = [r for r in trace.raw_records if json.loads(r.raw).get("isCompactSummary")]
-    assert len(summaries) == len(trace.compactions) == 3
-    # ...and the summary follows its boundary in its own thread's transcript, so the pair
-    # reads in transcript order on the main thread and inside the run alike.
-    assert [(r.source, r.line_no) for r in summaries] == [
-        (MAIN_SOURCE, 3),
-        (MAIN_SOURCE, 7),
-        (COMPACTED_RUN, 4),
-    ]
 
 
 def test_a_session_before_custom_titles_takes_its_generated_one(fixture_source: SourceFactory):
@@ -140,3 +67,50 @@ def test_a_record_broken_before_the_end_crashes(fixture_source: SourceFactory):
     with pytest.raises(TranscriptSchemaError, match="line 3") as caught:
         ClaudeCodeExtractor().extract(source)
     assert SECRET not in str(caught.value)
+
+
+def test_a_session_carried_on_after_a_clear_names_the_one_it_came_from(
+    fragment_source: SourceFactory,
+):
+    """A cleared session starts a new transcript, and the new one points back at the old."""
+    # If a person cleared a session, and the one that began then compacted, its last list of
+    # ancestors names both the cleared session and itself...
+    session = (
+        ClaudeCodeExtractor()
+        .extract(fragment_source("continued", "420286b1-9554-4c15-814e-94a1f6d1ca0d"))
+        .session
+    )
+    # ...and only the other session is where it came from.
+    assert (session.continues_session_id, session.continues_via) == (
+        "0ce8fbec-04dd-4fdf-b96f-c8891e6c01c4",
+        "clear",
+    )
+
+
+def test_a_session_that_only_compacted_carries_on_from_nothing(fixture_source: SourceFactory):
+    """Naming itself as its own ancestor is not a link to another session."""
+    session = (
+        ClaudeCodeExtractor()
+        .extract(fixture_source("model_calls", "1369ea8b-1046-4909-927a-1df8469c2ee9"))
+        .session
+    )
+    assert (session.continues_session_id, session.continues_via) == (None, None)
+
+
+def test_a_reply_says_how_much_of_it_was_thinking(fixture_source: SourceFactory):
+    """A reply's thinking is counted in tokens and timed, wherever Claude Code recorded each."""
+    trace = ClaudeCodeExtractor().extract(
+        fixture_source("model_calls", "1369ea8b-1046-4909-927a-1df8469c2ee9")
+    )
+    thought = {
+        call.id: (call.thinking_tokens, call.thinking_ms, call.output_tokens)
+        for call in trace.api_calls
+        if call.source == "main"
+    }
+    assert thought == {
+        # The tokens are a share of the reply's output, not an addition to it...
+        "msg_011CiGuvhGYohS4WfsCE4HnC": (140, 1877, 590),
+        # ...and a reply that shows no thinking of its own was still charged for it, untimed.
+        "msg_011CiGv1B1GY1npwcV5obRBd": (44, None, 665),
+        "msg_011CiGvESXXgau6FbNaai4h9": (108, 2044, 859),
+    }

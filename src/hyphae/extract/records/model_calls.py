@@ -3,7 +3,7 @@
 From `2.1.348` a compaction's summary request is written to
 `subagents/model-calls/calls.jsonl.record`: an attachment for what was sent, the instruction as a
 `user` record, and an attachment for what came back. No transcript holds the spending, so
-`extract/parse.py` reads it here and puts it on the compaction (`docs/session-layout.md`).
+`extract/compactions.py` reads it here and puts it on the compaction (`docs/session-layout.md`).
 """
 
 from typing import Annotated, Any, Literal

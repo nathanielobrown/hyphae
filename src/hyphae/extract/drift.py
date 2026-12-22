@@ -37,6 +37,8 @@ class Drift(StrEnum):
     FIELD_SHAPE = "Fields whose value does not fit their model"
     # Read as a prompt: a turn too many is visible, a turn too few is not.
     PROMPT_TAG = "Leading prompt tags no registry names"
+    # The money is left out of every total: no compaction it could be put on was found.
+    MODEL_CALL = "Requests outside the conversation that no reader can place"
     # Archived, with no interjection row: a row needs a sender, and guessing one is a wrong row.
     INTERJECTION = "Mid-turn messages no reader can attribute"
     # Not read at all, so nothing but its name survives Claude Code pruning it.

@@ -50,6 +50,20 @@ WITH RECURSIVE calls AS (
             WHEN 'call' THEN c.id = $node_id
             ELSE error('view_numbers: no such node kind: ' || $kind)
           END
+), requests AS (
+    -- Everything the node paid a model for: its calls, and the summaries its thread's
+    -- compactions wrote. A compaction belongs to the thread and not to any turn or call of it,
+    -- so only the two kinds that are whole threads count one.
+    SELECT model_name, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens,
+        cache_5m_tokens, cache_1h_tokens, cost_usd
+    FROM calls
+    UNION ALL
+    SELECT cut(k.model, $model_chars), k.input_tokens, k.output_tokens, k.cache_read_tokens,
+        k.cache_creation_tokens, k.cache_5m_tokens, k.cache_1h_tokens, k.cost_usd
+    FROM live_compactions k
+    WHERE k.session_id = $session_id AND k.source = $source
+      -- NULL where nobody recorded the request, which is spending nobody can count.
+      AND k.input_tokens IS NOT NULL AND $kind IN ('session', 'run')
 ), held AS (
     -- The call the node's bar was drawn from: the last one on its thread that went to a model.
     -- Every column comes off that one call, which is what makes the three token counts below
@@ -94,7 +108,7 @@ WITH RECURSIVE calls AS (
         sum(s.cache_creation_tokens) AS cache_creation_tokens,
         sum(coalesce(s.cache_5m_tokens, s.cache_creation_tokens)) AS cache_5m_tokens,
         sum(coalesce(s.cache_1h_tokens, 0)) AS cache_1h_tokens
-    FROM calls s
+    FROM requests s
     GROUP BY s.model_name
 ), runs AS (
     -- Every agent run of the session, what its own thread spent, and the node it hangs under.
@@ -112,7 +126,7 @@ WITH RECURSIVE calls AS (
         c.source AS spawn_source,
         c.id AS spawn_call_id,
         st.id AS spawn_turn_id,
-        (SELECT coalesce(round(sum(k.cost_usd), 4), 0) FROM live_api_calls k
+        (SELECT coalesce(round(sum(k.cost_usd), 4), 0) FROM live_spend k
             WHERE k.session_id = a.session_id AND k.source = a.id) AS cost_usd
     FROM live_agent_runs a
     LEFT JOIN live_tool_calls tc
@@ -155,7 +169,7 @@ SELECT
         WHEN 'run' THEN held.fill
         WHEN 'call' THEN held.added
     END AS added,
-    (SELECT round(sum(s.cost_usd), 4) FROM calls s) AS cost_usd,
+    (SELECT round(sum(s.cost_usd), 4) FROM requests s) AS cost_usd,
     -- What the runs below this node spent, which the popover prints under the node's own and
     -- adds to it. Zero where nothing hangs there, and the popover then prints neither line:
     -- a subagent charge of nothing and a total repeating the figure above it are two ways of

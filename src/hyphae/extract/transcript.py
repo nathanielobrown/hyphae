@@ -29,6 +29,7 @@ from hyphae.extract.records.bookkeeping import (
     AgentNameRecord,
     AiTitleRecord,
     CustomTitleRecord,
+    DerivedFromRecord,
     ForkContextRefRecord,
     PrLinkRecord,
 )
@@ -182,6 +183,9 @@ def session_of(lines: list[Line], session_id: str, transcript: Path) -> Session:
     custom_title = _last_of(lines, CustomTitleRecord)
     ai_title = _last_of(lines, AiTitleRecord)
     agent_name = _last_of(lines, AgentNameRecord)
+    derived = _last_of(lines, DerivedFromRecord)
+    # A compaction lists the session as its own ancestor; the last other one is the nearest.
+    earlier = [one for one in (derived.sessions if derived else None) or [] if one.id != session_id]
     return Session(
         id=session_id,
         project_dir=context.cwd if context else None,
@@ -200,6 +204,8 @@ def session_of(lines: list[Line], session_id: str, transcript: Path) -> Session:
         title=(custom_title.customTitle if custom_title else None)
         or (ai_title.aiTitle if ai_title else None),
         agent_name=agent_name.agentName if agent_name else None,
+        continues_session_id=earlier[-1].id if earlier else None,
+        continues_via=earlier[-1].via if earlier else None,
     )
 
 

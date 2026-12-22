@@ -40,6 +40,11 @@ class SessionFacts(NamedTuple):
     git_branch: str | None
     version: str | None
     entrypoint: str | None
+    # The session this one carries on from, how it came from it, and whether the store holds
+    # that session to link to.
+    continues_session_id: str | None
+    continues_via: str | None
+    continues_held: bool
     started_at: dt.datetime | None
     wall_ms: int | None
     active_ms: int | None
@@ -72,6 +77,7 @@ class TurnFacts(NamedTuple):
     turn_id: str
     command_name: str | None
     turn_index: int
+    origin: str | None
     started_at: dt.datetime | None
     replayed: bool
     api_calls: int
@@ -89,6 +95,8 @@ class RunFacts(NamedTuple):
     model: str | None
     spawn_depth: int
     is_fork: bool
+    background: bool | None
+    stopped_by_user: bool
     started_at: dt.datetime | None
     wall_ms: int | None
     turns: int
@@ -114,6 +122,8 @@ class CallFacts(NamedTuple):
     tool_calls: int
     input_tokens: int
     output_tokens: int
+    thinking_tokens: int | None
+    thinking_ms: int | None
     cache_read_tokens: int
     cache_creation_tokens: int
     cost_usd: float | None
@@ -134,19 +144,31 @@ class ToolFacts(NamedTuple):
     server_side: bool
     is_error: bool
     incomplete: bool
+    permission_source: str | None
+    permission_reason: str | None
+    denial_kind: str | None
     started_at: dt.datetime | None
     wall_ms: int | None
     offload_file: str | None
 
 
 class CompactionFacts(NamedTuple):
-    """One compaction: where the thread's context was rewritten, and what it cost in tokens."""
+    """One compaction: where the thread's context was rewritten, and what writing it cost.
+
+    `model` and everything after it are None where Claude Code did not record the request.
+    """
 
     trigger: str | None
     timestamp: dt.datetime | None
     pre_tokens: int | None
     post_tokens: int | None
     duration_ms: int | None
+    model: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    cache_read_tokens: int | None
+    cache_creation_tokens: int | None
+    cost_usd: float | None
 
 
 class BucketFacts(NamedTuple):
@@ -315,6 +337,7 @@ class Compaction(NamedTuple):
     post_tokens: int | None
     freed: int | None
     trigger: str | None
+    cost_usd: float | None
 
 
 class Whole(NamedTuple):

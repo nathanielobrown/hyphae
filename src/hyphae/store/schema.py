@@ -21,7 +21,7 @@ import duckdb
 
 # Bumped whenever any owner's stored tables change. A store older than this is carried
 # forward by `MIGRATIONS`; one older than every step there is refused.
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 # The remedy a version-mismatch message carries when no migration can help, written once
 # because getting it wrong is expensive: a store can be the only copy of a session Claude Code
@@ -194,6 +194,41 @@ def _add_the_interjections_table(connection: duckdb.DuckDBPyConnection) -> None:
     """)
 
 
+# The columns 11 -> 12 adds, by table. `background` and the rest say NULL for "not recorded",
+# which is the truth about every row already stored.
+_RECORDED_SINCE = {
+    "sessions": ("continues_session_id VARCHAR", "continues_via VARCHAR"),
+    "turns": ("origin VARCHAR",),
+    "api_calls": ("thinking_tokens BIGINT", "thinking_ms BIGINT"),
+    "tool_calls": ("permission_source VARCHAR", "permission_reason VARCHAR", "denial_kind VARCHAR"),
+    "agent_runs": ("background BOOLEAN", "stopped_by_user BOOLEAN DEFAULT false"),
+    "compactions": (
+        "model VARCHAR",
+        "request_id VARCHAR",
+        "input_tokens BIGINT",
+        "output_tokens BIGINT",
+        "cache_read_tokens BIGINT",
+        "cache_creation_tokens BIGINT",
+        "cache_5m_tokens BIGINT",
+        "cache_1h_tokens BIGINT",
+        "cost_usd DOUBLE",
+    ),
+}
+
+
+def _add_what_claude_code_began_recording(connection: duckdb.DuckDBPyConnection) -> None:
+    """11 -> 12: what a compaction spent, who allowed a tool call, what a session continues, and
+    the rest of `_RECORDED_SINCE`.
+
+    Nothing to back-fill: the version bump re-extracts every session still on disk, and one
+    already pruned mostly predates the fields. `stopped_by_user` is nullable here and `NOT NULL`
+    in a fresh store, for the reason `_flag_the_compactions_a_fork_replayed` gives.
+    """
+    for table, columns in _RECORDED_SINCE.items():
+        for column in columns:
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
+
+
 # Each step keyed by the version it produces, so a store at version N is carried forward by
 # every step above N in order. A step edits tables in place: the archive can hold the only
 # copy of a session Claude Code has pruned, so a schema change moves a store rather than
@@ -203,6 +238,7 @@ MIGRATIONS: dict[int, Callable[[duckdb.DuckDBPyConnection], None]] = {
     9: _flag_the_compactions_a_fork_replayed,
     10: _add_the_session_tags_table,
     11: _add_the_interjections_table,
+    12: _add_what_claude_code_began_recording,
 }
 
 
@@ -255,8 +291,10 @@ def migrate(connection: duckdb.DuckDBPyConnection, path: Path) -> None:
 
     Call it on a write connection before any DDL. A store already at `SCHEMA_VERSION`, and one
     carrying no stamp at all — a fresh file, or one that crashed between its DDL and its
-    stamp — are left alone. The steps and the stamp share one transaction, so a failure
-    leaves the file at the version it came in at rather than in a shape no version describes.
+    stamp — are left alone. Each step shares a transaction with its own stamp, so a failure
+    leaves the file at the last version it reached, never in a shape no version describes, and
+    the next open resumes there. One transaction for them all would refuse to commit: DuckDB
+    cannot alter a table that an earlier step of the same transaction updated.
     """
     held = held_schema_version(connection)
     if held is None or held == SCHEMA_VERSION:
@@ -271,12 +309,12 @@ def migrate(connection: duckdb.DuckDBPyConnection, path: Path) -> None:
             f"{path} holds schema version {held}, this build writes {SCHEMA_VERSION}, and no "
             f"migration reaches version {missing_steps(held)[0]}. {SCHEMA_MISMATCH_REMEDY}"
         )
-    connection.begin()
-    try:
-        for version in range(held + 1, SCHEMA_VERSION + 1):
+    for version in range(held + 1, SCHEMA_VERSION + 1):
+        connection.begin()
+        try:
             MIGRATIONS[version](connection)
-        connection.execute("UPDATE meta SET schema_version = ?", [SCHEMA_VERSION])
-    except Exception:
-        connection.rollback()
-        raise
-    connection.commit()
+            connection.execute("UPDATE meta SET schema_version = ?", [version])
+        except Exception:
+            connection.rollback()
+            raise
+        connection.commit()

@@ -22,11 +22,11 @@ SELECT
     a.tool_use_id,
     a.started_at,
     a.ended_at,
-    -- What a reader ranks runs by, gathered by the three joins below rather than by a
+    -- What a reader ranks runs by, gathered by the joins below rather than by a
     -- correlated subquery apiece. Each is the run's own thread and not its subtree: a run it
     -- spawned has a source of its own, and its numbers belong to its own row. A run no group
     -- covers takes the zero, so a thread that answered nothing prices at nothing.
-    coalesce(calls.cost_usd, 0) AS cost_usd,
+    coalesce(spent.cost_usd, 0) AS cost_usd,
     coalesce(calls.unpriced_api_calls, 0) AS unpriced_api_calls,
     coalesce(tools.tool_errors, 0) AS tool_errors,
     coalesce(compacted.compactions, 0) AS compactions,
@@ -58,12 +58,16 @@ LEFT JOIN live_turns st
 -- they are still calls the run made and priced.
 LEFT JOIN (
     SELECT n.session_id, n.source,
-        round(sum(n.cost_usd), 4) AS cost_usd,
         count(*) FILTER (n.cost_usd IS NULL) AS unpriced_api_calls,
         max_by(context_fill(n), n."index") FILTER (NOT n.synthetic) AS tip,
         max_by(context_window(n.model), n."index") FILTER (NOT n.synthetic) AS window
     FROM live_api_calls n GROUP BY n.session_id, n.source) calls
     ON calls.session_id = a.session_id AND calls.source = a.id
+-- Dollars come from every request the run paid for, its compactions' included.
+LEFT JOIN (
+    SELECT p.session_id, p.source, round(sum(p.cost_usd), 4) AS cost_usd
+    FROM live_spend p GROUP BY p.session_id, p.source) spent
+    ON spent.session_id = a.session_id AND spent.source = a.id
 LEFT JOIN (
     SELECT t.session_id, t.source, count(*) FILTER (t.is_error) AS tool_errors
     FROM live_tool_calls t GROUP BY t.session_id, t.source) tools

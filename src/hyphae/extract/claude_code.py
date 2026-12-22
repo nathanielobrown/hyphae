@@ -19,6 +19,7 @@ from types import MappingProxyType
 
 from hyphae import settings
 from hyphae.extract.agent_runs import agent_runs, read_meta
+from hyphae.extract.compactions import summary_requests
 from hyphae.extract.drift import DriftLog
 from hyphae.extract.layout import (
     DEFAULT_PROJECTS_ROOT,
@@ -121,8 +122,10 @@ class ClaudeCodeExtractor:
         ]
         kept = {name: resolve_duplicates(rows, source.id) for name, rows in lines.items()}
         replays = replayed_lines(kept, metas, source.id)
+        requests = summary_requests(journals.get(MODEL_CALLS_SOURCE, []), source.id, self.drift)
         parsed = [
-            parse(rows, source.id, name, replays[name], self.drift) for name, rows in kept.items()
+            parse(rows, source.id, name, replays[name], requests, self.drift)
+            for name, rows in kept.items()
         ]
         return SessionTrace(
             extractor=EXTRACTOR_NAME,

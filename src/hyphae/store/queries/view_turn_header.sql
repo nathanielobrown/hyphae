@@ -31,6 +31,7 @@ SELECT
     -- beside it, and `view_turn_command_args` has the rest.
     cut(t.command_args, $detail_chars) AS command_args,
     length(t.command_args) AS command_args_chars,
+    t.origin,
     t.started_at,
     t.ended_at,
     -- A replayed turn is one a resume re-read rather than one the model answered again.
