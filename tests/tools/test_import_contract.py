@@ -22,8 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 # What a green run over every contract says; every kept case pins the count as well as the code.
 KEPT = "Contracts: 3 kept, 0 broken"
 
-# The four packages that share the line under `cli`: each is one thing done with the store.
-PEERS = {"view", "enrich", "analyze", "export"}
+# The five packages that share the line under `cli`: each is one thing done with the store.
+PEERS = {"view", "enrich", "analyze", "export", "digest"}
 
 
 def peer_line(layers: list[str], peers: set[str]) -> int:
@@ -35,7 +35,7 @@ def peer_line(layers: list[str], peers: set[str]) -> int:
 
 
 def store_above_view(layers: list[str]) -> list[str]:
-    """`store` lifted off its line to above the four peers, so every import of it points up."""
+    """`store` lifted off its line to above the five peers, so every import of it points up."""
     holding = [layer for layer in layers if "store" in layer.split(" | ")]
     assert holding, "no line holds `store`; retarget this case"
     (line,) = holding
@@ -56,10 +56,10 @@ def without_user_settings(layers: list[str]) -> list[str]:
 
 
 def enrich_above_view(layers: list[str]) -> list[str]:
-    """`enrich` lifted onto its own line above the other three: strictly tighter than the
+    """`enrich` lifted onto its own line above the other four: strictly tighter than the
     shipped line.
 
-    The shipped line says none of the four imports another; this says `view` may not import
+    The shipped line says none of the five imports another; this says `view` may not import
     `enrich` while `enrich` could import `view`. Kept green, it is the lasting proof that the
     viewer reads the enrichment vocabulary from `models` and nothing from `enrich`.
     """

@@ -38,6 +38,7 @@ src/hyphae/              Analyze AI coding agents from their telemetry
   export/                The OTLP exporter: `SessionTrace` in, spans to a backend out
   enrich/                The enrichment layer: what a model wrote about each run, turn and session in the store
   analyze/               The analysis layer: the production defaults and the runner that binds and cites a library query
+  digest/                The digest: one thread as text for a model to review, with the bulk cut and its size marked
   view/                  The trace viewer: a local web app serving every node of a session as its own page
   store/                 The trace store: the schema, the writers that own every table in the DuckDB file, the reader that rebuilds a session from its rows, the versioned SQL library and macros every query reads through, the page reads a viewer request runs and the repositories that answer those reads and `hp query` in models, and the `Store` handle that hands those repositories out — the only reads any other package makes, since the driver never leaves this package
   models/                The types that cross package lines: the trace model every extractor builds and sink writes, the enrichment types a pass, the store and a page share — the vocabulary, the items it describes and the row it writes — and what a store read hands back: the citation beside every answer, a node's values, the rows each repository builds for the page that reads them, and the answer `hp query` prints whole
@@ -52,6 +53,7 @@ docs/
   session-layout.md      Where a Claude Code session's files sit on disk, and how the extractor joins them: a subagent transcript to the call that spawned it, a fan-out agent to its launcher, a copied record to the transcript that ran it first
   store.md               The trace store is one DuckDB file at `~/.hyphae/traces.duckdb`, shared by every checkout: the archive `hp extract` writes to and every query reads
   enrichment.md          Enrichment describes every agent run, main turn, and session in the trace store
+  digest.md              `hp digest` prints one thread as text for a model to review: its prompts, replies and thinking, and every tool call, with bulky content elided
   viewer.md              `hp view` opens the trace store in a local browser
   viewer-bounds.md       What a viewer URL may ask for, and what the page that comes back is allowed to weigh
   viewer-titles.md       One title names a node on every surface that prints it, and one mark says what kind of node it is

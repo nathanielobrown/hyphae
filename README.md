@@ -8,11 +8,12 @@ flowchart LR
     extract --> store[("~/.hyphae/traces.duckdb")]
     store --> view["hp view"] --> browser[/"browser"/]
     store --> query["hp query"] --> reports[/"reports/"/]
+    store --> digest["hp digest"] --> reviewer[/"a model's context"/]
     store --> enrich["hp enrich"] -->|"descriptions"| store
     store --> export_otlp["hp export-otlp"] --> backend[("OTLP backend")]
 ```
 
-Each stage has a guide: [the store](docs/store.md), [the viewer](docs/viewer.md), [analysis](docs/analysis.md), [enrichment](docs/enrichment.md), and [OTLP export](docs/otlp-export.md). Completed passes live under `reports/`; [the report guide](reports/README.md) covers how to read one and write the next.
+Each stage has a guide: [the store](docs/store.md), [the viewer](docs/viewer.md), [analysis](docs/analysis.md), [digests](docs/digest.md), [enrichment](docs/enrichment.md), and [OTLP export](docs/otlp-export.md). Completed passes live under `reports/`; [the report guide](reports/README.md) covers how to read one and write the next.
 
 ## Quickstart
 
@@ -55,6 +56,15 @@ hp query session_counts --project ~/repos/mycelia   # one of them, with its cita
 ```
 
 `hp view` opens the store in your browser ([the viewer guide](docs/viewer.md)). `hp query` runs a query from the library in `src/hyphae/store/queries/` and prints the citation every finding requires. See [the analysis guide](docs/analysis.md) to turn queries into a report.
+
+### Hand a thread to a model
+
+```bash
+hp digest <session-or-agent-run-id> > thread.md   # the thread as text, bulky content elided
+hp show <tool-call-id>                            # one elided value, whole
+```
+
+`hp digest` prints one thread for a model to review and reports its size in tokens on stderr. Every marker for elided content says how much was removed ([the digest guide](docs/digest.md)).
 
 ### Describe and export
 

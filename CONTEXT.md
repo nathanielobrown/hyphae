@@ -53,6 +53,16 @@ The extract → store → export seam: `src/hyphae/pipeline.py`; the store: `src
 - **Delivery ledger** — `otlp_delivery`: what a backend acknowledged for each session and the fingerprints an OTLP send or census diffs against; stored beside the sessions it fingerprints (`src/hyphae/store/delivery.py`) and created on first send
 - **Census** — dry run showing the sessions and spans a send to a backend would ship now
 
+## Thread digest
+
+One thread as text for a model to review: `docs/digest.md`; the package: `src/hyphae/digest/`; its reads (`store.threads`): `src/hyphae/store/threads.py`.
+
+- **Digest** — one thread rendered as Markdown or XML, with bulky content elided; printed by `hp digest`, never stored (a hash is a *fingerprint* or a *stamp*, not a digest)
+- **Elision marker** — the bracketed text where a digest removed something, giving the lines and tokens it held and, once per value, the `hp show` command that prints it (`src/hyphae/digest/elide.py:Elided`)
+- **Handler** — the rule that cuts one kind of tool input or output down; the first enabled one to claim a call wins, and the default handler takes the rest (`src/hyphae/digest/handlers.py`)
+- **Pointer** — an agent run as one entry in its caller's digest: type, brief, size and report, under the id `hp digest` takes
+- **Token report** — a digest's `o200k_base` tokens by kind and by tool, beside the same thread unelided (`src/hyphae/digest/tokens.py:TokenReport`)
+
 ## Enrichment
 
 Model-written descriptions beside the telemetry: `docs/enrichment.md`; vocabularies and rows: `src/hyphae/models/enrichment.py`; items: `src/hyphae/models/items.py`; tables and repository (`store.enrichment`): `src/hyphae/store/enrichment.py`; item reads: `src/hyphae/store/items.py`.
