@@ -94,6 +94,7 @@ SECTIONS: dict[Section, tuple[str, ...]] = {
         "logicalParentUuid",
         "level",
         "content",
+        "trigger",
         "originalModel",
         "fallbackModel",
         "choice",

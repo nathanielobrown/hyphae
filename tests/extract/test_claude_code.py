@@ -517,11 +517,11 @@ def test_every_record_type_the_corpus_holds_parses(fixture_source: SourceFactory
     trace = ClaudeCodeExtractor().extract(fixture_source("registry_zoo", ZOO))
 
     # ...then extraction returns, and every line lands in the archive with its type intact.
-    assert len(trace.raw_records) == 34
+    assert len(trace.raw_records) == 35
     types = {record.type for record in trace.raw_records}
     assert "worktree-state" in types and "fork-context-ref" in types and "summary" in types
     assert "continued-in" in types
-    assert len([r for r in trace.raw_records if r.type == "system"]) == 10
+    assert len([r for r in trace.raw_records if r.type == "system"]) == 11
 
 
 def test_the_notice_that_the_harness_switched_models_is_archived_only(

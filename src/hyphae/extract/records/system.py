@@ -281,28 +281,27 @@ class LocalCommandRecord(SystemRecord):
     ]
 
 
-class ModelConsentFallbackRecord(SystemRecord):
+class ModelSwapRecord(SystemRecord):
+    """What the two records of a changed model share."""
+
+    originalModel: Annotated[
+        str | None,
+        Field(default=None, description="The model that was asked for and did not answer"),
+        Cited(REGISTRY_ZOO, "2.1.221"),
+    ]
+    fallbackModel: Annotated[
+        str | None,
+        Field(default=None, description="The model that ran instead"),
+        Cited(REGISTRY_ZOO, "2.1.221"),
+    ]
+
+
+class ModelConsentFallbackRecord(ModelSwapRecord):
     """The session ran on another model because the one asked for needed credits the account
     lacked. Not a `fallback` block, which retries one request."""
 
     SUBTYPE = SystemSubtype.MODEL_CONSENT_FALLBACK
 
-    originalModel: Annotated[
-        str | None,
-        Field(
-            default=None,
-            description=(
-                "The model the session asked for and did not get: it needed credits the "
-                "account lacked"
-            ),
-        ),
-        Cited(REGISTRY_ZOO, "2.1.221"),
-    ]
-    fallbackModel: Annotated[
-        str | None,
-        Field(default=None, description="The model it ran on instead"),
-        Cited(REGISTRY_ZOO, "2.1.221"),
-    ]
     choice: Annotated[
         str | None,
         Field(default=None, description="What the operator answered, such as `cancelled`"),
@@ -312,4 +311,24 @@ class ModelConsentFallbackRecord(SystemRecord):
         bool | None,
         Field(default=None, description="Whether the change outlived the session"),
         Cited(REGISTRY_ZOO, "2.1.221"),
+    ]
+
+
+class ModelFallbackRecord(ModelSwapRecord):
+    """One request went to another model because the one asked for could not take it. The reply's
+    own `model` names the one that answered, so nothing reads this record."""
+
+    SUBTYPE = SystemSubtype.MODEL_FALLBACK
+
+    trigger: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description="Why the request moved: `overloaded` or `last_resort`",
+        ),
+        Cited(
+            REGISTRY_ZOO,
+            "2.1.259",
+            note="`last_resort` occurs in the archive only (scanned 2026-12-22)",
+        ),
     ]

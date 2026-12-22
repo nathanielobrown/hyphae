@@ -94,8 +94,9 @@ Of 240 encoded working directories under `~/.claude/projects` on the recording m
 | `logicalParentUuid` | `system` / `compact_boundary` | The record the boundary answers in the conversation, beside `parentUuid`, which answers the file. Nothing reads it | `tests/fixtures/compaction/`, CC 2.1.198 |
 | `level` | `system` | How loud the event is: `info`, `warning`, `error` and `suggestion` in the fixtures | `tests/fixtures/compaction/`, CC 2.1.198 |
 | `content` | `system` | The event's own text. On a `local_command` it is the `<local-command-stdout>` body, which Claude Code writes here rather than on a `user` record for 37 of 316 corpus outputs; the body can span lines and can be empty | `tests/fixtures/model_only/`, CC 2.1.215 — an empty `/clear` body |
-| `originalModel` | `system` / `model_consent_fallback` | The model the session asked for and did not get: it needed credits the account lacked | `tests/fixtures/registry_zoo/`, CC 2.1.221 |
-| `fallbackModel` | `system` / `model_consent_fallback` | The model it ran on instead | `tests/fixtures/registry_zoo/`, CC 2.1.221 |
+| `trigger` | `system` / `model_fallback` | Why the request moved: `overloaded` or `last_resort` | `tests/fixtures/registry_zoo/`, CC 2.1.259 — `last_resort` occurs in the archive only (scanned 2026-12-22) |
+| `originalModel` | `system` / `model_consent_fallback`, `system` / `model_fallback` | The model that was asked for and did not answer | `tests/fixtures/registry_zoo/`, CC 2.1.221 |
+| `fallbackModel` | `system` / `model_consent_fallback`, `system` / `model_fallback` | The model that ran instead | `tests/fixtures/registry_zoo/`, CC 2.1.221 |
 | `choice` | `system` / `model_consent_fallback` | What the operator answered, such as `cancelled` | `tests/fixtures/registry_zoo/`, CC 2.1.221 |
 | `persistedAsDefault` | `system` / `model_consent_fallback` | Whether the change outlived the session | `tests/fixtures/registry_zoo/`, CC 2.1.221 |
 | `customTitle` | `custom-title` | The session title the operator set. It stays current beside `aiTitle`, and 13 of 398 titled mycelia sessions carry both (scanned 2026-08-07) | `tests/fixtures/spine/`, CC 2.1.221 |

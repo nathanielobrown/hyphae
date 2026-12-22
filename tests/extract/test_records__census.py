@@ -91,7 +91,8 @@ def unclaimed_keys(model: Described, path: str, found: Counter[str]) -> None:
             unclaimed_keys(value, step, found)
         elif isinstance(value, dict):
             for key in value:
-                found[f"{step}.{key}"] += 1
+                # A map keyed by tool call has no field names, so all its keys count as one.
+                found[f"{step}.{'<tool call>' if key.startswith('toolu_') else key}"] += 1
         elif isinstance(value, list):
             for item in value:
                 if isinstance(item, Kinded):

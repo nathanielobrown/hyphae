@@ -92,6 +92,8 @@ class SystemSubtype(StrEnum):
     STOP_HOOK_SUMMARY = "stop_hook_summary"
     # The harness ran the session on another model because the one asked for was unavailable.
     MODEL_CONSENT_FALLBACK = "model_consent_fallback"
+    # One request was answered by another model because the one asked for could not take it.
+    MODEL_FALLBACK = "model_fallback"
 
 
 class AttachmentKind(StrEnum):

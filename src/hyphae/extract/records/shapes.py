@@ -29,6 +29,7 @@ from hyphae.extract.records.system import (
     CompactBoundaryRecord,
     LocalCommandRecord,
     ModelConsentFallbackRecord,
+    ModelFallbackRecord,
     SystemRecord,
     TurnDurationRecord,
 )
@@ -62,6 +63,7 @@ RECORD_MODELS: tuple[type[Record], ...] = (
     CompactBoundaryRecord,
     LocalCommandRecord,
     ModelConsentFallbackRecord,
+    ModelFallbackRecord,
     CustomTitleRecord,
     AiTitleRecord,
     AgentNameRecord,
@@ -74,7 +76,7 @@ RECORD_MODELS: tuple[type[Record], ...] = (
 
 # Registered kinds `ArchivedRecord` takes, each with the reason nothing opens it. Every archive
 # type is here by construction; a `system` subtype is here when it is too thin to model, which
-# also says `SystemRecord` is the base of the four modelled subtypes and no longer a fallback.
+# also says `SystemRecord` is the base of the modelled subtypes and no longer a fallback.
 ARCHIVED_UNREAD: dict[ArchiveRecordType | SystemSubtype, str] = {
     **dict.fromkeys(
         ArchiveRecordType, "archived verbatim and read by nothing, so there is no field to describe"
