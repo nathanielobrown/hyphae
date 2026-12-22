@@ -1,14 +1,11 @@
 """What `read_lines` does with a record the models do not describe: a crash, or a tally.
 
-Three failures, one seam. A field whose *value* has the wrong shape is a validation error, and
-the message it turns into is this package's promise to whoever reads a crash — a reader needs
-that field, so it crashes in every mode. The other two are `Unknowns`' business and share its
-two tiers: a *kind* neither registry names, which is archived verbatim, and a *field* no model
-declares inside a kind we do read. The corpus leaf in `test_records.py` proves the models
-describe the fixtures; these leaves prove the walks themselves — where they descend, where they
-stop, and what they say when they find something. Everything goes through `read_lines`, where
-validation and the walks meet in an extract, so no leaf here reaches past the seam the extractor
-uses.
+One log takes everything a transcript holds that the models do not cover, and one mode decides
+what happens: strict stops, naming where; lax notes it, keeps what it can read, and reports. The
+corpus leaf in `test_records.py` proves the models describe the fixtures; these leaves prove the
+walk itself — where it descends, where it stops, and what it says when it finds something. All of
+them go through `read_lines`, where validation and the walk meet in an extract. The drift the
+other readers find — a prompt tag, a sender, a file — is tested beside those readers.
 
 The driving fixtures are invented by necessity: a kind no registry names and a field no model
 declares are, by construction, shapes no recorded session in this repository carries.
@@ -23,9 +20,10 @@ import pytest
 
 from hyphae import settings
 from hyphae.extract.claude_code import ClaudeCodeExtractor
+from hyphae.extract.drift import Drift, DriftLog
 from hyphae.extract.errors import TranscriptSchemaError
+from hyphae.extract.records.conversation import AssistantRecord
 from hyphae.extract.records.shapes import ArchivedRecord
-from hyphae.extract.records.unknown import Unknowns
 from hyphae.extract.transcript import read_lines
 from tests.conftest import FIXTURES
 
@@ -38,6 +36,7 @@ ENVELOPE = INVENTED / "invented-unknown-field.jsonl"
 NESTED = INVENTED / "invented-unknown-nested-field.jsonl"
 BLOCK = INVENTED / "invented-unknown-block-field.jsonl"
 OPAQUE = INVENTED / "invented-unknown-opaque-field.jsonl"
+UNKNOWN_BLOCK = INVENTED / "invented-unknown-block.jsonl"
 OFFENDING_LINE = 2
 NESTED_LINE = 3
 # The same two positions, one level up: a record whose kind no registry names at all, at each of
@@ -61,10 +60,10 @@ def test_a_wrongly_typed_field_names_the_model_the_field_and_where_it_was() -> N
     # wherever a reader first trips over the value. A person reading this crash has the record's
     # address and the field's, and nothing else: the value is transcript content, and one that
     # reached a log would be a privacy incident rather than a bad message.
-    unknowns = Unknowns(strict=True)
+    drift = DriftLog(strict=True)
 
     with pytest.raises(TranscriptSchemaError) as raised:
-        read_lines(WRONG_TYPE, "wrong-type-session", unknowns)
+        read_lines(WRONG_TYPE, "wrong-type-session", drift)
 
     message = str(raised.value)
     assert "AssistantRecord" in message
@@ -81,10 +80,10 @@ def test_a_validation_message_carries_neither_the_value_nor_a_link_to_pydantic()
     # How the message stays clean: pydantic renders `input=` and a documentation URL by default,
     # and the first of those is the private half of the record. Turning both off is one call
     # argument, so this leaf is what says it was a decision.
-    unknowns = Unknowns(strict=True)
+    drift = DriftLog(strict=True)
 
     with pytest.raises(TranscriptSchemaError) as raised:
-        read_lines(WRONG_TYPE, "wrong-type-session", unknowns)
+        read_lines(WRONG_TYPE, "wrong-type-session", drift)
 
     assert "input=" not in str(raised.value)
     assert "https://errors.pydantic.dev" not in str(raised.value)
@@ -100,10 +99,10 @@ def test_strict_mode_stops_on_a_record_kind_no_registry_names(transcript: Path, 
     # writes a record shape we have never read, and the run stops at the line that proves it. The
     # kind is named at the level it was spelled — a bare `quantum_flux` would read as a top-level
     # type — and the rest of the message is the address, because a transcript is private.
-    unknowns = Unknowns(strict=True)
+    drift = DriftLog(strict=True)
 
     with pytest.raises(TranscriptSchemaError) as raised:
-        read_lines(transcript, "unknown-kind-session", unknowns)
+        read_lines(transcript, "unknown-kind-session", drift)
 
     message = str(raised.value)
     assert f"`{kind}`" in message
@@ -118,9 +117,9 @@ def test_a_kind_no_registry_names_is_archived_whole_rather_than_dropped() -> Non
     # too. Now the record lands in the archive under the model that claims only the envelope, so
     # the session is extracted and the new kind is recoverable from the store the moment someone
     # writes its model.
-    unknowns = Unknowns(strict=False)
+    drift = DriftLog(strict=False)
 
-    lines = read_lines(UNKNOWN_TYPE, "first-session", unknowns)
+    lines = read_lines(UNKNOWN_TYPE, "first-session", drift)
 
     # The whole file is kept, the unknown record among it, verbatim...
     assert [type(line.record) for line in lines] == [ArchivedRecord, ArchivedRecord]
@@ -128,25 +127,27 @@ def test_a_kind_no_registry_names_is_archived_whole_rather_than_dropped() -> Non
     assert lines[OFFENDING_LINE - 1].raw == UNKNOWN_TYPE.read_text().split("\n")[1]
     # ...and its own keys are the archive's, not undeclared fields: `ArchivedRecord` is opaque, so
     # the field walk stops at it rather than reporting every key of a kind nobody has read.
-    assert unknowns.fields.report() == ""
+    assert drift.names(Drift.RECORD_KIND) == ["telepathy"]
+    assert drift.names(Drift.FIELD) == []
 
 
 def test_lax_mode_tallies_a_kind_once_at_the_level_it_was_spelled() -> None:
     # The news an extract prints, in the same shape the field tally prints: one entry per kind
     # however many records carried it, with where it was first seen and how many sessions have it.
     # A kind is spelled with its level, so a subtype and a type of the same name stay two entries.
-    unknowns = Unknowns(strict=False)
+    drift = DriftLog(strict=False)
 
     for session in ("first-session", "second-session"):
         for transcript in (UNKNOWN_TYPE, UNKNOWN_SUBTYPE):
-            read_lines(transcript, session, unknowns)
+            read_lines(transcript, session, drift)
 
-    assert unknowns.kinds.report() == (
-        f"system/quantum_flux: first in session first-session "
+    assert drift.report() == (
+        "Record kinds no registry names:\n"
+        f"  system/quantum_flux: first in session first-session "
         f"line {OFFENDING_LINE}, 2 session(s)\n"
-        f"telepathy: first in session first-session line {OFFENDING_LINE}, 2 session(s)"
+        f"  telepathy: first in session first-session line {OFFENDING_LINE}, 2 session(s)"
     )
-    assert TRIPWIRE not in unknowns.kinds.report()
+    assert TRIPWIRE not in drift.report()
 
 
 def test_strict_mode_stops_on_a_field_no_model_declares() -> None:
@@ -154,10 +155,10 @@ def test_strict_mode_stops_on_a_field_no_model_declares() -> None:
     # what Claude Code writes, and the run stops at the record that proves it. The message is the
     # whole address a person needs — which model, which field, which session, which line — and
     # nothing else, because everything else in a transcript is private.
-    unknowns = Unknowns(strict=True)
+    drift = DriftLog(strict=True)
 
     with pytest.raises(TranscriptSchemaError) as raised:
-        read_lines(ENVELOPE, "unknown-field-session", unknowns)
+        read_lines(ENVELOPE, "unknown-field-session", drift)
 
     message = str(raised.value)
     assert "assistant.shimmerBudget" in message
@@ -171,10 +172,10 @@ def test_the_walk_descends_into_the_models_nested_inside_a_record() -> None:
     # often, and it is three models down from the record: a walk that only checked the envelope
     # would pass every other leaf here while proving nothing about the place fields actually
     # arrive. The reported path is the address, spelled the way the record spells it.
-    unknowns = Unknowns(strict=True)
+    drift = DriftLog(strict=True)
 
     with pytest.raises(TranscriptSchemaError) as raised:
-        read_lines(NESTED, "unknown-field-session", unknowns)
+        read_lines(NESTED, "unknown-field-session", drift)
 
     assert "assistant.message.usage.shimmer_tokens" in str(raised.value)
     assert str(NESTED_LINE) in str(raised.value)
@@ -187,10 +188,10 @@ def test_the_walk_descends_into_every_block_of_a_content_list() -> None:
     # silently, which is why this leaf exists rather than a mutation catching it. A block is
     # addressed by its kind rather than its index, the way the schema tables name it, because
     # two blocks of one kind are one claim.
-    unknowns = Unknowns(strict=True)
+    drift = DriftLog(strict=True)
 
     with pytest.raises(TranscriptSchemaError) as raised:
-        read_lines(BLOCK, "unknown-field-session", unknowns)
+        read_lines(BLOCK, "unknown-field-session", drift)
 
     assert "assistant.message.content.thinking.shimmerTag" in str(raised.value)
     assert TRIPWIRE not in str(raised.value)
@@ -202,11 +203,11 @@ def test_the_walk_stops_at_a_tools_own_report(strict: bool) -> None:
     # ran, so its keys are an open set that Claude Code does not own and the models cannot claim.
     # The walk stops there in both modes: no crash under strict, no tally under lax. Without this,
     # the corpus leaf would be a demand that we describe every tool anyone ever writes.
-    unknowns = Unknowns(strict=strict)
+    drift = DriftLog(strict=strict)
 
-    read_lines(OPAQUE, "unknown-field-session", unknowns)
+    read_lines(OPAQUE, "unknown-field-session", drift)
 
-    assert unknowns.fields.report() == ""
+    assert drift.report() == ""
 
 
 def test_an_archived_kind_carries_whatever_it_likes() -> None:
@@ -214,15 +215,14 @@ def test_an_archived_kind_carries_whatever_it_likes() -> None:
     # writes and nothing else, so the 24k `attachment` records in the store — and the six thin
     # `system` subtypes — carry keys no model declares by construction. Strict mode has to walk
     # right past them, or the archive would stop every run.
-    unknowns = Unknowns(strict=True)
+    drift = DriftLog(strict=True)
 
     for transcript in sorted(ZOO.rglob("*.jsonl")):
-        read_lines(transcript, transcript.stem, unknowns)
+        read_lines(transcript, transcript.stem, drift)
 
-    assert unknowns.fields.report() == ""
     # And every kind in the zoo is one a registry names: an unregistered one raises above under
     # strict rather than reaching this line, which is the regression net registering a kind buys.
-    assert unknowns.kinds.report() == ""
+    assert drift.report() == ""
 
 
 def test_lax_mode_tallies_one_entry_per_path_with_its_first_sighting() -> None:
@@ -230,37 +230,84 @@ def test_lax_mode_tallies_one_entry_per_path_with_its_first_sighting() -> None:
     # reason to stop archiving. One entry per path however many records carried it, holding where
     # it was first seen and how many sessions have it — the two numbers that say whether it is a
     # new field rolling out or one session doing something odd.
-    unknowns = Unknowns(strict=False)
+    drift = DriftLog(strict=False)
 
     for session in ("first-session", "second-session"):
         for transcript in (ENVELOPE, NESTED, BLOCK, OPAQUE):
-            read_lines(transcript, session, unknowns)
+            read_lines(transcript, session, drift)
 
     # The report is what an extract prints, so pin the whole of it: one line per path, in path
     # order. Three paths, not four — the invented key inside `toolUseResult` is behind the opaque
     # stop. Every line says `first-session`, so the second read overwrote no first sighting; a
     # field's arrival date would otherwise drift to whenever the extractor last ran.
-    assert unknowns.fields.report() == (
-        f"assistant.message.content.thinking.shimmerTag: first in session first-session "
+    assert drift.report() == (
+        "Fields no model declares:\n"
+        f"  assistant.message.content.thinking.shimmerTag: first in session first-session "
         f"line {OFFENDING_LINE}, 2 session(s)\n"
-        f"assistant.message.usage.shimmer_tokens: first in session first-session "
+        f"  assistant.message.usage.shimmer_tokens: first in session first-session "
         f"line {NESTED_LINE}, 2 session(s)\n"
-        f"assistant.shimmerBudget: first in session first-session "
+        f"  assistant.shimmerBudget: first in session first-session "
         f"line {OFFENDING_LINE}, 2 session(s)"
     )
-    assert TRIPWIRE not in unknowns.fields.report()
+    assert TRIPWIRE not in drift.report()
 
 
 def test_a_clean_transcript_reports_nothing() -> None:
     # The negative control, and what "the models are the schema" looks like when it holds: a
     # recorded session through the models leaves an empty report. Without this leaf, a walk that
     # silently found nothing anywhere would pass every assertion above.
-    unknowns = Unknowns(strict=False)
+    drift = DriftLog(strict=False)
 
     for transcript in sorted(CLEAN.rglob("*.jsonl")):
-        read_lines(transcript, transcript.stem, unknowns)
+        read_lines(transcript, transcript.stem, drift)
 
-    assert unknowns.fields.report() == ""
+    assert drift.report() == ""
+
+
+def test_lax_mode_reads_a_misfit_value_as_absent() -> None:
+    # A field whose type changed used to refuse the whole session, whether anyone read it or not.
+    # Now the value is dropped and the rest of the record stands, so a reader that needs the field
+    # meets an absence — which `required` refuses — and every other reader is unaffected.
+    drift = DriftLog(strict=False)
+
+    record = read_lines(WRONG_TYPE, "wrong-type-session", drift)[OFFENDING_LINE - 1].record
+
+    assert isinstance(record, AssistantRecord)
+    assert record.isSidechain is None
+    assert record.message is not None
+    assert record.message.usage is not None
+    assert record.message.usage.input_tokens is None
+    # What sat beside each misfit is untouched, and both are named by path alone.
+    assert record.message.usage.output_tokens is not None
+    assert drift.names(Drift.FIELD_SHAPE) == [
+        "assistant.isSidechain",
+        "assistant.message.usage.input_tokens",
+    ]
+    assert TRIPWIRE not in drift.report()
+
+
+def test_lax_mode_leaves_out_a_block_no_model_describes_and_keeps_its_neighbours() -> None:
+    # The list costs a union its precision: pydantic reports a content list holding one unknown
+    # block as a fault of the whole list on some arms, and dropping that would empty the message.
+    drift = DriftLog(strict=False)
+
+    record = read_lines(UNKNOWN_BLOCK, "unknown-block-session", drift)[OFFENDING_LINE - 1]
+
+    assert isinstance(record.record, AssistantRecord)
+    assert record.record.message is not None
+    # The block itself is still in the line the archive keeps.
+    assert "clairvoyance" in record.raw
+    assert record.record.message.content == []
+    assert drift.names(Drift.BLOCK_KIND) == ["assistant.message.content.clairvoyance"]
+    assert TRIPWIRE not in drift.report()
+
+
+def test_a_record_no_model_can_hold_is_refused_in_every_mode() -> None:
+    # What is left when dropping values cannot help: the fault is the record's own.
+    transcript = INVENTED / "invented-bad-queued-command.jsonl"
+
+    with pytest.raises(TranscriptSchemaError, match="AttachmentRecord"):
+        read_lines(transcript, "bad-queued-session", DriftLog(strict=False))
 
 
 def test_the_suite_runs_strict_however_it_was_started() -> None:
@@ -273,12 +320,12 @@ def test_the_suite_runs_strict_however_it_was_started() -> None:
 
 
 def test_each_extractor_run_tallies_on_its_own() -> None:
-    # Whose tallies they are. One `Unknowns` per extractor, exposed so the CLI can print it after
+    # Whose tallies they are. One `DriftLog` per extractor, exposed so the CLI can print it after
     # a refresh: the count of sessions carrying a field only means something if it counts one
     # run's sessions, and a tally shared between two runs would carry the last one's news.
     first, second = ClaudeCodeExtractor(), ClaudeCodeExtractor()
 
-    assert first.unknowns is not second.unknowns
+    assert first.drift is not second.drift
     # And a test run's extractor is strict, which is what makes the corpus leaf a gate rather
     # than a report nobody reads.
-    assert first.unknowns.strict is settings.UNIT_TESTING
+    assert first.drift.strict is settings.UNIT_TESTING

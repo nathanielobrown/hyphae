@@ -7,7 +7,7 @@ every registered kind no reader opens, and outside a test run every kind neither
 
 from typing import Any
 
-from hyphae.extract.records.attachments import AttachmentRecord
+from hyphae.extract.records.attachments import AttachmentRecord, attachment_kind
 from hyphae.extract.records.base import Record, SessionContext
 from hyphae.extract.records.bookkeeping import (
     AgentNameRecord,
@@ -17,7 +17,12 @@ from hyphae.extract.records.bookkeeping import (
     PrLinkRecord,
 )
 from hyphae.extract.records.conversation import AssistantRecord, UserRecord
-from hyphae.extract.records.registry import ArchiveRecordType, RecordType, SystemSubtype
+from hyphae.extract.records.registry import (
+    ArchiveRecordType,
+    AttachmentKind,
+    RecordType,
+    SystemSubtype,
+)
 from hyphae.extract.records.system import (
     CompactBoundaryRecord,
     LocalCommandRecord,
@@ -31,7 +36,7 @@ class ArchivedRecord(SessionContext):
     """A kind the store keeps verbatim, whose own fields no reader opens.
 
     Every registered archive kind, and outside a test run every kind no registry names at all
-    (`records/unknown.py`) — which is the same claim either way: the envelope, and nothing else.
+    (`extract/drift.py`) — which is the same claim either way: the envelope, and nothing else.
 
     It extends `SessionContext` because the envelope is read off every kind that carries one:
     `raw_record` takes `uuid` and `timestamp`, and `session_of` takes `cwd`, `gitBranch`,
@@ -103,24 +108,34 @@ for _model in RECORD_MODELS:
 
 
 def kind_of(record: dict[str, Any]) -> str:
-    """How a record's kind is spelled wherever one is named: its type, or `system/<subtype>`.
+    """How a record's kind is spelled wherever one is named: its type, or the type and what it
+    dispatches on, as `system/<subtype>` and `attachment/<kind>`.
 
-    The two registries name two levels of one envelope, so a subtype on its own would read as a
+    The registries name different levels of one envelope, so a subtype on its own would read as a
     type. One string, carrying the level it was found at.
     """
     kind = str(record.get("type", ""))
     if kind == RecordType.SYSTEM:
         return f"{kind}/{record.get('subtype', '')}"
+    if kind == RecordType.ATTACHMENT:
+        return f"{kind}/{attachment_kind(record.get('attachment')) or ''}"
     return kind
+
+
+def is_registered(record: dict[str, Any]) -> bool:
+    """Whether a registry names this record's kind, at every level the kind has."""
+    if record.get("type") == RecordType.ATTACHMENT:
+        return attachment_kind(record.get("attachment")) in AttachmentKind
+    return model_for(record) is not None
 
 
 def model_for(record: dict[str, Any]) -> type[Record] | None:
     """The model describing one raw record, or `None` for a kind neither registry names.
 
     `None` is a schema change, not a record to skip: the caller archives it verbatim under
-    `ArchivedRecord` and tallies the kind, or stops if a person is looking (`records/unknown.py`).
-    Nothing is dropped either way, because a record we quietly skip is a wrong count months from
-    now. A field a reader needs inside a kind we do read is the other tier, and still raises.
+    `ArchivedRecord` and notes the kind as drift (`extract/drift.py`). An unregistered attachment
+    kind still answers `AttachmentRecord`, whose envelope is read whatever it holds, so ask
+    `is_registered` whether the kind is known.
     """
     kind = record.get("type", "")
     if kind == RecordType.SYSTEM:

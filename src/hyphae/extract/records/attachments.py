@@ -12,7 +12,7 @@ from pydantic import Discriminator, Field, Tag
 from hyphae.extract.records.base import SessionContext
 from hyphae.extract.records.blocks import Kinded
 from hyphae.extract.records.evidence import ATTACHMENT_CENSUS, INTERJECTION, Cited, Described
-from hyphae.extract.records.registry import ContentBlock, RecordType
+from hyphae.extract.records.registry import AttachmentKind, ContentBlock, RecordType
 
 # What the peer-only keys below have in common: 9 queued commands and 43 `user` records carry
 # them. A citation is checked at the queued command's path, where no fixture holds one;
@@ -228,14 +228,20 @@ class QueuedCommand(Described):
     ]
 
 
-def _attachment_kind(value: Any) -> str:
-    """Which arm validates an `attachment`: `QueuedCommand` for its kind, a dict for the rest.
+def attachment_kind(value: Any) -> str | None:
+    """The kind an `attachment` value names, raw or validated. None when it names none."""
+    kind = value.get("type") if isinstance(value, dict) else getattr(value, "type", None)
+    return kind if isinstance(kind, str) else None
+
+
+def _arm(value: Any) -> str:
+    """Which arm validates an `attachment`: a model for a kind one describes, a dict for the rest.
 
     Choosing by kind before validating is what makes a malformed queued command raise rather
     than slip into the dict arm the way a smart union would let it.
     """
-    kind = value.get("type") if isinstance(value, dict) else getattr(value, "type", None)
-    return "queued_command" if kind == "queued_command" else "other"
+    kind = attachment_kind(value)
+    return kind if kind == AttachmentKind.QUEUED_COMMAND else "other"
 
 
 # One rendering of the attachment: the text Claude Code showed the model.
@@ -252,7 +258,7 @@ class AttachmentRecord(SessionContext):
 
     attachment: Annotated[
         Annotated[QueuedCommand, Tag("queued_command")] | Annotated[dict[str, Any], Tag("other")],
-        Discriminator(_attachment_kind),
+        Discriminator(_arm),
         Field(
             description=(
                 "What was attached, dispatched on its `type`. Only a `queued_command` is "

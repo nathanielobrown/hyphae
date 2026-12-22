@@ -19,6 +19,7 @@ import pytest
 from pydantic import BaseModel
 
 from hyphae import extract
+from hyphae.extract.drift import DriftLog
 from hyphae.extract.records import (
     attachments,
     base,
@@ -38,7 +39,6 @@ from hyphae.extract.records.registry import (
     ResultBlock,
     SystemSubtype,
 )
-from hyphae.extract.records.unknown import Unknowns
 from hyphae.extract.transcript import read_lines
 from tests.conftest import FIXTURES, corpus_transcripts
 
@@ -491,16 +491,15 @@ def test_no_recorded_record_carries_a_field_the_models_do_not_declare() -> None:
     # The failure message is the list of fields still to write, which is how the declarations were
     # found in the first place. Where the walk stops — a tool's own report, an archived kind, an
     # object nobody has opened — is the boundary of what the models claim at all.
-    unknowns = Unknowns(strict=False)
+    drift = DriftLog(strict=False)
     for transcript in corpus_transcripts():
         # Through `read_lines`, which is where validation and the walk now live, so the corpus
         # is exactly the lines the extractor keeps and reads them exactly as it does.
-        read_lines(transcript, transcript.stem, unknowns)
+        read_lines(transcript, transcript.stem, drift)
 
-    assert unknowns.fields.report() == ""
     # And the kind above the fields: every record of the corpus resolved to a model or to the
     # archive, so none of the fixtures is being read through a kind nobody registered.
-    assert unknowns.kinds.report() == ""
+    assert drift.report() == ""
 
 
 def test_the_content_blocks_a_message_can_hold_are_the_ones_it_lists() -> None:
@@ -574,8 +573,8 @@ def test_every_recorded_block_parses_as_the_model_its_kind_names() -> None:
 
 
 # Any `record["field"]` read, which is how a dict comes back into a reader. A `Literal["all"]`
-# annotation has the same shape and reads nothing.
-DICT_READ = re.compile(r'(?<!Literal)\["[a-zA-Z_]+"\]')
+# annotation has the same shape and reads nothing, and a pydantic fault is not a record.
+DICT_READ = re.compile(r'(?<!Literal)(?<!fault)\["[a-zA-Z_]+"\]')
 # The one the design keeps: `agent_runs.py` opens the `agent-<id>.meta.json` sidecar, a file
 # Claude Code writes beside a transcript and no record model describes.
 SIDECAR_READ = re.compile(r'\bmeta\["[a-zA-Z_]+"\]')

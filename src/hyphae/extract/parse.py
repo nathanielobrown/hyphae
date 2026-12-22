@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import PurePath
 from typing import NamedTuple
 
-from hyphae.extract.errors import TranscriptSchemaError
+from hyphae.extract.drift import Drift, DriftLog
 from hyphae.extract.records.attachments import (
     AttachmentRecord,
     Origin,
@@ -130,24 +130,27 @@ def _replies(lines: Iterable[Line], session_id: str) -> Iterator[_Chunk]:
         )
 
 
-def parse(lines: list[Line], session_id: str, source: str, replayed: set[int]) -> Parsed:
+def parse(
+    lines: list[Line], session_id: str, source: str, replayed: set[int], drift: DriftLog
+) -> Parsed:
     """Turns, calls and tools from one transcript, keyed to the source that wrote it.
 
     `replayed` holds the line numbers this transcript copied from an earlier one; a row
-    opened by such a line is a replay of that transcript's work.
+    opened by such a line is a replay of that transcript's work. `drift` takes a prompt or a
+    mid-turn message written in a form no registry names.
     """
-    turns, turn_by_line = _turns(lines, session_id, source, replayed)
+    turns, turn_by_line = _turns(lines, session_id, source, replayed, drift)
     return Parsed(
         turns=turns,
-        api_calls=_api_calls(lines, turn_by_line, session_id, source, replayed),
+        api_calls=_api_calls(lines, turn_by_line, session_id, source, replayed, drift),
         tool_calls=_tool_calls(lines, session_id, source, replayed),
         compactions=_compactions(lines, session_id, source, replayed),
-        interjections=_interjections(lines, turn_by_line, session_id, source, replayed),
+        interjections=_interjections(lines, turn_by_line, session_id, source, replayed, drift),
     )
 
 
 def _turns(
-    lines: list[Line], session_id: str, source: str, replayed: set[int]
+    lines: list[Line], session_id: str, source: str, replayed: set[int], drift: DriftLog
 ) -> tuple[list[Turn], dict[int, str | None]]:
     """The session's turns, and which turn each line belongs to.
 
@@ -159,7 +162,7 @@ def _turns(
     spans: dict[str, list[datetime]] = {}
     turns: list[Turn] = []
     for line in lines:
-        prompt = _prompt(line, session_id, source)
+        prompt = _prompt(line, session_id, source, drift)
         if prompt is not None:
             open_turn = required(line.uuid, line, session_id, "uuid")
             spans[open_turn] = []
@@ -186,11 +189,12 @@ def _turns(
     return [replace(turn, ended_at=max(spans[turn.id])) for turn in turns], turn_by_line
 
 
-def _prompt(line: Line, session_id: str, source: str) -> _Prompt | None:
+def _prompt(line: Line, session_id: str, source: str, drift: DriftLog) -> _Prompt | None:
     """Whether this record opens a turn, and the prompt if it does.
 
     The filters run before the tag registry: `isMeta` records carry tags of their own that
-    the registry deliberately does not list.
+    the registry deliberately does not list. A tag it should list and does not still opens a
+    turn, because an extra turn shows itself and a lost one does not.
     """
     record = line.record
     if not isinstance(record, UserRecord):
@@ -212,18 +216,22 @@ def _prompt(line: Line, session_id: str, source: str) -> _Prompt | None:
     if not text.startswith("<"):
         return _Prompt(text=content, command_name=None, command_args=None)
     match = _LEADING_TAG.match(text)
-    tag = match.group(1) if match else text[:40]
+    tag = match.group(1) if match else None
     if tag in MachineTag:
         return None
-    if tag not in TurnTag:
-        raise TranscriptSchemaError(
-            f"Unknown leading prompt tag <{tag}> in session {session_id}, line {line.line_no}"
-        )
+    # A person can open on markup of their own, which says nothing about Claude Code's tags.
+    if tag is not None and tag not in TurnTag and not _typed(record):
+        drift.note(Drift.PROMPT_TAG, tag, session_id, line.line_no)
     return _Prompt(
         text=content,
         command_name=_captured(_COMMAND_NAME, content),
         command_args=_captured(_COMMAND_ARGS, content),
     )
+
+
+def _typed(record: UserRecord) -> bool:
+    """Whether the record says a person typed it. An older one says nothing either way."""
+    return record.origin is not None and record.origin.kind == _PERSON
 
 
 def _block_prompt(blocks: Sequence[Block]) -> _Prompt | None:
@@ -248,6 +256,7 @@ def _api_calls(
     session_id: str,
     source: str,
     replayed: set[int],
+    drift: DriftLog,
 ) -> list[ApiCall]:
     """One `ApiCall` per assistant message, however many records it was written across.
 
@@ -266,6 +275,11 @@ def _api_calls(
         # the last is the file's final word on all of it.
         model = required(last.message.model, last.line, session_id, "message.model")
         tokens = _tokens(last, session_id)
+        cost = compute_cost(model, tokens)
+        if cost is None:
+            drift.note(Drift.UNPRICED, model, session_id, last.line.line_no)
+        for modifier in _unpriced_modifiers(last):
+            drift.note(Drift.UNPRICED, f"{model} {modifier}", session_id, last.line.line_no)
         # None when the record this call answers is not in this file — after a compaction, or
         # in a fork that opens mid-conversation — and when the reply answers nothing at all,
         # which 23 records in the store say with a null `parentUuid` (scanned 2026-09-04).
@@ -293,7 +307,7 @@ def _api_calls(
                 cache_creation_tokens=tokens.cache_creation,
                 cache_5m_tokens=tokens.cache_5m,
                 cache_1h_tokens=tokens.cache_1h,
-                cost_usd=compute_cost(model, tokens),
+                cost_usd=cost,
                 synthetic=model == SYNTHETIC_MODEL,
                 text=_blocks(group, TextBlock, lambda block: block.text),
                 thinking=_blocks(group, ThinkingBlock, lambda block: block.thinking),
@@ -325,6 +339,17 @@ def _tokens(chunk: _Chunk, session_id: str) -> TokenUsage:
         cache_5m=split.ephemeral_5m_input_tokens if split else None,
         cache_1h=split.ephemeral_1h_input_tokens if split else None,
     )
+
+
+def _unpriced_modifiers(chunk: _Chunk) -> Iterator[str]:
+    """What the reply says raised its price that the table has no multiplier for."""
+    usage = chunk.message.usage
+    if usage is None:
+        return
+    if usage.speed == "fast":
+        yield "in fast mode"
+    if usage.inference_geo == "us":
+        yield "on US-only inference"
 
 
 def _fallback_from(group: Iterable[_Chunk], session_id: str) -> str | None:
@@ -523,12 +548,14 @@ def _compactions(
     return compactions
 
 
+# `origin.kind` on a message the person at the keyboard sent.
+_PERSON = "human"
 # `commandMode` on a background task's notice, which carries no `origin` of its own.
 _TASK_NOTICE = "task-notification"
 # Every `origin.kind` a mid-turn message has been recorded with (scanned 2026-09-25); a task's
 # notice names itself only on a `user` record.
 _SENDERS = {
-    "human": Sender.PERSON,
+    _PERSON: Sender.PERSON,
     "coordinator": Sender.AGENT,
     "peer": Sender.AGENT,
     _TASK_NOTICE: Sender.TASK,
@@ -539,15 +566,13 @@ _SENDERS = {
 _MID_TURN_LEADS = {
     "The coordinator sent a message while you were working:": "coordinator",
     "Another Claude session sent a message while you were working:": "peer",
-    "The user sent a new message while you were working:": "human",
+    "The user sent a new message while you were working:": _PERSON,
     "[SYSTEM NOTIFICATION - NOT USER INPUT]": _TASK_NOTICE,
 }
 # A peer's message to a session that was idle: no turn was running to hear it (32 records).
 _IDLE_LEADS = frozenset({"Another Claude session sent a message:"})
 # Where a task's notice begins below the preamble, as a queued command's does.
 _TASK_NOTICE_TAG = "<task-notification>"
-# How much of an unknown lead line an error quotes: it may be the sender's own first line.
-_QUOTED_LEAD_CHARS = 60
 
 
 class _Heard(NamedTuple):
@@ -563,6 +588,7 @@ def _interjections(
     session_id: str,
     source: str,
     replayed: set[int],
+    drift: DriftLog,
 ) -> list[Interjection]:
     """Every message delivered while a turn ran, under the turn open where it sits in the file.
 
@@ -571,7 +597,7 @@ def _interjections(
     """
     interjections = []
     for line in lines:
-        heard = _heard(line, session_id)
+        heard = _heard(line, session_id, drift)
         if heard is None:
             continue
         interjections.append(
@@ -589,23 +615,30 @@ def _interjections(
     return interjections
 
 
-def _heard(line: Line, session_id: str) -> _Heard | None:
-    """The mid-turn message a record carries, if it carries one.
+def _heard(line: Line, session_id: str, drift: DriftLog) -> _Heard | None:
+    """The mid-turn message a record carries, if it carries one we can attribute.
 
     Claude Code writes one two ways, and an agent run still hears both: as a `queued_command`
-    attachment, and as a `user` record flagged `isMeta` whose `origin` names the sender.
+    attachment, and as a `user` record flagged `isMeta` whose `origin` names the sender. One
+    in a form neither reader knows is drift: its record is archived, and no row guesses at it.
     """
     record = line.record
     if isinstance(record, AttachmentRecord) and isinstance(record.attachment, QueuedCommand):
         command = record.attachment
-        return _Heard(_sender(command, line, session_id), _flattened(command, line, session_id))
+        sender = _sender(command, line, session_id)
+        if sender is None:
+            name = f"queued by {command.origin.kind if command.origin else None}"
+            drift.note(Drift.INTERJECTION, name, session_id, line.line_no)
+            return None
+        return _Heard(sender, _flattened(command, line, session_id))
     if isinstance(record, UserRecord) and record.isMeta and record.origin is not None:
-        return _relayed(record, record.origin, line, session_id)
+        return _relayed(record, record.origin, line, session_id, drift)
     return None
 
 
-def _sender(command: QueuedCommand, line: Line, session_id: str) -> Sender:
-    """Who sent a queued command: a task by its mode, anyone else by its `origin`.
+def _sender(command: QueuedCommand, line: Line, session_id: str) -> Sender | None:
+    """Who sent a queued command: a task by its mode, anyone else by its `origin`. None for a
+    sender no recording has shown.
 
     A peer's typed message is `prompt`-mode like the person's, so the mode alone cannot tell
     the two apart.
@@ -613,47 +646,43 @@ def _sender(command: QueuedCommand, line: Line, session_id: str) -> Sender:
     if command.commandMode == _TASK_NOTICE:
         return Sender.TASK
     kind = required(command.origin, line, session_id, "origin").kind
-    sender = _SENDERS.get(kind) if kind is not None else None
-    if sender is None:
-        raise TranscriptSchemaError(
-            f"Unknown interjection sender `{kind}` in session {session_id}, line {line.line_no}"
-        )
-    return sender
+    return _SENDERS.get(kind) if kind is not None else None
 
 
-def _relayed(record: UserRecord, origin: Origin, line: Line, session_id: str) -> _Heard | None:
+def _relayed(
+    record: UserRecord, origin: Origin, line: Line, session_id: str, drift: DriftLog
+) -> _Heard | None:
     """A mid-turn message written as a `user` record, or None for one no turn was running for.
 
     The lead line says what the message is and `origin.kind` who sent it; a record where the two
-    disagree is a shape nobody has recorded, so it crashes rather than pick one. A task's text
-    starts at its notice's tag, the shape a queued notice stores; anyone else's is everything
-    below the lead, Claude Code's closing advice included.
+    disagree is a shape nobody has recorded, so it is drift rather than a pick between them. A
+    task's text starts at its notice's tag, the shape a queued notice stores; anyone else's is
+    everything below the lead, Claude Code's closing advice included.
     """
     message = required(record.message, line, session_id, "message")
     content = required(message.content, line, session_id, "message.content")
+
+    def unread(why: str) -> None:
+        # Named by its sender's kind and never by its lead line, which can be the sender's words.
+        name = f"relayed from {origin.kind}, {why}"
+        drift.note(Drift.INTERJECTION, name, session_id, line.line_no)
+
     if not isinstance(content, str):
-        raise TranscriptSchemaError(
-            f"A relayed message written as blocks in session {session_id}, line {line.line_no}"
-        )
+        return unread("written as blocks")
     lead, _, body = content.partition("\n")
     if lead in _IDLE_LEADS:
         return None
-    where = f"in session {session_id}, line {line.line_no}"
     expected = _MID_TURN_LEADS.get(lead)
     if expected is None:
-        raise TranscriptSchemaError(
-            f"Unknown lead line `{lead[:_QUOTED_LEAD_CHARS]}` on a relayed message {where}"
-        )
+        return unread("under an unknown lead line")
     if origin.kind != expected:
-        raise TranscriptSchemaError(
-            f"Interjection sender `{origin.kind}` under the lead line for `{expected}` {where}"
-        )
+        return unread(f"under the lead line for {expected}")
     sender = _SENDERS[expected]
     if sender is not Sender.TASK:
         return _Heard(sender, body)
     at = body.find(_TASK_NOTICE_TAG)
     if at < 0:
-        raise TranscriptSchemaError(f"A task's relayed notice with no {_TASK_NOTICE_TAG} {where}")
+        return unread(f"with no {_TASK_NOTICE_TAG}")
     return _Heard(sender, body[at:])
 
 

@@ -182,6 +182,6 @@ def test_an_unknown_record_kind_stops_the_read_only_where_a_test_would(
     assert row.cwd is None
     refusal = (
         f"{MYCELIA_DIR}: labelled by name, its newest transcript is refused: "
-        "Unknown record kind `telepathy` in session invented-unknown-type, line 2"
+        "Record kinds no registry names: `telepathy` in session invented-unknown-type line 2"
     )
     assert caplog.messages == ([refusal] if strict else [])

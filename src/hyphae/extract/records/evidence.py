@@ -79,6 +79,6 @@ class Described(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 
     # A non-empty reason marks the model opaque: it declares the fields a reader opens and claims
-    # nothing about the rest, so `UnknownFields`' walk stops here rather than reporting what
+    # nothing about the rest, so the drift walk stops here rather than reporting what
     # Claude Code does not own. Setting it silences the walk, so exactly two models may.
     OPAQUE: ClassVar[str] = ""

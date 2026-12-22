@@ -13,11 +13,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from hyphae import settings
+from hyphae.extract.drift import DriftLog
 from hyphae.extract.errors import TranscriptSchemaError
 from hyphae.extract.grouping import base_project
 from hyphae.extract.layout import find_project_dirs, find_sessions
 from hyphae.extract.records.base import SessionContext
-from hyphae.extract.records.unknown import Unknowns
 from hyphae.extract.transcript import iter_lines
 
 logger = logging.getLogger(__name__)
@@ -96,9 +96,9 @@ def recorded_cwd(transcript: Path) -> Path | None:
     """
     # The tally is this read's own and is dropped: the read stops at the first sited record,
     # so it is partial, and an extract re-reads every record of the directories it is given.
-    # An unknown kind in a directory nobody then extracts goes unreported, by that choice.
-    unknowns = Unknowns(strict=settings.UNIT_TESTING)
-    for line in iter_lines(transcript, transcript.stem, unknowns):
+    # Drift in a directory nobody then extracts goes unreported, by that choice.
+    drift = DriftLog(strict=settings.UNIT_TESTING)
+    for line in iter_lines(transcript, transcript.stem, drift):
         if isinstance(line.record, SessionContext) and line.record.cwd is not None:
             return Path(line.record.cwd)
     return None

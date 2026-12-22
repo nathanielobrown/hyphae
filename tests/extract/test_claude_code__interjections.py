@@ -1,5 +1,5 @@
 """A message delivered while a turn was running: who sent it, which turn it reached, and the
-shapes that stop an extract rather than lose one."""
+shapes no reader can attribute."""
 
 import json
 from datetime import UTC, datetime
@@ -7,7 +7,9 @@ from pathlib import Path
 
 import pytest
 
+from hyphae import settings
 from hyphae.extract.claude_code import ClaudeCodeExtractor
+from hyphae.extract.drift import Drift
 from hyphae.extract.errors import TranscriptSchemaError
 from hyphae.models.trace import MAIN_SOURCE, Interjection, Sender
 from tests.conftest import (
@@ -323,71 +325,65 @@ def test_a_malformed_queued_command_crashes_rather_than_riding_as_another_attach
     assert "SUPER-SECRET-PAYLOAD-9f2a" not in message
 
 
-@pytest.mark.parametrize(
-    ("fixture", "message"),
-    [
-        # A queued command naming a sender nobody has recorded...
-        ("invented-unknown-sender", "Unknown interjection sender `telepath`"),
-        # ...and a relayed message whose lead line and `origin` name two different senders.
-        (
-            "invented-relayed-wrong-sender",
-            "Interjection sender `peer` under the lead line for `coordinator`",
-        ),
-    ],
-    ids=["queued", "relayed"],
-)
-def test_a_sender_no_mapping_names_crashes_naming_the_value(
-    fixture_source: SourceFactory, fixture: str, message: str
-):
-    """A sender we cannot name for certain stops the session rather than filing its message
-    under a guess.
+# Every way a mid-turn message can outrun the reader, by the name its drift is noted under. None
+# quotes the message: a lead line no table names can be the sender's own opening words.
+#
+# INVENTED fixtures. Every recorded queued command names `human`, `coordinator` or `peer`, or is a
+# task's notice; every recorded relayed message is a string opening on one of five lead lines that
+# names the sender its `origin` does, and every task notice among them carries its tag (scanned
+# 2026-09-25). So none of these shapes has a recording.
+UNREADABLE = [
+    pytest.param("invented-unknown-sender", "queued by telepath", id="unknown-sender"),
+    pytest.param(
+        "invented-relayed-wrong-sender",
+        "relayed from peer, under the lead line for coordinator",
+        id="two-senders",
+    ),
+    pytest.param(
+        "invented-unknown-lead",
+        "relayed from coordinator, under an unknown lead line",
+        id="unknown-lead",
+    ),
+    # A known lead with more on its line, since only the whole line names a sender.
+    pytest.param(
+        "invented-near-miss-lead",
+        "relayed from coordinator, under an unknown lead line",
+        id="near-miss-lead",
+    ),
+    pytest.param(
+        "invented-untagged-task-notice",
+        "relayed from task-notification, with no <task-notification>",
+        id="untagged-task",
+    ),
+    pytest.param(
+        "invented-relayed-blocks", "relayed from coordinator, written as blocks", id="blocks"
+    ),
+]
 
-    INVENTED fixtures — every recorded queued command names `human`, `coordinator` or `peer`,
-    or is a task's notice (scanned 2026-09-25), and every recorded relayed message's lead line
-    names the sender its `origin` does (1,068 of 1,068), so neither shape has a recording.
-    """
+
+@pytest.mark.parametrize(("fixture", "name"), UNREADABLE)
+def test_a_mid_turn_message_no_reader_can_attribute_stops_a_test_run(
+    fixture_source: SourceFactory, fixture: str, name: str
+):
+    """A sender or a form nobody has recorded crashes where a person is looking."""
     with pytest.raises(TranscriptSchemaError) as excinfo:
         ClaudeCodeExtractor().extract(fixture_source("invented", fixture))
 
-    # The whole message: where the record is and the value that was not understood, and not
-    # a word of what the message said.
-    assert str(excinfo.value) == f"{message} in session {fixture}, line 2"
+    # The whole message: where the record is and what was not understood, and not a word of what
+    # the message said.
+    assert str(excinfo.value) == f"{Drift.INTERJECTION.value}: `{name}` in session {fixture} line 2"
 
 
-@pytest.mark.parametrize(
-    ("fixture", "message"),
-    [
-        # A lead line no table names is quoted only as far as the cap, so a first line that
-        # turns out to be the sender's own words leaks at most its opening...
-        (
-            "invented-unknown-lead",
-            "Unknown lead line `The auditor sent a message while you were working, and it be`"
-            " on a relayed message",
-        ),
-        # ...as is a known lead with more on its line, since only the whole line names a sender...
-        (
-            "invented-near-miss-lead",
-            "Unknown lead line `The coordinator sent a message while you were working: and m`"
-            " on a relayed message",
-        ),
-        # ...a task's lead over a body its notice's tag is missing from quotes nothing...
-        ("invented-untagged-task-notice", "A task's relayed notice with no <task-notification>"),
-        # ...and nor does a message written as blocks, where no lead line can be read.
-        ("invented-relayed-blocks", "A relayed message written as blocks"),
-    ],
-    ids=["unknown-lead", "near-miss-lead", "untagged-task", "blocks"],
-)
-def test_a_relayed_message_we_cannot_read_crashes_quoting_none_of_what_it_said(
-    fixture_source: SourceFactory, fixture: str, message: str
+@pytest.mark.parametrize(("fixture", "name"), UNREADABLE)
+def test_a_mid_turn_message_no_reader_can_attribute_costs_an_extract_only_its_row(
+    fixture_source: SourceFactory, monkeypatch: pytest.MonkeyPatch, fixture: str, name: str
 ):
-    """A `user` record carrying a mid-turn message in a shape we cannot read stops the session,
-    naming where it is and never what the sender wrote.
+    """An extract archives the message and reports it, rather than filing it under a guess."""
+    monkeypatch.setattr(settings, "UNIT_TESTING", False)
+    extractor = ClaudeCodeExtractor()
 
-    INVENTED fixtures — every recorded relayed message is a string opening on one of five lead
-    lines, and every task notice among them carries its tag (scanned 2026-09-25).
-    """
-    with pytest.raises(TranscriptSchemaError) as excinfo:
-        ClaudeCodeExtractor().extract(fixture_source("invented", fixture))
+    trace = extractor.extract(fixture_source("invented", fixture))
 
-    assert str(excinfo.value) == f"{message} in session {fixture}, line 2"
-    assert "SUPER-SECRET-PAYLOAD-9f2a" not in str(excinfo.value)
+    assert trace.interjections == []
+    assert len(trace.raw_records) == 2
+    assert extractor.drift.names(Drift.INTERJECTION) == [name]

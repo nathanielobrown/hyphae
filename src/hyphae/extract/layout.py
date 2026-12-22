@@ -11,8 +11,8 @@ records belong to `extract/transcript.py`, and the two rot on different schedule
 is stable (`docs/session-layout.md`), the record shapes are not (`docs/schema.md`). The one file
 it reads whole is an offloaded tool result, which is text rather than records.
 
-The layout is closed-world like the record registry: a file whose place we cannot name raises
-`SessionLayoutError` (`extract/errors.py`) rather than being skipped.
+The layout is closed-world like the record registry: a file whose place we cannot name is drift
+(`extract/drift.py`), which stops a test run and is named in an extract's report.
 
 What a project *is* to the layers that query the store is `hyphae/projects.py`.
 """
@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
+from hyphae.extract.drift import Drift, DriftLog
 from hyphae.extract.errors import SessionLayoutError
 from hyphae.models.trace import OffloadFile
 
@@ -153,8 +154,11 @@ class ClassifiedFiles(NamedTuple):
     offloads: list[Path]
 
 
-def classify(session: SessionFiles) -> ClassifiedFiles:
-    """Sort a session's files by what reads them. An unplaceable file stops the run."""
+def classify(session: SessionFiles, drift: DriftLog) -> ClassifiedFiles:
+    """Sort a session's files by what reads them, noting any file with no known place.
+
+    A run missing its transcript or its meta raises: the row it needs cannot be built.
+    """
     transcript = session.transcript
     directory = session.directory
     # Each agent's two files arrive independently; they are paired once both are seen.
@@ -175,7 +179,10 @@ def classify(session: SessionFiles) -> ClassifiedFiles:
             continue
         if parts in ((TITLE_SIDECAR,), (CLASSIFIER_ERROR_FILE,)):
             continue
-        place = _companion(parts, session.id)
+        place = _companion(parts)
+        if place is None:
+            drift.note(Drift.FILE, "/".join(parts), session.id, None)
+            continue
         if place.agent_id is None:
             journals.append((f"{place.workflow_id}/{JOURNAL_SOURCE}", path))
             continue
@@ -208,30 +215,27 @@ class _Companion(NamedTuple):
     meta: bool
 
 
-def _companion(parts: tuple[str, ...], session_id: str) -> _Companion:
-    """Place one file under `subagents/`. A file we cannot place stops the run."""
-    unknown = SessionLayoutError(
-        f"Session {session_id}: unknown file {'/'.join(parts)} in its directory"
-    )
+def _companion(parts: tuple[str, ...]) -> _Companion | None:
+    """Place one file under `subagents/`, or None for one with no known place."""
     workflow = None
     if parts[:2] == (SUBAGENTS_DIR, WORKFLOWS_DIR):
         if len(parts) != 4 or not parts[2].startswith(WORKFLOW_PREFIX):
-            raise unknown
+            return None
         workflow = parts[2]
     elif parts[:1] != (SUBAGENTS_DIR,) or len(parts) != 2:
-        raise unknown
+        return None
     name = parts[-1]
     if workflow and name == JOURNAL_NAME:
         return _Companion(workflow_id=workflow, agent_id=None, meta=False)
     if not name.startswith(AGENT_PREFIX):
-        raise unknown
+        return None
     stem = name[len(AGENT_PREFIX) :]
     # `.meta.json` first: it is the longer suffix, and both end in "json".
     if stem.endswith(META_SUFFIX):
         return _Companion(workflow, stem[: -len(META_SUFFIX)], meta=True)
     if stem.endswith(TRANSCRIPT_SUFFIX):
         return _Companion(workflow, stem[: -len(TRANSCRIPT_SUFFIX)], meta=False)
-    raise unknown
+    return None
 
 
 def read_offload_file(path: Path, session_id: str) -> OffloadFile:

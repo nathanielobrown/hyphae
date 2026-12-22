@@ -10,7 +10,9 @@ from datetime import UTC, datetime
 
 import pytest
 
+from hyphae import settings
 from hyphae.extract.claude_code import ClaudeCodeExtractor
+from hyphae.extract.drift import Drift
 from hyphae.extract.errors import TranscriptSchemaError
 from hyphae.models.trace import MAIN_SOURCE, ApiCall, PrLink, Session, Turn
 from tests.conftest import SourceFactory
@@ -612,18 +614,23 @@ def test_an_unknown_content_block_crashes(fixture_source: SourceFactory):
     assert "SUPER-SECRET-PAYLOAD-9f2a" not in message
 
 
-def test_a_novel_prompt_tag_crashes(fixture_source: SourceFactory):
-    """A prompt leading with an unregistered tag stops the run rather than being guessed at.
+def test_a_novel_prompt_tag_crashes(fixture_source: SourceFactory, monkeypatch: pytest.MonkeyPatch):
+    """A prompt leading with an unregistered tag stops a test run, and opens a turn in an extract.
 
-    INVENTED fixture — the tag census closed over every main and subagent transcript.
-    Without the crash, the next notification type silently re-inflates the turn counts.
+    INVENTED fixture. Without the crash, the next notification type silently re-inflates turns.
     """
+    source = fixture_source("invented", "invented-novel-tag")
     with pytest.raises(TranscriptSchemaError) as excinfo:
-        ClaudeCodeExtractor().extract(fixture_source("invented", "invented-novel-tag"))
+        ClaudeCodeExtractor().extract(source)
 
     message = str(excinfo.value)
     assert "sparkle-notice" in message
     assert "SUPER-SECRET-PAYLOAD-9f2a" not in message
+
+    monkeypatch.setattr(settings, "UNIT_TESTING", False)
+    extractor = ClaudeCodeExtractor()
+    assert len(extractor.extract(source).turns) == 1
+    assert extractor.drift.names(Drift.PROMPT_TAG) == ["sparkle-notice"]
 
 
 def test_a_record_with_no_timestamp_crashes_naming_the_kind_it_was(

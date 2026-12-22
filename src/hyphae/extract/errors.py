@@ -1,12 +1,10 @@
-"""What the extractor refuses to guess at: a record it cannot read, a directory it cannot.
+"""What the extractor refuses: a session it cannot build rows for, and why.
 
-Claude Code owns both the transcript schema and the layout on disk and changes either without
-notice, so anything unrecognised stops rather than guesses (`.claude/rules/python.md`). What it
-stops differs: a schema error is a `pipeline.ExtractionError`, so `pipeline.refresh` records it
-and `hp extract` names it before exiting nonzero (`docs/store.md`), while a layout error is not
-and ends the whole pass. Two classes rather than one because the response differs too: a
-schema error sends a reader to `docs/schema.md` and a record model, a layout error to the session
-directory itself.
+Both classes are a `pipeline.ExtractionError`, so a refusal costs its own session and
+`hp extract` names it before exiting nonzero (`docs/store.md`). Two rather than one because the
+response differs: a schema error sends a reader to `docs/schema.md` and a record model, a layout
+error to the session directory itself. What a reader can work around is drift instead, noted and
+carried past (`extract/drift.py`).
 
 No error here carries record content: transcripts are private, and these messages reach logs.
 """
@@ -20,7 +18,7 @@ class TranscriptSchemaError(ExtractionError):
     """A transcript held a shape this parser does not know."""
 
 
-class SessionLayoutError(Exception):
+class SessionLayoutError(ExtractionError):
     """A session's directory holds a file we cannot place, or is missing one we expected."""
 
 
