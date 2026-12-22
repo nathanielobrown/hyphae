@@ -10,9 +10,9 @@ Which package under `src/hyphae` may import which, held by a gate and drawn from
 
 ## The forbidden contracts
 
-A second contract in the same table says which package may name `duckdb`: only `store`. It lists every other layer as a source and `duckdb` as forbidden, with `allow_indirect_imports` on: the contract is about who imports the driver, not who reaches it, since whatever a source needs from the database it gets from `store` — a page or `hp query` through the `Store` handle `src/hyphae/store/handle.py` hands out, `hp enrich` through the enrichment repository the handle hands out, prepared on a writable one, and `hp export-otlp` through the OTLP ledger, the writer [the store guide](store.md) sets apart.
+A second contract in the same table says which package may name `duckdb`: only `store`. It lists every other layer as a source and `duckdb` as forbidden, with `allow_indirect_imports` on: the contract is about who imports the driver, not who reaches it, since whatever a source needs from the database it gets from `store` — a page, `hp query` or a digest through the `Store` handle `src/hyphae/store/handle.py` hands out, `hp enrich` through the enrichment repository the handle hands out, prepared on a writable one, and `hp export-otlp` through the OTLP ledger, the writer [the store guide](store.md) sets apart.
 
-A third keeps everything above the store from parsing a transcript: the five packages sharing the line under `cli` may not import `extract`. The layers alone would permit it, since the parser sits below them; the contract holds that a page, a pass, a query or a send reads a session back through `store`, and only `cli` builds an extractor. A red run of either forbidden contract names the module and the line of the import.
+A third keeps everything above the store from parsing a transcript: the five packages sharing the line under `cli` may not import `extract`. The layers alone would permit it, since the parser sits below them; the contract holds that a page, a pass, a query, a digest or a send reads a session back through `store`, and only `cli` builds an extractor. A red run of either forbidden contract names the module and the line of the import.
 
 ## The graph
 

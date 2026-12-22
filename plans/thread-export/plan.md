@@ -1,5 +1,7 @@
 # Thread digest: plan
 
+**Status:** active
+
 Decisions behind this plan live in [thread_export_questions.md](thread_export_questions.md). Run the grill-me skill's `read_answers.py --all` on it to read them without the question text.
 
 ## Problem

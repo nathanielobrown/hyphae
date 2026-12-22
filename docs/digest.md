@@ -14,13 +14,15 @@ Both commands on this page take full ids and read the trace store without writin
 
 Turns are numbered `T1`, `T2` and so on, and a tool call is named within its turn, so a reviewer can cite `T3 · Read #2`. `T0` holds work outside any turn of the thread's own, such as calls made before the first prompt. Compactions and mid-turn messages sit where they landed. A fork's digest leaves out the history it copied from its caller.
 
-Prompts are whole apart from oversized pastes, and replies are always whole. Everything else is cut where it is long, and each cut leaves a marker:
+A header names the session, project, branch, Claude Code version and models, then gives the thread's start, duration and cost. The main thread's duration is wall time, followed by active time when the session recorded any.
+
+Prompts are whole apart from oversized blocks, such as a long paste, and replies are always whole. Everything else is cut where it is long, and each cut leaves a marker:
 
 ```
 [… 412 lines, 5,120 tokens elided · hp show toolu_01… …]
 ```
 
-The marker gives the size of what went and the command that prints the whole value. A value cut in several places carries the command once. A cut that would save less than its marker costs isn't made. The limits are `DEFAULT_CAPS` in `src/hyphae/digest/options.py`.
+The marker gives the size of what went and, for a tool call or an agent's report, the command that prints the whole value. A value cut in several places carries the command once. Cuts in prompts, thinking and mid-turn messages carry none, because `hp show` doesn't print those. A cut that would save no more than its marker costs isn't made, so a short value stays whole even where the rules below would reduce it to a size. An output with no text prints `[no text]`. The limits are `DEFAULT_CAPS` in `src/hyphae/digest/options.py`.
 
 An agent run is a pointer in its caller's digest: its type, brief, size, report and id. Pass `--depth 1` to write each run out in place, or a larger number to follow runs further down.
 
@@ -59,7 +61,7 @@ hp digest <id> --input-handlers none --output-handlers none
 
 ## Check the size
 
-The digest goes to stdout and its token report to stderr, so a pipe carries only the digest. The report counts the body, by kind and by tool, beside the same thread with nothing elided. Counts use OpenAI's `o200k_base` vocabulary, which ships with hyphae so counting works offline. Another model's tokenizer will disagree somewhat.
+The digest goes to stdout and its token report to stderr, so a pipe carries only the digest. The report counts the body, by kind and by tool, beside the same thread with nothing elided, and ends with the size of the raw JSONL behind it. Counts use OpenAI's `o200k_base` vocabulary, which ships with hyphae so counting works offline. Another model's tokenizer will disagree somewhat.
 
 A digest over `--max-tokens` prints nothing and exits non-zero, naming what is heaviest and which flags would shrink it.
 
