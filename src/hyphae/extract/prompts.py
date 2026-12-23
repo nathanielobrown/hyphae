@@ -38,27 +38,25 @@ _COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
 _PERSON = "human"
 # `commandMode` on a background task's notice, which carries no `origin` of its own.
 _TASK_NOTICE = "task-notification"
-# Every `origin.kind` a mid-turn message has been recorded with (scanned 2026-09-25); a task's
-# notice names itself only on a `user` record.
-_SENDERS = {
-    _PERSON: Sender.PERSON,
-    "coordinator": Sender.AGENT,
-    "peer": Sender.AGENT,
-    _TASK_NOTICE: Sender.TASK,
-}
+# Every `origin.kind` a queued command has been recorded with (scanned 2026-09-25).
+_SENDERS = {_PERSON: Sender.PERSON, "coordinator": Sender.AGENT, "peer": Sender.AGENT}
 # The `origin.kind`s that say what started a turn, for a prompt with no `turnOrigin`.
-_ORIGINS = {_PERSON: TurnOrigin.HUMAN, "peer": TurnOrigin.PEER}
-# The first line of a mid-turn message written as a `user` record, and the `origin.kind` under
-# it (1,068 records, scanned 2026-09-25). The person's is the same notice Claude Code gives a
-# queued command; the task's opens a preamble above the notice's own markup.
-_MID_TURN_LEADS = {
+_ORIGINS = {
+    _PERSON: TurnOrigin.HUMAN,
+    "coordinator": TurnOrigin.COORDINATOR,
+    "peer": TurnOrigin.PEER,
+    _TASK_NOTICE: TurnOrigin.TASK_NOTIFICATION,
+}
+# The first line of a message that woke an idle thread, and the `origin.kind` under it (1,139
+# records, scanned 2026-12-22). "While you were working" is boilerplate: every one follows work
+# that had finished. The task's opens a preamble above the notice's own markup.
+_LEADS = {
     "The coordinator sent a message while you were working:": "coordinator",
     "Another Claude session sent a message while you were working:": "peer",
     "The user sent a new message while you were working:": _PERSON,
+    "Another Claude session sent a message:": "peer",
     "[SYSTEM NOTIFICATION - NOT USER INPUT]": _TASK_NOTICE,
 }
-# A peer's message to an idle session: no turn was running to hear it, so it opens one.
-_IDLE_LEADS = frozenset({"Another Claude session sent a message:"})
 # The whole of the record Claude Code writes when a person stops the model, or refuses the tool it
 # was about to run. It is shaped like a prompt and nobody typed it.
 _INTERRUPTS = frozenset(
@@ -175,6 +173,9 @@ def _prompt(line: Line, session_id: str, source: str, drift: DriftLog) -> _Promp
     origin = _origin(record)
     message = required(record.message, line, session_id, "message")
     content = required(message.content, line, session_id, "message.content")
+    if record.isMeta and record.origin is not None:
+        words = _relayed(content, record.origin, line, session_id, drift)
+        return _Prompt(text=words, command_name=None, command_args=None, origin=origin)
     if isinstance(content, list):
         words = _block_prompt(content)
         if words is None or words in _INTERRUPTS:
@@ -213,15 +214,45 @@ def _origin(record: UserRecord) -> TurnOrigin | None:
 
 
 def _woke(record: UserRecord) -> bool:
-    """Whether an `isMeta` record started an idle thread working: a peer's message, a schedule
+    """Whether an `isMeta` record started an idle thread working: a message to it, a schedule
     that came due, or Claude Code itself.
 
-    `turnOrigin` says so. A version older than the field wrote only the peer's, told by its lead.
+    `turnOrigin` says so on `main`, and `origin` wherever somebody sent the message. The context
+    Claude Code injects carries neither.
     """
-    if record.turnOrigin is not None:
-        return True
-    content = record.message.content if record.message is not None else None
-    return isinstance(content, str) and content.partition("\n")[0] in _IDLE_LEADS
+    return record.turnOrigin is not None or record.origin is not None
+
+
+def _relayed(
+    content: str | Sequence[Block], origin: Origin, line: Line, session_id: str, drift: DriftLog
+) -> str:
+    """What the sender of a message that woke a thread said, without the line announcing it.
+
+    The lead line says what the message is and `origin.kind` who sent it, so one that names
+    another sender, or none we know, is drift, and the message is kept whole. A task's text
+    starts at its notice's tag, the shape every other notice is stored in; anyone else's is
+    everything below the lead, Claude Code's closing advice included.
+    """
+
+    def unread(why: str, whole: str) -> str:
+        # Named by its sender's kind and never by its lead line, which can be the sender's words.
+        drift.note(Drift.MESSAGE, f"relayed from {origin.kind}, {why}", session_id, line.line_no)
+        return whole
+
+    if not isinstance(content, str):
+        return unread("written as blocks", _block_prompt(content) or "")
+    lead, _, body = content.partition("\n")
+    expected = _LEADS.get(lead)
+    if expected is None:
+        return unread("under an unknown lead line", content)
+    if origin.kind != expected:
+        return unread(f"under the lead line for {expected}", content)
+    if expected != _TASK_NOTICE:
+        return body
+    at = body.find(TASK_NOTICE_TAG)
+    if at < 0:
+        return unread(f"with no {TASK_NOTICE_TAG}", content)
+    return body[at:]
 
 
 def _typed(record: UserRecord) -> bool:
@@ -283,29 +314,20 @@ def interjections_of(
 
 
 def _heard(line: Line, session_id: str, drift: DriftLog) -> _Heard | None:
-    """The mid-turn message a record carries, if it carries one we can attribute.
+    """The mid-turn message a `queued_command` attachment carries, if we can attribute it.
 
-    Claude Code writes one two ways, and an agent run still hears both: as a `queued_command`
-    attachment, and as a `user` record flagged `isMeta` whose `origin` names the sender. One
-    in a form neither reader knows is drift: its record is archived, and no row guesses at it.
+    One from a sender nobody has recorded is drift: its record is archived, and no row guesses.
     """
     record = line.record
-    if isinstance(record, AttachmentRecord) and isinstance(record.attachment, QueuedCommand):
-        command = record.attachment
-        sender = _sender(command, line, session_id)
-        if sender is None:
-            name = f"queued by {command.origin.kind if command.origin else None}"
-            drift.note(Drift.INTERJECTION, name, session_id, line.line_no)
-            return None
-        return _Heard(sender, _flattened(command, line, session_id))
-    if (
-        isinstance(record, UserRecord)
-        and record.isMeta
-        and record.origin is not None
-        and not _woke(record)
-    ):
-        return _relayed(record, record.origin, line, session_id, drift)
-    return None
+    if not isinstance(record, AttachmentRecord) or not isinstance(record.attachment, QueuedCommand):
+        return None
+    command = record.attachment
+    sender = _sender(command, line, session_id)
+    if sender is None:
+        name = f"queued by {command.origin.kind if command.origin else None}"
+        drift.note(Drift.MESSAGE, name, session_id, line.line_no)
+        return None
+    return _Heard(sender, _flattened(command, line, session_id))
 
 
 def _sender(command: QueuedCommand, line: Line, session_id: str) -> Sender | None:
@@ -319,41 +341,6 @@ def _sender(command: QueuedCommand, line: Line, session_id: str) -> Sender | Non
         return Sender.TASK
     kind = required(command.origin, line, session_id, "origin").kind
     return _SENDERS.get(kind) if kind is not None else None
-
-
-def _relayed(
-    record: UserRecord, origin: Origin, line: Line, session_id: str, drift: DriftLog
-) -> _Heard | None:
-    """A mid-turn message written as a `user` record, or None for one we cannot attribute.
-
-    The lead line says what the message is and `origin.kind` who sent it; a record where the two
-    disagree is a shape nobody has recorded, so it is drift rather than a pick between them. A
-    task's text starts at its notice's tag, the shape a queued notice stores; anyone else's is
-    everything below the lead, Claude Code's closing advice included.
-    """
-    message = required(record.message, line, session_id, "message")
-    content = required(message.content, line, session_id, "message.content")
-
-    def unread(why: str) -> None:
-        # Named by its sender's kind and never by its lead line, which can be the sender's words.
-        name = f"relayed from {origin.kind}, {why}"
-        drift.note(Drift.INTERJECTION, name, session_id, line.line_no)
-
-    if not isinstance(content, str):
-        return unread("written as blocks")
-    lead, _, body = content.partition("\n")
-    expected = _MID_TURN_LEADS.get(lead)
-    if expected is None:
-        return unread("under an unknown lead line")
-    if origin.kind != expected:
-        return unread(f"under the lead line for {expected}")
-    sender = _SENDERS[expected]
-    if sender is not Sender.TASK:
-        return _Heard(sender, body)
-    at = body.find(TASK_NOTICE_TAG)
-    if at < 0:
-        return unread(f"with no {TASK_NOTICE_TAG}")
-    return _Heard(sender, body[at:])
 
 
 def _flattened(command: QueuedCommand, line: Line, session_id: str) -> str:

@@ -26,7 +26,7 @@ from hyphae.models.items import (
     TurnItem,
 )
 from hyphae.models.prompt import TASK_NOTICE_TAG, unwrap_teammate
-from hyphae.models.trace import Sender
+from hyphae.models.trace import Sender, TurnOrigin
 
 
 @dataclass(frozen=True)
@@ -164,13 +164,7 @@ def render_turn(item: TurnItem, budgets: Budgets) -> str:
         head += ["## Command", " ".join(filter(None, (item.command_name, item.command_args)))]
         head += ["", _command_result_block(item.command_result, budgets)]
     else:
-        # A background task's notice that woke the session is capped like one heard mid-turn.
-        prompt = (
-            _each_notice(item.prompt, budgets.task_notice)
-            if item.prompt.startswith(TASK_NOTICE_TAG)
-            else _cap(item.prompt, budgets.prompt)
-        )
-        head += ["## Prompt", prompt]
+        head += ["## Prompt", _asked(item.prompt, budgets)]
     lines = _heard_lines(item.heard, budgets)
     for call in item.api_calls:
         lines += ["", "## Response"]
@@ -197,9 +191,10 @@ def render_run(item: AgentRunItem, budgets: Budgets) -> str:
         if section.prompt is None:
             opening = ["## Continuation", _CONTINUATION]
         else:
+            asked = "## Task" if not task_seen else "## Instruction"
             opening = [
-                "## Task" if not task_seen else "## Instruction",
-                _cap(unwrap_teammate(section.prompt), budgets.prompt),
+                asked if section.origin is None else _WOKEN_BY.get(section.origin, asked),
+                _asked(unwrap_teammate(section.prompt), budgets),
             ]
             task_seen = True
         # Only the opening of the first section is protected from elision; its calls, and
@@ -244,6 +239,22 @@ _HEARD_FROM = {
     Sender.AGENT: "## Mid-turn message from another agent",
     Sender.TASK: "## Mid-turn notice from a background task",
 }
+
+
+# What set a finished run working again, in the words the model reads its prompt under.
+_WOKEN_BY = {
+    TurnOrigin.HUMAN: "## Message from the person",
+    TurnOrigin.COORDINATOR: "## Message from the agent that spawned it",
+    TurnOrigin.PEER: "## Message from another agent",
+    TurnOrigin.TASK_NOTIFICATION: "## Notice from a background task",
+}
+
+
+def _asked(prompt: str, budgets: Budgets) -> str:
+    """What opened a turn, a background task's notice capped like one heard mid-turn."""
+    if prompt.startswith(TASK_NOTICE_TAG):
+        return _each_notice(prompt, budgets.task_notice)
+    return _cap(prompt, budgets.prompt)
 
 
 def _heard_lines(heard: Sequence[HeardRow], budgets: Budgets) -> list[str]:

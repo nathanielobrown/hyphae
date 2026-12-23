@@ -29,6 +29,7 @@ from hyphae.models.trace import (
     Sender,
     SessionTrace,
     Turn,
+    TurnOrigin,
 )
 
 # Caps nothing reaches: the baseline a digest is weighed against is a digest under these.
@@ -40,6 +41,10 @@ UNELIDED = Caps(
     agent_report_chars=maxsize,
     prompt_block_chars=maxsize,
 )
+
+
+# Who a session's own thread takes its prompts from, so a turn one opened doesn't say so.
+_USUAL = frozenset({TurnOrigin.HUMAN, TurnOrigin.SDK})
 
 
 @dataclass(frozen=True)
@@ -139,6 +144,9 @@ class _Renderer:
         children: list[Block] = []
         if turn is not None:
             attributes = [("started", _clock(turn.started_at))]
+            usual = turn.source == MAIN_SOURCE and turn.origin in _USUAL
+            if turn.origin is not None and not usual:
+                attributes.append(("by", turn.origin))
             if turn.interrupted:
                 attributes.append(("interrupted", _clock(turn.ended_at)))
             body = self._asked(turn)

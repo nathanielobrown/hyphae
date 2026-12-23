@@ -129,7 +129,7 @@ def parse(
     `replayed` holds the line numbers this transcript copied from an earlier one; a row
     opened by such a line is a replay of that transcript's work. `requests` is what the session
     spent summarizing its threads, which no transcript records. `drift` takes a prompt or a
-    mid-turn message written in a form no registry names.
+    message written in a form no registry names.
     """
     turns, turn_by_line = turns_of(lines, session_id, source, replayed, drift)
     return Parsed(

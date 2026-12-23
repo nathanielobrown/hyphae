@@ -7,7 +7,7 @@ the telemetry rather than the enrichment tables.
 """
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NamedTuple
 
 import duckdb
 
@@ -24,7 +24,7 @@ from hyphae.models.items import (
     TurnItem,
     item_key,
 )
-from hyphae.models.trace import MAIN_SOURCE, Sender
+from hyphae.models.trace import MAIN_SOURCE, Sender, TurnOrigin
 from hyphae.projects import project_predicate
 
 
@@ -56,6 +56,14 @@ class RunLink:
     # The main turn holding the spawning call, when no run does. None alongside `parent_run`
     # means nothing in the session embeds this run, and the session carries it directly.
     parent_turn: str | None
+
+
+class _RunTurn(NamedTuple):
+    """What opened one turn of an agent run."""
+
+    id: str
+    prompt: str
+    origin: TurnOrigin | None
 
 
 class ItemReader:
@@ -197,21 +205,23 @@ class ItemReader:
                 WHERE true{_PROJECT_SCOPE} ORDER BY r.session_id, r.id""",
             project,
         )
-        turns: dict[tuple[str, str], list[tuple[str, str]]] = {}
-        for session_id, source, turn_id, prompt in self._select(
-            f"""SELECT t.session_id, t.source, t.id, t.prompt
+        turns: dict[tuple[str, str], list[_RunTurn]] = {}
+        for session_id, source, turn_id, prompt, origin in self._select(
+            f"""SELECT t.session_id, t.source, t.id, t.prompt, t.origin
                 FROM live_turns t JOIN sessions s ON s.id = t.session_id
                 WHERE {_source_clause("t", main=False)}{_PROJECT_SCOPE}
                 ORDER BY t.session_id, t.source, t."index" """,
             project,
         ):
-            turns.setdefault((session_id, source), []).append((turn_id, prompt))
+            turns.setdefault((session_id, source), []).append(
+                _RunTurn(turn_id, prompt, None if origin is None else TurnOrigin(origin))
+            )
         calls = self._api_calls(main=False, project=project)
         heard = self._heard(main=False, project=project)
         items: list[AgentRunItem] = []
         for session_id, run_id, agent_type in runs:
             local = turns.get((session_id, run_id), [])
-            local_ids = {turn_id for turn_id, _ in local}
+            local_ids = {turn.id for turn in local}
             sequence = calls.get((session_id, run_id), [])
             continuation = [row for turn_id, row in sequence if turn_id not in local_ids]
             by_turn: dict[str, list[ApiCallRow]] = {}
@@ -219,17 +229,18 @@ class ItemReader:
                 if turn_id is not None and turn_id in local_ids:
                     by_turn.setdefault(turn_id, []).append(row)
             sections = (
-                [RunSection(prompt=None, heard=(), api_calls=tuple(continuation))]
+                [RunSection(prompt=None, origin=None, heard=(), api_calls=tuple(continuation))]
                 if continuation
                 else []
             )
             sections += [
                 RunSection(
-                    prompt=prompt,
-                    heard=tuple(heard.get((session_id, run_id, turn_id), ())),
-                    api_calls=tuple(by_turn.get(turn_id, ())),
+                    prompt=turn.prompt,
+                    origin=turn.origin,
+                    heard=tuple(heard.get((session_id, run_id, turn.id), ())),
+                    api_calls=tuple(by_turn.get(turn.id, ())),
                 )
-                for turn_id, prompt in local
+                for turn in local
             ]
             if not sections:
                 # No turn and no api call: nothing to describe, and no recorded run is in

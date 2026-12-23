@@ -70,8 +70,10 @@ class TurnOrigin(StrEnum):
     TASK_NOTIFICATION = "task_notification"
     # A program driving Claude Code through the SDK or `claude -p`.
     SDK = "sdk"
-    # Another session's message to this one while it was idle.
+    # Another session's message to a thread that was idle.
     PEER = "peer"
+    # The agent that spawned a run, writing to it after it had finished.
+    COORDINATOR = "coordinator"
     # A scheduled task coming due.
     SCHEDULED = "scheduled"
     # Claude Code itself.
@@ -93,8 +95,8 @@ class Turn:
     # Both None unless the prompt was a slash command, e.g. "/model" and its arguments.
     command_name: str | None
     command_args: str | None
-    # None in an agent run's thread, whose spawning call says more, and in a session older than
-    # the field.
+    # None on the turn an agent run was spawned with, whose spawning call says more, and in a
+    # session older than the field.
     origin: TurnOrigin | None
     started_at: datetime
     # When the last of its work was recorded: a reply, a tool's answer, a compaction or the

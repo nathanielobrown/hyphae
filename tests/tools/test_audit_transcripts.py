@@ -22,6 +22,8 @@ from tests.conftest import (
     FORK_RUN,
     INTERJECTION,
     MAIN,
+    RELAYED,
+    RELAYED_RUN,
     TraceFactory,
 )
 from tests.fragments import IMAGES, INTERRUPTED, fragment
@@ -116,6 +118,13 @@ def test_a_shape_nobody_described_fails_the_audit_without_quoting_it(
             FORK_ORIGIN,
             lambda trace: replace(trace, turns=[]),
             f"{FORK_RUN}: 1 prompt(s) with no row",
+        ),
+        # So is each message that set a finished run working again.
+        (
+            "interjection",
+            RELAYED,
+            lambda trace: replace(trace, turns=[t for t in trace.turns if t.origin is None]),
+            f"{RELAYED_RUN}: 4 prompt(s) with no row",
         ),
         (
             "interjection",

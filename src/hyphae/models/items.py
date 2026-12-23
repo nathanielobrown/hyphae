@@ -15,7 +15,7 @@ from pydantic.dataclasses import dataclass
 
 from hyphae.models.enrichment import Level
 from hyphae.models.row import ROW
-from hyphae.models.trace import Sender
+from hyphae.models.trace import Sender, TurnOrigin
 
 # Between an item key's fields. Absent from every value it joins: a session id is a uuid, a turn
 # id is the prompt record's uuid (`model.Turn.id`), a run id is the hex stem of the run's own
@@ -70,6 +70,8 @@ class RunSection:
     # None for the calls a run made before any turn of its own — a fork continuing a
     # conversation whose prompt lives in another transcript.
     prompt: str | None
+    # What woke the run for this one. None on the task it was spawned with.
+    origin: TurnOrigin | None
     # What the turn heard while it ran, in transcript order. Empty for a continuation, which
     # is no turn of the run's own.
     heard: tuple[HeardRow, ...]

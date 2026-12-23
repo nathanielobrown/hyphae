@@ -36,8 +36,8 @@ class Origin(Described):
             default=None,
             description=(
                 "The sender, as `human`, `coordinator` or `peer`. A `user` record also writes "
-                "`task-notification` (3,949 records: 371 of them a mid-turn notice flagged "
-                "`isMeta`) and `auto-continuation` (1)"
+                "`task-notification` (3,949 records: 371 of them a notice that woke an agent run, "
+                "flagged `isMeta`) and `auto-continuation` (1)"
             ),
         ),
         Cited(INTERJECTION, "2.1.220", note="`human`, on a prompt and on a queued command"),

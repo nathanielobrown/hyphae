@@ -2,7 +2,7 @@
 
 Rows come from `interjection/`'s factory session, recorded with a message from every sender:
 the person, another agent, and a background task, and from its relayed session, whose run
-heard every sender as `user` records. Split from `test_prompts.py` by topic, for
+every sender woke after it had finished. Split from `test_prompts.py` by topic, for
 the file budget.
 """
 
@@ -125,24 +125,26 @@ def test_a_run_renders_what_its_instruction_heard_before_the_work(mutable_db: Pa
     )
 
 
-def test_a_run_renders_a_message_written_as_a_user_record_as_it_renders_a_queued_one(
+def test_a_run_renders_each_message_that_revived_it_as_an_instruction_of_its_own(
     fixture_db: Path,
 ) -> None:
-    """A message a run heard as a `user` record reads under the same heading a queued one
-    would, without the lead line that named its sender."""
-    # If a run heard a task, its coordinator, the person and a second task, each as a `user`
-    # record rather than a queued command...
+    """A run that was written to after it had finished reads as its task, then each message that
+    set it working again, headed by who sent it."""
+    # If a task, its coordinator, the person and a second task each woke a finished run...
     with enriching(fixture_db) as store:
         rendered = render(run(store, RELAYED_RUN))
-    # ...then each notice opens on its tag, as a queued notice does, and every other message
-    # keeps the advice Claude Code wrote beneath it.
+    # ...then each is a prompt over the work it drove, a notice capped as one heard mid-turn.
     assert rendered == (
         "# Agent run: implementer\n"
         "\n"
         "## Task\n"
         "[redacted]\n"
         "\n"
-        "## Mid-turn notice from a background task\n"
+        "## Response\n"
+        '- Agent (input 84 chars, result 10 chars) {"subagent_type": "[redacted]", '
+        '"description": "[redacted]", "prompt": "[redacted]"}\n'
+        "\n"
+        "## Notice from a background task\n"
         "<task-notification>\n"
         "<task-id>b7wvq7981</task-id>\n"
         "<tool-use-id>toolu_01NgyUbKksrk5HLMwKUihbAR</tool-use-id>\n"
@@ -151,12 +153,12 @@ def test_a_run_renders_a_message_written_as_a_user_record_as_it_renders_a_queued
         f"<summary>{padded(83)}</summary>\n"
         "</task-notification>\n"
         "\n"
-        "## Mid-turn message from another agent\n"
+        "## Message from the agent that spawned it\n"
         "[redacted]\n"
         "\n"
         "Address this before completing your current task.\n"
         "\n"
-        "## Mid-turn message from the person\n"
+        "## Message from the person\n"
         "[redacted]\n"
         "\n"
         "This is how Claude Code surfaces messages the user sends mid-turn — within the running"
@@ -165,7 +167,7 @@ def test_a_run_renders_a_message_written_as_a_user_record_as_it_renders_a_queued
         "\n"
         # The second task's event and finish came in one message, and each notice is capped on
         # its own, so both arrive whole and the finish keeps its status.
-        "## Mid-turn notice from a background task\n"
+        "## Notice from a background task\n"
         "<task-notification>\n"
         "<task-id>b0nigvf8u</task-id>\n"
         f"<summary>{padded(46)}</summary>\n"
@@ -181,10 +183,6 @@ def test_a_run_renders_a_message_written_as_a_user_record_as_it_renders_a_queued
         "<status>completed</status>\n"
         f"<summary>{padded(52)}</summary>\n"
         "</task-notification>\n"
-        "\n"
-        "## Response\n"
-        '- Agent (input 84 chars, result 10 chars) {"subagent_type": "[redacted]", '
-        '"description": "[redacted]", "prompt": "[redacted]"}\n'
         "\n"
         "## Response\n"
         "[redacted]\n"

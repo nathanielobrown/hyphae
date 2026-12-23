@@ -19,6 +19,7 @@ from tests.conftest import (
     INTERJECTION,
     OFFLOAD_CHARS,
     OFFLOAD_TOOL,
+    RELAYED_RUN,
     RESUME,
     SPINE,
     SPINE_LEAF,
@@ -209,6 +210,24 @@ def test_a_mid_turn_message_sits_where_it_landed(corpus_db: Path, hp: Hp) -> Non
     ]
 
 
+def test_a_message_that_revived_a_run_opens_a_turn_naming_its_sender(
+    corpus_db: Path, hp: Hp
+) -> None:
+    """A run written to after it finished starts again at a turn that says who asked, since the
+    message itself need not."""
+    out = hp("digest", RELAYED_RUN, "--db", str(corpus_db)).out
+    assert re.findall(r"^## (T\d) · started: [^·]*?(?: · by: (.*))?$", out, re.MULTILINE) == [
+        # The task it was spawned with is nobody's message...
+        ("T1", ""),
+        # ...and each one after it was sent by a different hand.
+        ("T2", "task_notification"),
+        ("T3", "coordinator"),
+        ("T4", "human"),
+        ("T5", "task_notification"),
+    ]
+    assert "Mid-turn message" not in out
+
+
 def test_an_offloaded_output_is_read_from_its_file(corpus_db: Path, hp: Hp) -> None:
     """Claude Code left a preview in the transcript; the digest prints what the tool returned."""
     whole = hp("show", OFFLOAD_TOOL, "--db", str(corpus_db)).out
@@ -339,8 +358,12 @@ def test_a_digest_says_what_stopped_and_what_failed_quietly(tmp_path: Path, hp: 
     assert "- Claude Code's session total: $8.67\n" in out
     # The turn a background agent's notice opened is the notice, and says when it was stopped...
     [heading] = re.findall(r"^## T2 .*$", out, re.MULTILINE)
-    assert heading == ("## T2 · started: 2026-12-14 16:53:28Z · interrupted: 2026-12-14 17:04:21Z")
-    # ...while neither turn beside it was.
+    assert heading == (
+        "## T2 · started: 2026-12-14 16:53:28Z · by: task_notification"
+        " · interrupted: 2026-12-14 17:04:21Z"
+    )
+    # ...while neither turn beside it was, nor says that a person opened it.
     assert out.count("interrupted:") == 1
+    assert out.count(" · by: ") == 1
     # The passing command whose tests failed is not an error, and is not a pass.
     assert "output · status: exited clean, but failed: tests\n" in out

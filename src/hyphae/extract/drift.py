@@ -39,8 +39,9 @@ class Drift(StrEnum):
     PROMPT_TAG = "Leading prompt tags no registry names"
     # The money is left out of every total: no compaction it could be put on was found.
     MODEL_CALL = "Requests outside the conversation that no reader can place"
-    # Archived, with no interjection row: a row needs a sender, and guessing one is a wrong row.
-    INTERJECTION = "Mid-turn messages no reader can attribute"
+    # One that woke a thread still opens its turn. One queued mid-turn gets no interjection row:
+    # that row needs a sender, and guessing one is a wrong row.
+    MESSAGE = "Messages no reader can attribute"
     # Not read at all, so nothing but its name survives Claude Code pruning it.
     FILE = "Files with no known place in a session directory"
     # The call is stored with no cost, so every total over it is short.

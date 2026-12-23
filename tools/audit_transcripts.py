@@ -231,6 +231,9 @@ def _prompts(record: dict[str, Any]) -> bool:
         return False
     if record.get("turnOrigin") == "task_notification":
         return True
+    # A message that woke an agent run says who sent it, and has no `turnOrigin`.
+    if record.get("isMeta") and record.get("origin"):
+        return True
     if isinstance(content, str) and content.lstrip().startswith(MARKUP):
         return False
     if isinstance(content, list):

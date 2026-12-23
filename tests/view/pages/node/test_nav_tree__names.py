@@ -9,6 +9,7 @@ How a row is laid out and what it carries beside its title is `test_nav_tree__ro
 """
 
 import json
+import re
 from collections.abc import Sequence
 
 import duckdb
@@ -219,10 +220,16 @@ def titled(store: duckdb.DuckDBPyConnection, session_id: str) -> dict[str, tuple
         "SELECT id, prompt, command_name, command_args FROM live_turns WHERE session_id = ?",
         [session_id],
     ).fetchall():
-        # The command a turn ran and what followed it, else the prompt as the reader typed it.
-        said[f"{Kind.TURN}:{turn_id}"] = (
-            f"{command_name} {command_args or ''}".strip() if command_name is not None else prompt
-        )
+        # The command a turn ran and what followed it, else what a task's notice says happened,
+        # else the prompt as the reader typed it.
+        if command_name is not None:
+            said[f"{Kind.TURN}:{turn_id}"] = f"{command_name} {command_args or ''}".strip()
+        elif notice := re.match(
+            "<task-notification>.*?<summary>(.*?)</summary>", prompt, re.DOTALL
+        ):
+            said[f"{Kind.TURN}:{turn_id}"] = notice.group(1)
+        else:
+            said[f"{Kind.TURN}:{turn_id}"] = prompt
     for run_id, brief, agent_type in store.execute(
         "SELECT id, brief, agent_type FROM live_agent_runs WHERE session_id = ?",
         [session_id],

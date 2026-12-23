@@ -69,12 +69,12 @@ class UserRecord(SessionContext, MetaFlagged, ToolAnswer):
         Field(
             default=None,
             description=(
-                "Who sent the prompt; on an `isMeta` record, who sent the mid-turn message its "
-                "lead line announces"
+                "Who sent the prompt; on an `isMeta` record, who sent the message that woke an "
+                "idle thread, which its lead line announces"
             ),
         ),
         Cited(SPINE, "2.1.221"),
-        Cited(INTERJECTION, "2.1.221", note="`isMeta`, every mid-turn sender"),
+        Cited(INTERJECTION, "2.1.221", note="`isMeta`, every sender"),
     ]
     permissionMode: Annotated[
         str | None,

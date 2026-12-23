@@ -16,14 +16,14 @@ What one session recorded. Entities: `src/hyphae/models/trace.py`; relationships
 - **Base project** — the repository a recorded working directory extends: the path above a `worktrees/<name>` segment, then what git says where the path is still on disk; the picker folds project directories that share one (`src/hyphae/extract/grouping.py`)
 - **Thread** — one stream of records within a session: `main` or an agent run's id (`source` in the store)
 - **Transcript** — the JSONL file Claude Code wrote for one thread
-- **Turn** — one prompt and all the work it drove until the next prompt; what opens one is a person's prompt, a slash command, an agent's task, a fork's assignment, or a message or task notice that woke an idle thread (`docs/transcript-reading.md`)
+- **Turn** — one prompt and all the work it drove until the next prompt; what opens one is a person's prompt, a slash command, an agent's task, a fork's assignment, or a message or task notice that woke an idle session or a finished agent run (`docs/transcript-reading.md`)
 - **API call** — one model response, reassembled from the records sharing its message id
 - **Tool call** — one tool the model requested, plus its result (`tool_use` is Claude Code's spelling, not ours)
 - **Agent run** — one subagent execution; its turns, calls, and tools form the thread keyed by the run id
 - **Compaction** — where Claude Code summarized the conversation to free context; the transcript after one is lossy; the request that wrote the summary is its *spend*, not an api call
-- **Origin** — what started a turn, as Claude Code recorded it: a person, an SDK program, another session, a schedule, or itself (`src/hyphae/models/trace.py:TurnOrigin`)
+- **Origin** — what started a turn, as Claude Code recorded it: a person, an SDK program, another session, the agent that spawned the run, a background task, a schedule, or itself (`src/hyphae/models/trace.py:TurnOrigin`)
 - **Continuation** — a session's link to the earlier one it carries on from, and how: clear, resume, fork, or background
-- **Interjection** — a message delivered while a turn is running (a mid-turn user message, a coordinator or peer message to a running agent, or a background task's completion notice, unless it woke an idle session, which makes it a turn); belongs to the open turn where it landed, or to none if before the thread's first prompt
+- **Interjection** — a message delivered while a turn is running (from the person, a coordinator, a peer, or a background task); one that woke an idle thread opens a turn instead; belongs to the open turn where it landed, or to none if before the thread's first prompt
 - **Sender** — who sent an interjection: a person, an agent, or a task (`src/hyphae/models/trace.py:Sender`)
 - **Record** — one verbatim transcript line; the flat archive every normalized row derives from
 - **Record model** — the pydantic class in `src/hyphae/extract/records/` that parses one record kind; declared fields may be read, undeclared fields are *drift*
