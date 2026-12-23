@@ -303,8 +303,8 @@ def test_a_rollup_counts_replayed_work_once(db: Path, fixture_trace: TraceFactor
     """A session's totals count a fork's copied history under whoever ran it, and once.
 
     Three readings of this fixture give three different totals, so the number is the whole
-    argument: 7,196 output tokens if copies are counted wherever they appear, 4,904 if both
-    copies are dropped, and 6,050 — the auditor's 1,146 plus the fork's own 4,904 — when
+    argument: 7,198 output tokens if copies are counted wherever they appear, 4,902 if both
+    copies are dropped, and 6,050 — the auditor's 1,148 plus the fork's own 4,902 — when
     each record counts under the transcript that ran it first.
     """
     trace = fixture_trace("fork_origin", ORIGIN)
@@ -318,14 +318,14 @@ def test_a_rollup_counts_replayed_work_once(db: Path, fixture_trace: TraceFactor
         [ORIGIN],
     )
 
-    # ...then the rollup counts the copied message once and the fork's own work beside it,
+    # ...then the rollup counts the copied messages once and the fork's own work beside it,
     # and reads the compaction the fork inherited with that history the same way...
     assert rollup == (3, 6050, 1)
     # ...while the base tables still hold both copies, flagged, so the archive keeps what
     # the fork's file recorded.
     assert stored_rows(
         exporter.path, "SELECT count(*), sum(output_tokens) FROM api_calls WHERE replayed"
-    ) == [(1, 1146)]
+    ) == [(2, 1148)]
     assert stored_rows(exporter.path, "SELECT count(*) FROM compactions WHERE replayed") == [(1,)]
 
 
@@ -334,9 +334,9 @@ def test_a_rollup_counts_replayed_work_once(db: Path, fixture_trace: TraceFactor
 # `LiveRows` at once — and a `live()` that filtered nothing could not pass by agreeing with a
 # view that filtered nothing either.
 FORK_ROWS = {
-    "turns": (2, 1),
-    "api_calls": (4, 3),
-    "tool_calls": (11, 7),
+    "turns": (3, 2),
+    "api_calls": (5, 3),
+    "tool_calls": (12, 7),
     "agent_runs": (2, 2),
     "compactions": (2, 1),
     # A task's notice borrowed into the copied prefix: no recording holds a copied one.

@@ -17,6 +17,7 @@ The project is early: prefer clean breaking changes over compatibility shims and
 | `mise run check-fast` | Iterate: Ruff formatting and linting, Pyrefly type checks, import contracts (`docs/layering.md`), prose formatting, and link and path checks |
 | `mise run check` | Pre-PR gate: `check-fast` plus tests, hook linter, and generated-block freshness (`.github/workflows/check.yml`) |
 | `mise run e2e` | Browser tests in real Chromium; separate from `check` (`.github/workflows/e2e.yml`, `docs/ui-development.md`) |
+| `mise run audit-transcripts` | Extract every session on this machine and report undescribed, refused or lost data; run after a Claude Code upgrade (`docs/store.md`) |
 | `mise run cogs` | Regenerate `aigarden` blocks (`aigarden.toml`, `docs/documentation.md`) |
 | `mise run diagram-check <file>` | Validate Mermaid diagrams |
 | `mise run mutate` | Run mutation testing (`.claude/rules/testing.md`) |
@@ -48,7 +49,11 @@ tools/                   The repo's own tooling: what the code already owns writ
 docs/
   analysis.md            Follow this process to turn the trace store into evidence-backed findings about how an AI coding agent behaved on a project
   schema.md              Every Claude Code telemetry field hyphae reads, what it means, and the recording that proves it
+  schema-messages.md     What a `user` or `assistant` record's message holds, how a prompt arrived, and the recording that proves each field
+  schema-tools.md        The fields that say what a tool call returned, who allowed it and when it began, and the recording that proves each one
+  schema-api.md          The fields of an `assistant` record that describe one model reply: its model, its tokens and how it was made, and the recording that proves each one
   schema-attachments.md  The fields of an `attachment` record, what each means, and the recording that proves it
+  schema-subagents.md    The fields of the files under a session's `subagents/` directory that are not transcripts, and the recording that proves each one
   transcript-reading.md  Read a Claude Code transcript by these rules: which `user` records start a turn, where a slash command's output went, which turn a mid-turn message belongs to, and which timestamps were measured rather than assigned
   session-layout.md      Where a Claude Code session's files sit on disk, and how the extractor joins them: a subagent transcript to the call that spawned it, a fan-out agent to its launcher, a copied record to the transcript that ran it first
   store.md               The trace store is one DuckDB file at `~/.hyphae/traces.duckdb`, shared by every checkout: the archive `hp extract` writes to and every query reads

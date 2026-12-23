@@ -27,6 +27,7 @@ from tests.conftest import (
     DENSE_CALL,
     FORK_ORIGIN,
     FORK_ORIGIN_RUN,
+    FORK_RUN,
     MAIN,
     NO_WAIT,
     SPINE,
@@ -127,8 +128,9 @@ def test_a_sessions_runs_are_read_whole_with_where_each_hangs(
 ) -> None:
     """Every agent run of a session, in the order they started, at the widths of the surface
     reading them: the spine holds two, one spawned from a call of the main thread and one from
-    a call of that run's own thread; the fork origin's two no tool call spawned, so their three
-    `spawn_*` members are NULL together — which is the whole definition of unattached."""
+    a call of that run's own thread; of the fork origin's two, one was spawned by the other,
+    and that other by no call the store holds, so its three `spawn_*` members are NULL together
+    — which is the whole definition of unattached."""
     answer = repository.runs(session_id=SPINE, widths=NAV)
     bindings = library.bind("view_runs", NAV, {}, session_id=SPINE)
     assert [asdict(row) for row in answer.rows] == rows_of(
@@ -141,11 +143,18 @@ def test_a_sessions_runs_are_read_whole_with_where_each_hangs(
     assert all(row.spawn_turn_id and row.spawn_call_id for row in answer.rows)
     assert answer.citation == Citation("view_runs", bindings)
     assert list(bindings) == ["session_id", "chip_chars"]
-    unattached = repository.runs(session_id=FORK_ORIGIN, widths=NAV)
-    assert [row.run_id for row in unattached.rows] == [FORK_ORIGIN_RUN, unattached.rows[1].run_id]
-    assert {
-        (row.spawn_source, row.spawn_turn_id, row.spawn_call_id) for row in unattached.rows
-    } == {(None, None, None)}
+    forked = repository.runs(session_id=FORK_ORIGIN, widths=NAV)
+    assert [
+        (row.run_id, row.spawn_source, row.spawn_turn_id, row.spawn_call_id) for row in forked.rows
+    ] == [
+        (FORK_ORIGIN_RUN, None, None, None),
+        (
+            FORK_RUN,
+            FORK_ORIGIN_RUN,
+            "33438141-776f-4e1e-9bc5-e5d85df18d22",
+            "msg_011CdFxjoNbXw31ASkCpKqdz",
+        ),
+    ]
     # The children log reads the same runs at its own widths; the surface is the caller's.
     logged = repository.runs(session_id=FORK_ORIGIN, widths=LOG)
     assert logged.citation.bindings["chip_chars"] == LOG["chip_chars"] != NAV["chip_chars"]

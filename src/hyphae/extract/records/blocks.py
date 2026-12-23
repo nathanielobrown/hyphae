@@ -11,6 +11,7 @@ from pydantic import Field
 
 from hyphae.extract.records.evidence import (
     CENSUS,
+    DISK_CENSUS,
     PARALLEL_TOOLS,
     SERVER_TOOLS,
     SPINE,
@@ -289,8 +290,7 @@ class FallbackBlock(Block):
 
 
 class TextResult(ResultPart):
-    """Prose a tool returned, inside a block-form `tool_result`. The only part that carries into
-    `ToolCall.result`."""
+    """Prose a tool returned, inside a block-form `tool_result`."""
 
     BLOCK = ResultBlock.TEXT
     EVIDENCE = (Cited(SPINE, "2.1.221"),)
@@ -304,8 +304,8 @@ class TextResult(ResultPart):
 
 
 class ImageResult(ResultPart):
-    """A picture a tool returned, inside a block-form `tool_result`. It carries no text, so
-    nothing of it reaches `ToolCall.result`."""
+    """A picture a tool returned, inside a block-form `tool_result`. `ToolCall.result` says
+    `[image]` where one was."""
 
     BLOCK = ResultBlock.IMAGE
     EVIDENCE = _IMAGE_EVIDENCE
@@ -332,9 +332,24 @@ class ToolReferenceResult(ResultPart):
     ]
 
 
+class DocumentResult(ResultPart):
+    """A PDF a tool read, held whole inside a block-form `tool_result`. `ToolCall.result` says
+    `[document]` where one was."""
+
+    BLOCK = ResultBlock.DOCUMENT
+    EVIDENCE = (Cited(scan=DISK_CENSUS, note="4 sessions"),)
+
+    type: Annotated[Literal[ResultBlock.DOCUMENT], Field(description=_KIND)]
+    source: Annotated[
+        dict[str, Any] | None,
+        Field(default=None, description=_SOURCE),
+        Cited(scan=DISK_CENSUS, note="4 sessions"),
+    ]
+
+
 # One part of a block-form `tool_result`, dispatched on its own `type` the way a block is.
 type ResultPartUnion = Annotated[
-    TextResult | ImageResult | ToolReferenceResult, Field(discriminator="type")
+    TextResult | ImageResult | ToolReferenceResult | DocumentResult, Field(discriminator="type")
 ]
 
 
@@ -355,8 +370,8 @@ class ToolResultBlock(Block):
         Field(
             default=None,
             description=(
-                "A string, or a list of `text`, `image`, and `tool_reference` blocks. Only text "
-                "carries into `ToolCall.result`"
+                "A string, or a list of `text`, `image`, `document` and `tool_reference` blocks. "
+                "Only text carries into `ToolCall.result`"
             ),
         ),
         Cited(SPINE, "2.1.221"),
@@ -408,4 +423,9 @@ BLOCK_MODELS: tuple[type[Block], ...] = (
 
 # Every model a block-form `tool_result`'s own content list dispatches to. Order follows
 # `ResultBlock`.
-RESULT_MODELS: tuple[type[ResultPart], ...] = (TextResult, ImageResult, ToolReferenceResult)
+RESULT_MODELS: tuple[type[ResultPart], ...] = (
+    TextResult,
+    ImageResult,
+    ToolReferenceResult,
+    DocumentResult,
+)

@@ -149,9 +149,9 @@ def tool(*, key: str, citation: str, node: Tool) -> Html:
 def compaction(*, key: str, citation: str, node: Compaction) -> Html:
     """The numbers behind one compaction's row: both ends of the window, and the span between.
 
-    No window scale here and no price — either would charge the drop with what the calls around
-    it did. The bar on the row draws the span alone, which is why both ends are printed: what a
-    drop was worth is the two it ran between.
+    No window scale here, which would charge the drop with what the calls around it did. The
+    bar on the row draws the span alone, which is why both ends are printed: what a drop was
+    worth is the two it ran between.
     """
     return _shell(key=key, citation=citation)[
         htpy.dl(".context")[
@@ -169,6 +169,11 @@ def compaction(*, key: str, citation: str, node: Compaction) -> Html:
                 # model asked for and one the window forced read the same on the row and
                 # differently here.
                 _line(term="trigger", body=htpy.dd(data_field="trigger")[fmt.text(node.trigger)]),
+                # What the summary cost to write, on the few compactions whose request Claude
+                # Code recorded. No line rather than a dash: the money was spent either way.
+                _line(term="cost", body=htpy.dd(data_field="cost_usd")[fmt.money(node.cost_usd)])
+                if node.cost_usd is not None
+                else None,
             ]
         ]
     ]

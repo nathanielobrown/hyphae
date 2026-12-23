@@ -31,6 +31,8 @@ SELECT
     length(tc.result) AS result_chars,
     a.spawn_depth,
     a.is_fork,
+    a.background,
+    a.stopped_by_user,
     a.parent_agent_id,
     a.tool_use_id,
     a.started_at,
@@ -46,11 +48,12 @@ SELECT
         WHERE l.session_id = a.session_id AND l.source = a.id AND l.is_error) AS tool_errors,
     (SELECT count(*) FROM live_compactions k
         WHERE k.session_id = a.session_id AND k.source = a.id) AS compactions,
-    (SELECT coalesce(sum(k.output_tokens), 0) FROM live_api_calls k
+    -- Both read `live_spend`, so the run's compactions are in them and not in `api_calls`.
+    (SELECT coalesce(sum(k.output_tokens), 0) FROM live_spend k
         WHERE k.session_id = a.session_id AND k.source = a.id) AS output_tokens,
     -- Sums only the calls our price table prices; the count beside it says how many it left
     -- out, so a total is never read as complete without checking.
-    (SELECT round(coalesce(sum(k.cost_usd), 0), 4) FROM live_api_calls k
+    (SELECT round(coalesce(sum(k.cost_usd), 0), 4) FROM live_spend k
         WHERE k.session_id = a.session_id AND k.source = a.id) AS cost_usd,
     (SELECT count(*) FROM live_api_calls k
         WHERE k.session_id = a.session_id AND k.source = a.id

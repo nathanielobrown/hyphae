@@ -8,10 +8,7 @@ invented fixtures live under `fixtures/invented/` and are called out at every us
 import json
 from datetime import UTC, datetime
 
-import pytest
-
 from hyphae.extract.claude_code import ClaudeCodeExtractor
-from hyphae.extract.errors import TranscriptSchemaError
 from hyphae.models.trace import MAIN_SOURCE, ApiCall, PrLink, Session, Turn
 from tests.conftest import SourceFactory
 
@@ -69,6 +66,12 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
         title="fixture-title-2",
         # ...and the persona name likewise comes from the last `agent-name`.
         agent_name="fixture-agent-name-2",
+        # ...recorded by a version that said neither what a session carries on from, nor (below)
+        # what started a turn or how much of a reply was thinking.
+        continues_session_id=None,
+        continues_via=None,
+        # ...nor wrote a running total of its own.
+        reported_cost_usd=None,
     )
 
     # ...four of the eleven `user` records in its own transcript open a turn (its subagent's
@@ -83,8 +86,10 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             prompt=MODEL_COMMAND,
             command_name="/model",
             command_args="[redacted]",
+            origin=None,
             started_at=at("2026-08-06T10:43:50.675"),
             ended_at=at("2026-08-06T10:43:50.675"),
+            interrupted=False,
             # ...none of them a replay, no transcript here having copied another's work...
             replayed=False,
         ),
@@ -97,8 +102,11 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             prompt=NIGHT_RUN_COMMAND,
             command_name="/night-run",
             command_args="[redacted]",
+            origin=None,
             started_at=at("2026-08-06T10:44:27.629"),
-            ended_at=at("2026-08-06T10:50:00.205"),
+            # ...ending with the last reply, not the `turn_duration` written after it...
+            ended_at=at("2026-08-06T10:47:54.500"),
+            interrupted=False,
             replayed=False,
         ),
         # ...a plain string prompt...
@@ -110,8 +118,10 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             prompt="[redacted]",
             command_name=None,
             command_args=None,
+            origin=None,
             started_at=at("2026-08-06T18:40:38.883"),
             ended_at=at("2026-08-06T18:41:14.084"),
+            interrupted=False,
             replayed=False,
         ),
         # ...and one whose content is blocks rather than a string.
@@ -123,9 +133,12 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             prompt="[redacted]",
             command_name=None,
             command_args=None,
+            origin=None,
             started_at=at("2026-07-31T19:39:58.872"),
-            # ...running to the last record the excerpt holds, a `pr-link`.
-            ended_at=at("2026-08-06T11:52:57.977"),
+            # ...over as soon as it began: the excerpt keeps no reply to it, and the `pr-link`
+            # under it is bookkeeping.
+            ended_at=at("2026-07-31T19:39:58.872"),
+            interrupted=False,
             replayed=False,
         ),
     ]
@@ -162,6 +175,8 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             synthetic=False,
             text="[redacted]",
             thinking="[redacted]",
+            thinking_tokens=None,
+            thinking_ms=None,
             replayed=False,
         ),
         # ...one that only answered, and is here for where it left the context window: it ends
@@ -191,6 +206,8 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             synthetic=False,
             text="[redacted]",
             thinking="",
+            thinking_tokens=None,
+            thinking_ms=None,
             replayed=False,
         ),
         # ...one that did nothing but delegate: a single `Agent` block, so no text and no
@@ -221,6 +238,8 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             synthetic=False,
             text="",
             thinking="",
+            thinking_tokens=None,
+            thinking_ms=None,
             replayed=False,
         ),
         # ...one that asked for two tools at once, a `Bash` and a `ToolSearch`, which is why
@@ -250,6 +269,8 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             synthetic=False,
             text="",
             thinking="",
+            thinking_tokens=None,
+            thinking_ms=None,
             replayed=False,
         ),
         # ...one that sent a notification and nothing else...
@@ -277,6 +298,8 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             synthetic=False,
             text="",
             thinking="",
+            thinking_tokens=None,
+            thinking_ms=None,
             replayed=False,
         ),
         ApiCall(
@@ -304,6 +327,8 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             synthetic=False,
             text="[redacted]",
             thinking="[redacted]",
+            thinking_tokens=None,
+            thinking_ms=None,
             replayed=False,
         ),
         # ...and one Claude Code wrote itself rather than asking a model for: no request id,
@@ -332,6 +357,8 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
             synthetic=True,
             text="[redacted]",
             thinking="",
+            thinking_tokens=None,
+            thinking_ms=None,
             replayed=False,
         ),
     ]
@@ -498,11 +525,11 @@ def test_every_record_type_the_corpus_holds_parses(fixture_source: SourceFactory
     trace = ClaudeCodeExtractor().extract(fixture_source("registry_zoo", ZOO))
 
     # ...then extraction returns, and every line lands in the archive with its type intact.
-    assert len(trace.raw_records) == 34
+    assert len(trace.raw_records) == 35
     types = {record.type for record in trace.raw_records}
     assert "worktree-state" in types and "fork-context-ref" in types and "summary" in types
     assert "continued-in" in types
-    assert len([r for r in trace.raw_records if r.type == "system"]) == 10
+    assert len([r for r in trace.raw_records if r.type == "system"]) == 11
 
 
 def test_the_notice_that_the_harness_switched_models_is_archived_only(
@@ -563,131 +590,3 @@ def test_a_compact_summary_is_not_a_turn(fixture_source: SourceFactory):
     trace = ClaudeCodeExtractor().extract(fixture_source("dup_uuid", DUPS))
 
     assert trace.turns == []
-
-
-def test_an_unknown_record_type_crashes_without_quoting_the_record(
-    fixture_source: SourceFactory,
-):
-    """A type we do not handle stops a test run, and the message stays clean.
-
-    INVENTED fixture — every type in the corpus is registered, which is the registry's
-    whole claim. The message is the one place a private transcript could reach a log, so
-    the fixture plants a payload the crash must not repeat. An extract archives the record
-    instead of stopping; the leaf below is that half.
-    """
-    with pytest.raises(TranscriptSchemaError) as excinfo:
-        ClaudeCodeExtractor().extract(fixture_source("invented", "invented-unknown-type"))
-
-    message = str(excinfo.value)
-    assert "telepathy" in message and "line 2" in message
-    assert "invented-unknown-type" in message
-    assert "SUPER-SECRET-PAYLOAD-9f2a" not in message
-
-
-def test_an_unknown_system_subtype_crashes(fixture_source: SourceFactory):
-    """A `system` record whose subtype is new is as much a schema change as a new type.
-
-    INVENTED fixture — all ten live subtypes are registered.
-    """
-    with pytest.raises(TranscriptSchemaError) as excinfo:
-        ClaudeCodeExtractor().extract(fixture_source("invented", "invented-unknown-subtype"))
-
-    message = str(excinfo.value)
-    assert "quantum_flux" in message and "line 2" in message
-    assert "SUPER-SECRET-PAYLOAD-9f2a" not in message
-
-
-def test_an_unknown_content_block_crashes(fixture_source: SourceFactory):
-    """A message content block of a kind we do not read stops the run.
-
-    INVENTED fixture — the eight block kinds the corpus holds are registered. Without the
-    crash a new kind is invisible: that is how 45 `server_tool_use` calls sat unread, and
-    an analysis would have reported the sessions used no server-side tools.
-    """
-    with pytest.raises(TranscriptSchemaError) as excinfo:
-        ClaudeCodeExtractor().extract(fixture_source("invented", "invented-unknown-block"))
-
-    message = str(excinfo.value)
-    assert "clairvoyance" in message and "line 2" in message
-    assert "SUPER-SECRET-PAYLOAD-9f2a" not in message
-
-
-def test_a_novel_prompt_tag_crashes(fixture_source: SourceFactory):
-    """A prompt leading with an unregistered tag stops the run rather than being guessed at.
-
-    INVENTED fixture — the tag census closed over every main and subagent transcript.
-    Without the crash, the next notification type silently re-inflates the turn counts.
-    """
-    with pytest.raises(TranscriptSchemaError) as excinfo:
-        ClaudeCodeExtractor().extract(fixture_source("invented", "invented-novel-tag"))
-
-    message = str(excinfo.value)
-    assert "sparkle-notice" in message
-    assert "SUPER-SECRET-PAYLOAD-9f2a" not in message
-
-
-def test_a_record_with_no_timestamp_crashes_naming_the_kind_it_was(
-    fixture_source: SourceFactory,
-):
-    """The crash names the record kind that was missing a timestamp, not a guess at it.
-
-    INVENTED fixture — of the 678,793 records on the recording machine that reach this raise,
-    none is missing a timestamp, so it has no recorded example (`fixtures/invented/README.md`).
-    The message is the whole value of a fail-fast crash, and eight parse paths reach it:
-    compactions, pr links, api calls and tool calls among them.
-    """
-    with pytest.raises(TranscriptSchemaError) as excinfo:
-        ClaudeCodeExtractor().extract(fixture_source("invented", "invented-no-timestamp"))
-
-    # The whole message, since each of its four parts is a claim: the session and the line
-    # send a reader to the record, the kind says what it was — the message this replaced
-    # called every one of them a prompt — and nothing else is said, because the record's own
-    # text is the one thing a crash could leak.
-    assert str(excinfo.value) == (
-        "Session invented-no-timestamp, line 2: a pr-link record with no timestamp"
-    )
-
-
-@pytest.mark.parametrize(
-    ("fixture", "field", "kind"),
-    [
-        ("invented-no-pr-number", "prNumber", "pr-link"),
-        ("invented-no-pr-url", "prUrl", "pr-link"),
-        ("invented-no-pr-repository", "prRepository", "pr-link"),
-        ("invented-no-duration", "durationMs", "system"),
-        ("invented-no-origin", "origin", "attachment"),
-        ("invented-relayed-no-content", "message.content", "user"),
-    ],
-)
-def test_a_record_missing_a_field_a_reader_needs_crashes_naming_that_field(
-    fixture: str, field: str, kind: str, fixture_source: SourceFactory
-):
-    """A row a reader cannot build is a crash naming the field, never a filled-in default.
-
-    INVENTED fixtures — all 3,096 `pr-link` records on the recording machine carry all four
-    fields, and all 3,592 `turn_duration` records carry a `durationMs` (scanned 2026-09-04);
-    all 1,100 mid-turn messages written as `user` records carry `message.content` (scanned
-    2026-09-25). So none of these has a recorded example. One file per field, because the
-    reader stops at the first field it cannot read and never reaches the next. A defaulted
-    `durationMs` would be worse than a crash: `active_ms` would come back short and still look
-    like a number.
-    """
-    with pytest.raises(TranscriptSchemaError) as excinfo:
-        ClaudeCodeExtractor().extract(fixture_source("invented", fixture))
-
-    # The whole message again: the field by name, so the reader knows which one to go
-    # looking for, and the kind, which is all it says of a record it must not quote.
-    assert str(excinfo.value) == f"Session {fixture}, line 2: a {kind} record with no {field}"
-
-
-def test_a_duplicate_uuid_whose_content_differs_crashes(fixture_source: SourceFactory):
-    """Two records under one uuid may differ in their envelope, never in what was said.
-
-    INVENTED fixture — 995 duplicate pairs exist in the corpus and none differs in
-    content. A difference would mean the conversation itself was rewritten, which
-    last-occurrence-wins would quietly accept.
-    """
-    with pytest.raises(TranscriptSchemaError) as excinfo:
-        ClaudeCodeExtractor().extract(fixture_source("invented", "invented-dup-content-diff"))
-
-    assert "33333333-3333-4333-8333-333333333333" in str(excinfo.value)

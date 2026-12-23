@@ -150,9 +150,9 @@ def test_a_forks_calls_under_no_turn_are_its_own_bucket(
 ) -> None:
     """A run's api calls that answer no turn of its own thread get a node, not silence.
 
-    `BYREF_FORK`'s first calls answer turns that live in the transcript it forked from, so
-    they belong to the run's thread and to no turn in it. That is the unattributed bucket,
-    and it hangs under the run rather than under the session.
+    `BYREF_FORK`'s first call came before the fork was assigned its work, so it belongs to the
+    run's thread and to no turn in it. That is the unattributed bucket, and it hangs under the
+    run rather than under the session.
     """
     calls = [
         row[0]
@@ -162,7 +162,7 @@ def test_a_forks_calls_under_no_turn_are_its_own_bucket(
             [NO_PROJECT_SESSION, BYREF_FORK],
         ).fetchall()
     ]
-    assert len(calls) == 2, "this fork's unattributed calls moved: re-pick the fixture"
+    assert len(calls) == 1, "this fork's unattributed calls moved: re-pick the fixture"
     bucket = client.get(f"/session/{NO_PROJECT_SESSION}/thread/{BYREF_FORK}/unattributed")
     assert bucket.status_code == 200
     assert values(bucket.text, "data-body") == ["unattributed"]
@@ -174,24 +174,39 @@ def test_a_forks_calls_under_no_turn_are_its_own_bucket(
     ]
 
 
-def test_a_fork_is_never_its_own_child(client: TestClient) -> None:
-    """A fork's transcript replays the call that spawned it, and the NavTree ignores that copy.
-
-    `view_runs` excludes a spawning call recorded on the run's own thread (`tc.source <> a.id`).
-    Drop the exclusion and the fork resolves to a turn of its own timeline: it becomes its own
-    child, which is a tree with a cycle in it.
-    """
+def test_a_fork_hangs_off_the_call_that_spawned_it(client: TestClient) -> None:
+    """A fork's transcript copies the call that spawned it, and the tree reads the caller's."""
     page = client.get(f"/session/{FORK_ORIGIN}/run/{FORK_RUN}").text
-    # Its own page lists no child, and no row of the open tree repeats it.
-    assert values(page, "data-child") == []
-    assert values(page, "data-nav-tree").count(f"run:{FORK_RUN}") == 1
-    # Nor does the run it forked from claim it — the exclusion leaves the edge unresolved,
-    # which is what puts both in the unattached bucket.
-    assert values(page, "data-crumb")[-2:] == [
+    # The trail runs through the auditor's turn and the call it made there...
+    assert values(page, "data-crumb") == [
+        f"session:{FORK_ORIGIN}",
         f"unattached:{FORK_ORIGIN}",
+        f"run:{FORK_ORIGIN_RUN}",
+        "turn:33438141-776f-4e1e-9bc5-e5d85df18d22",
+        "call:msg_011CdFxjoNbXw31ASkCpKqdz",
+        "tool:toolu_012WL3dJAxjaVtQgcCsKFUpC",
         f"run:{FORK_RUN}",
     ]
-    assert f"run:{FORK_ORIGIN_RUN}" not in values(page, "data-crumb")
+    # ...and the fork's own page lists the one turn its assignment opened, never itself.
+    assert values(page, "data-child") == ["turn:fe109f71-e317-416d-897c-2afb8daeaf2a"]
+    assert values(page, "data-nav-tree").count(f"run:{FORK_RUN}") == 1
+
+
+def test_a_fork_is_never_its_own_child(client: TestClient) -> None:
+    """A fork holding the only record of the call that spawned it is unattached, not its own
+    child.
+
+    `view_runs` excludes a spawning call recorded on the run's own thread (`tc.source <> a.id`).
+    Drop the exclusion and the fork resolves to a stretch of its own timeline: it becomes its own
+    child, which is a tree with a cycle in it.
+    """
+    page = client.get(f"/session/{NO_PROJECT_SESSION}/run/{BYREF_FORK}").text
+    assert f"run:{BYREF_FORK}" not in values(page, "data-child")
+    assert values(page, "data-nav-tree").count(f"run:{BYREF_FORK}") == 1
+    assert values(page, "data-crumb")[-2:] == [
+        f"unattached:{NO_PROJECT_SESSION}",
+        f"run:{BYREF_FORK}",
+    ]
 
 
 def test_a_run_that_answered_nothing_spends_zero_rather_than_nothing(plant: Planter) -> None:

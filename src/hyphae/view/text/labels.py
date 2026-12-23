@@ -18,6 +18,8 @@ LABELS: dict[str, str] = {
     # Claude Code's own version string, which is what pins a schema fact (`docs/schema.md`).
     "version": "Version",
     "entrypoint": "Entrypoint",
+    "continues_session_id": "Continues",
+    "continues_via": "Continued by",
     # What the spawning agent typed in the Agent tool's `description`, which is the brief the
     # run was given rather than a description of what it did.
     "brief": "Task brief",
@@ -30,6 +32,12 @@ LABELS: dict[str, str] = {
     "attribution_skill": "Skill",
     "spawn_depth": "Depth",
     "is_fork": "Fork",
+    "background": "Background",
+    "stopped_by_user": "Stopped by user",
+    # What started a turn: a person, another session, a schedule.
+    "origin": "Started by",
+    # A person stopped the turn before the model finished it.
+    "interrupted": "Interrupted",
     # When it ran and for how long. Both spans print as a duration, so neither label names the
     # milliseconds the column holds.
     "started_at": "Started",
@@ -49,8 +57,13 @@ LABELS: dict[str, str] = {
     # What it cost, and how much of that our price table could not price.
     "cost_usd": "Cost",
     "unpriced_api_calls": "Unpriced calls",
+    # What Claude Code counted for itself, which includes requests no transcript records.
+    "reported_cost_usd": "Claude Code's total",
     "input_tokens": "Input tokens",
     "output_tokens": "Output tokens",
+    # The share of the output that was thinking, and how long it took.
+    "thinking_tokens": "Thinking tokens",
+    "thinking_ms": "Thinking time",
     # What a call sent that no cache answered: its input plus the cache it wrote. Derived
     # rather than stored, and printed by the popover alone (`view/pages/node/numbers.py`).
     "new_input_tokens": "New input",
@@ -65,6 +78,12 @@ LABELS: dict[str, str] = {
     "server_side": "Server-side",
     "is_error": "Error",
     "incomplete": "Incomplete",
+    # Who settled whether a tool call could run, on what grounds, and why it was refused.
+    "denial_kind": "Refused",
+    # What failed inside a command that still exited clean, such as a piped test run.
+    "hidden_failure": "Hidden failure",
+    "permission_source": "Permission from",
+    "permission_reason": "Permission by",
     # A replayed turn is one a resume re-read, not one the model answered again.
     "replayed": "Replayed",
     # The command a slash turn ran needs no label — a pane leads with it, in the form it was

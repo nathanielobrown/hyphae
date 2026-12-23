@@ -12,6 +12,7 @@ from hyphae.extract.records.base import MetaFlagged, SessionContext
 from hyphae.extract.records.evidence import (
     CENSUS,
     COMPACTION,
+    DISK_CENSUS,
     MODEL_ONLY,
     REGISTRY_ZOO,
     SPINE,
@@ -178,6 +179,55 @@ class CompactMetadata(Described):
         ),
         Cited(COMPACTION, "2.1.198"),
     ]
+    runningTurnPrompt: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=("Empty on all 32 records carrying it, so its interior is unrecorded"),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    runningTurnSends: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=(
+                "The prompts of the turn the compaction interrupted, as an `openerUuid` and every "
+                "one's uuid. Nothing has opened it"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    preCompactOrganizations: Annotated[
+        list[str] | None,
+        Field(
+            default=None,
+            description=(
+                "The organisations the summarized conversation was billed to, by uuid. "
+                "Identifying, so nothing should read it"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    preCompactOrganizationsCoverStart: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=("That list reaches back to the thread's start. Recorded only as true"),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    preCompactNoAgentMessagedLast: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=(
+                "By its name, that the last message before the compaction was no other agent's. "
+                "Recorded only as true, in subagent transcripts from `2.1.355`"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
 
 
 class CompactBoundaryRecord(SystemRecord):
@@ -213,35 +263,56 @@ class CompactBoundaryRecord(SystemRecord):
 class LocalCommandRecord(SystemRecord):
     """What a slash command printed, in the shape Claude Code uses less often.
 
-    It adds no field of its own: the output sits in `SystemRecord.content`, which every `system`
-    subtype that says anything writes to.
+    The output sits in `SystemRecord.content`, which every `system` subtype that says anything
+    writes to.
     """
 
     SUBTYPE = SystemSubtype.LOCAL_COMMAND
 
+    commandRun: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=(
+                "The slash command behind the output, as a `command` and its `args`. The turn it "
+                "opened holds the same two"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    isDisplayOnly: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=(
+                "The output was shown to the person and never to the model. Recorded only as true"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
 
-class ModelConsentFallbackRecord(SystemRecord):
+
+class ModelSwapRecord(SystemRecord):
+    """What the two records of a changed model share."""
+
+    originalModel: Annotated[
+        str | None,
+        Field(default=None, description="The model that was asked for and did not answer"),
+        Cited(REGISTRY_ZOO, "2.1.221"),
+    ]
+    fallbackModel: Annotated[
+        str | None,
+        Field(default=None, description="The model that ran instead"),
+        Cited(REGISTRY_ZOO, "2.1.221"),
+    ]
+
+
+class ModelConsentFallbackRecord(ModelSwapRecord):
     """The session ran on another model because the one asked for needed credits the account
     lacked. Not a `fallback` block, which retries one request."""
 
     SUBTYPE = SystemSubtype.MODEL_CONSENT_FALLBACK
 
-    originalModel: Annotated[
-        str | None,
-        Field(
-            default=None,
-            description=(
-                "The model the session asked for and did not get: it needed credits the "
-                "account lacked"
-            ),
-        ),
-        Cited(REGISTRY_ZOO, "2.1.221"),
-    ]
-    fallbackModel: Annotated[
-        str | None,
-        Field(default=None, description="The model it ran on instead"),
-        Cited(REGISTRY_ZOO, "2.1.221"),
-    ]
     choice: Annotated[
         str | None,
         Field(default=None, description="What the operator answered, such as `cancelled`"),
@@ -251,4 +322,24 @@ class ModelConsentFallbackRecord(SystemRecord):
         bool | None,
         Field(default=None, description="Whether the change outlived the session"),
         Cited(REGISTRY_ZOO, "2.1.221"),
+    ]
+
+
+class ModelFallbackRecord(ModelSwapRecord):
+    """One request went to another model because the one asked for could not take it. The reply's
+    own `model` names the one that answered, so nothing reads this record."""
+
+    SUBTYPE = SystemSubtype.MODEL_FALLBACK
+
+    trigger: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description="Why the request moved: `overloaded` or `last_resort`",
+        ),
+        Cited(
+            REGISTRY_ZOO,
+            "2.1.259",
+            note="`last_resort` occurs in the archive only (scanned 2026-12-22)",
+        ),
     ]

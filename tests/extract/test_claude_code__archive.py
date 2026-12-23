@@ -13,9 +13,9 @@ import pytest
 
 from hyphae import settings
 from hyphae.extract.claude_code import ClaudeCodeExtractor
+from hyphae.extract.drift import Drift
 from hyphae.extract.errors import SessionLayoutError, TranscriptSchemaError
 from hyphae.models.trace import MAIN_SOURCE, OffloadFile, SessionTrace
-from hyphae.pipeline import ExtractionError
 from tests.conftest import FIXTURES, PlantedFactory, SourceFactory
 from tests.extract.test_claude_code import SPINE
 from tests.extract.test_claude_code__agents import (
@@ -115,7 +115,7 @@ def test_a_session_holding_an_unknown_record_kind_still_extracts(
     # ...then the session is extracted, with the record kept whole under its own type...
     assert [record.type for record in trace.raw_records] == ["mode", "telepathy"]
     # ...and the kind is news the extract reports rather than a stopped run.
-    assert extractor.unknowns.kinds.report().startswith("telepathy: first in session")
+    assert extractor.drift.names(Drift.RECORD_KIND) == ["telepathy"]
 
 
 def test_a_session_sited_only_by_an_archived_record_still_reports_where_it_ran(
@@ -232,33 +232,48 @@ def test_a_classifier_error_does_not_change_the_trace(planted_source: PlantedFac
 
 
 @pytest.mark.parametrize(
-    ("planted", "message"),
+    "planted",
     [
-        # A file whose place in the session directory we cannot name at all...
-        ({"subagents/notes.txt": ""}, "unknown file"),
-        # Invented paths: recognizing one root diagnostic must not admit other text files
-        # or the same basename in an unrecognized location.
-        ({"notes.txt": ""}, "unknown file"),
-        ({"subagents/auto-mode-classifier-error.txt": ""}, "unknown file"),
-        # ...and one we can place, arriving without the other half of its pair.
-        ({"subagents/agent-orphan.meta.json": "{}"}, "a transcript or a meta, not both"),
+        "subagents/notes.txt",
+        # Recognizing one root diagnostic must not admit other text files, or the same basename
+        # in an unrecognized location.
+        "notes.txt",
+        "subagents/auto-mode-classifier-error.txt",
+        # A fan-out's directory holds agents and a journal, and nothing else.
+        "subagents/workflows/wf_1/notes.txt",
+        "subagents/workflows/notes.txt",
     ],
 )
-def test_a_session_directory_we_cannot_read_crashes_as_a_layout_error(
-    planted_source: PlantedFactory, planted: dict[str, str], message: str
+def test_a_file_with_no_known_place_stops_a_test_run_and_is_reported_by_an_extract(
+    planted_source: PlantedFactory, monkeypatch: pytest.MonkeyPatch, planted: str
 ):
-    """A directory shape we cannot read is a Claude Code change to look at, not a file to skip.
+    """A directory shape we cannot read is a Claude Code change to look at, not a session to lose.
 
-    Skipping it would lose whatever it holds for as long as nobody noticed — and the
-    session's files are pruned within weeks.
+    Skipping it in silence would lose whatever it holds for as long as nobody noticed, and
+    refusing the session would lose everything else, since its files are pruned within weeks.
+    Invented paths.
     """
-    source = planted_source("spine", SPINE, planted)
+    source = planted_source("spine", SPINE, {planted: ""})
 
-    with pytest.raises(SessionLayoutError, match=message) as raised:
+    with pytest.raises(SessionLayoutError, match=f"`{planted}` in session {SPINE}") as raised:
         ClaudeCodeExtractor().extract(source)
-
     # Nothing here read a record, so it is not a schema error: the two send a reader to
-    # different places. Nor is it the class `pipeline.refresh` catches and moves past — a
-    # layout error ends the whole pass.
+    # different places.
     assert not isinstance(raised.value, TranscriptSchemaError)
-    assert not isinstance(raised.value, ExtractionError)
+
+    monkeypatch.setattr(settings, "UNIT_TESTING", False)
+    extractor = ClaudeCodeExtractor()
+    assert len(extractor.extract(source).turns) == 4
+    assert extractor.drift.names(Drift.FILE) == [planted]
+
+
+@pytest.mark.parametrize("testing", [True, False])
+def test_an_agent_run_missing_half_its_pair_is_refused(
+    planted_source: PlantedFactory, monkeypatch: pytest.MonkeyPatch, testing: bool
+):
+    """A run's row is built from both its files, so with one gone there is no row to build."""
+    monkeypatch.setattr(settings, "UNIT_TESTING", testing)
+    source = planted_source("spine", SPINE, {"subagents/agent-orphan.meta.json": "{}"})
+
+    with pytest.raises(SessionLayoutError, match="a transcript or a meta, not both"):
+        ClaudeCodeExtractor().extract(source)

@@ -13,6 +13,7 @@ not.
 
 import duckdb
 
+from hyphae.models.prompt import TASK_NOTICE_TAG
 from hyphae.pricing import MODELS
 
 # The line a failure is grouped by: its first, whitespace collapsed, with every absolute path
@@ -74,6 +75,17 @@ call.cache_creation_tokens + call.input_tokens + call.output_tokens
 # shorter than any width they ride.
 _CUT = """
 CREATE OR REPLACE TEMP MACRO cut(text, chars) AS substr(text, 1, chars + 1)
+"""
+
+# What a turn a background task's notice opened is called: the sentence Claude Code wrote for a
+# reader, off the tags it is wrapped in. NULL for any other prompt, and for a notice that
+# carries no summary, so a title falls through to the prompt itself. The first summary only: a
+# notice can batch several tasks. Not cut here, so every caller wraps it in `cut`.
+_NOTICE_SUMMARY = f"""
+CREATE OR REPLACE TEMP MACRO notice_summary(prompt) AS
+CASE WHEN starts_with(prompt, '{TASK_NOTICE_TAG}')
+     THEN nullif(trim(regexp_extract(prompt, '<summary>(.*?)</summary>', 1, 's')), '')
+     END
 """
 
 # One field of a tool call's input, cut to the width of the column that will print it. Every
@@ -192,6 +204,7 @@ DEFINITIONS = {
     "context_added": _CONTEXT_ADDED,
     "context_window": _CONTEXT_WINDOW,
     "tagged": _TAGGED,
+    "notice_summary": _NOTICE_SUMMARY,
     **BOUNDING,
 }
 

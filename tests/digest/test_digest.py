@@ -19,14 +19,18 @@ from tests.conftest import (
     INTERJECTION,
     OFFLOAD_CHARS,
     OFFLOAD_TOOL,
+    RELAYED_RUN,
     RESUME,
     SPINE,
     SPINE_LEAF,
     SPINE_RUN,
     TEAMMATE,
     TEAMMATE_RUN,
+    build_store,
 )
 from tests.digest.conftest import Hp
+from tests.extract.test_claude_code__compactions import BILLED
+from tests.fragments import FRAGMENTS
 
 
 def headings(markdown: str) -> list[str]:
@@ -206,6 +210,24 @@ def test_a_mid_turn_message_sits_where_it_landed(corpus_db: Path, hp: Hp) -> Non
     ]
 
 
+def test_a_message_that_revived_a_run_opens_a_turn_naming_its_sender(
+    corpus_db: Path, hp: Hp
+) -> None:
+    """A run written to after it finished starts again at a turn that says who asked, since the
+    message itself need not."""
+    out = hp("digest", RELAYED_RUN, "--db", str(corpus_db)).out
+    assert re.findall(r"^## (T\d) · started: [^·]*?(?: · by: (.*))?$", out, re.MULTILINE) == [
+        # The task it was spawned with is nobody's message...
+        ("T1", ""),
+        # ...and each one after it was sent by a different hand.
+        ("T2", "task_notification"),
+        ("T3", "coordinator"),
+        ("T4", "human"),
+        ("T5", "task_notification"),
+    ]
+    assert "Mid-turn message" not in out
+
+
 def test_an_offloaded_output_is_read_from_its_file(corpus_db: Path, hp: Hp) -> None:
     """Claude Code left a preview in the transcript; the digest prints what the tool returned."""
     whole = hp("show", OFFLOAD_TOOL, "--db", str(corpus_db)).out
@@ -299,3 +321,49 @@ def test_a_store_that_cannot_be_read_is_reported_in_one_line(
     with pytest.raises(SystemExit) as refused:
         hp(*argv, "--db", str(old))
     assert MIGRATE_REMEDY in str(refused.value)
+
+
+def test_a_threads_cost_covers_the_summaries_it_paid_for(corpus_db: Path, hp: Hp) -> None:
+    """A thread that compacted cost what its calls did and what writing the summary did."""
+    with duckdb.connect(str(corpus_db), read_only=True) as store:
+        [(calls, summaries)] = store.execute(
+            "SELECT (SELECT sum(cost_usd) FROM live_api_calls WHERE session_id = $id AND source ="
+            " 'main'), (SELECT sum(cost_usd) FROM live_compactions WHERE session_id = $id)",
+            {"id": BILLED},
+        ).fetchall()
+    assert summaries > 0.01, "the summary is too cheap to show in a cost to the cent"
+    out = hp("digest", BILLED, "--db", str(corpus_db)).out
+    assert f"- thread cost: ${calls + summaries:.2f}\n" in out
+
+
+def test_a_refused_call_says_so_rather_than_that_it_failed(tmp_path: Path, hp: Hp) -> None:
+    """A call nothing ran is marked as refused and by what, since its output reads as an error."""
+    # The fragment's one call is a command the auto-mode classifier blocked.
+    [transcript] = (FRAGMENTS / "continued").glob("*.jsonl")
+    path = tmp_path / "traces.duckdb"
+    build_store(path, [transcript])
+    out = hp("digest", transcript.stem, "--db", str(path)).out
+    assert "output · status: refused: automode-blocked\n" in out
+    assert "status: error" not in out
+
+
+def test_a_digest_says_what_stopped_and_what_failed_quietly(tmp_path: Path, hp: Hp) -> None:
+    """A reviewer reads a stop, a failure under a zero exit and Claude Code's own total off the
+    digest, since no reply and no exit status says any of them."""
+    [transcript] = (FRAGMENTS / "interrupted").glob("*.jsonl")
+    path = tmp_path / "traces.duckdb"
+    build_store(path, [transcript])
+    out = hp("digest", transcript.stem, "--db", str(path)).out
+    # The last total Claude Code wrote stands under what this thread's own calls came to.
+    assert "- Claude Code's session total: $8.67\n" in out
+    # The turn a background agent's notice opened is the notice, and says when it was stopped...
+    [heading] = re.findall(r"^## T2 .*$", out, re.MULTILINE)
+    assert heading == (
+        "## T2 · started: 2026-12-14 16:53:28Z · by: task_notification"
+        " · interrupted: 2026-12-14 17:04:21Z"
+    )
+    # ...while neither turn beside it was, nor says that a person opened it.
+    assert out.count("interrupted:") == 1
+    assert out.count(" · by: ") == 1
+    # The passing command whose tests failed is not an error, and is not a pass.
+    assert "output · status: exited clean, but failed: tests\n" in out

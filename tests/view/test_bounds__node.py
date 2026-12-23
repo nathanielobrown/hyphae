@@ -19,6 +19,7 @@ from hyphae.pricing import MODELS
 from hyphae.view import bounds, nodes
 from hyphae.view.app import build_app
 from hyphae.view.text.format import ELLIPSIS
+from tests.conftest import SENDERS
 from tests.view.budgets import (
     DEAR_PANE_DETAILS,
     DESCRIBED_AT_EVERY_CAP,
@@ -111,6 +112,12 @@ def escaped_at_every_cap() -> tuple[Statement, ...]:
     tokens = "&;" * ((bounds.DETAIL.default + 2) // 2)
     over = bounds.HEADER_WIDTHS.head_items + 2
     return (
+        # Calls on a model our price table lacks, for the mark a row then draws beside its cost.
+        # No fixture can hold one: strict extraction refuses it, so the table gains its price.
+        (
+            "UPDATE api_calls SET cost_usd = NULL WHERE session_id = ? AND model = ?",
+            [SENDERS, "claude-fable-5-1"],
+        ),
         (
             "UPDATE sessions SET title = ?, agent_name = ?, project_dir = ?, git_branch = ?,"
             " version = ?, entrypoint = ?",

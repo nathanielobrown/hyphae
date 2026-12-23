@@ -176,6 +176,7 @@ def compaction_numbers(read: CompactionNumbers) -> models.Compaction:
         post_tokens=read.post_tokens,
         freed=read.freed,
         trigger=read.trigger,
+        cost_usd=read.cost_usd,
     )
 
 

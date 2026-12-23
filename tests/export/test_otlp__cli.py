@@ -239,7 +239,8 @@ def test_a_dry_run_counts_what_the_send_after_it_would_ship(
     # about the line that reports it...
     with open_trace_store(store_path, read_only=False, wait=NO_WAIT) as planted:
         planted.execute(
-            "INSERT INTO compactions"
+            "INSERT INTO compactions (id, session_id, source, timestamp, trigger, pre_tokens,"
+            " post_tokens, duration_ms, replayed)"
             " SELECT 'planted-compaction', id, 'main', started_at, 'auto', 100, 10, 5, false"
             " FROM sessions WHERE id = ?",
             [FIRST],

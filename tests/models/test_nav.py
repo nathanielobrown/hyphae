@@ -23,6 +23,7 @@ A_NAV_TURN: dict[str, Any] = {
     "turn_index": 0,
     "turn_id": "30aad8e5",
     "prompt": "hello",
+    "notice": None,
     "command_name": None,
     "command_args": None,
     "started_at": dt.datetime(2025, 8, 12, 10, tzinfo=dt.UTC),

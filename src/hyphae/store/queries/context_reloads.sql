@@ -88,8 +88,11 @@ WITH call AS (
           cache_creation_tokens, cache_read_tokens, $min_rebuilt_tokens, $min_rebuilt_pct
       )
 ), thread_total AS (
-    SELECT session_id, source, sum(cost_usd) AS cost_usd,
-        count(*) FILTER (cost_usd IS NULL) AS unpriced_api_calls
+    -- The dollars read `corpus_spend`, so what the thread's own compactions cost is in them.
+    SELECT session_id, source, count(*) FILTER (cost_usd IS NULL) AS unpriced_api_calls, (
+        SELECT sum(p.cost_usd) FROM corpus_spend p
+        WHERE p.session_id = call.session_id AND p.source = call.source
+    ) AS cost_usd
     FROM call GROUP BY session_id, source
 ), thread AS (
     -- One row per affected thread per period, so the grains above it sum threads rather than

@@ -1,9 +1,11 @@
 """One transcript's lines as the session's entities: turns, api calls, tool calls, compactions,
 interjections.
 
-`parse` drives the five readers below, each walking the same lines for what it is looking for.
-The lines arrive already validated against their record models (`extract/transcript.py`), so a
-reader here reads attributes and never guesses at a shape.
+`parse` drives the readers, each walking the same lines for what it is looking for. The two that
+read what was said to the model are `extract/prompts.py`, and compactions are
+`extract/compactions.py`; the rest are below. The lines arrive
+already validated against their record models (`extract/transcript.py`), so a reader reads
+attributes and never guesses at a shape.
 
 Every field these readers reach for is declared on a model in `extract/records/` with the
 session that proved it (`docs/schema.md`).
@@ -12,22 +14,21 @@ session that proved it (`docs/schema.md`).
 import json
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import PurePath
 from typing import NamedTuple
 
-from hyphae.extract.errors import TranscriptSchemaError
-from hyphae.extract.records.attachments import (
-    AttachmentRecord,
-    Origin,
-    PromptImage,
-    QueuedCommand,
-)
+from hyphae.extract.compactions import SummaryRequest, compactions_of
+from hyphae.extract.drift import DriftLog
+from hyphae.extract.prompts import interjections_of, turns_of
+from hyphae.extract.records.assistant import AssistantRecord
 from hyphae.extract.records.blocks import (
     AdvisorToolResultBlock,
     Block,
+    DocumentResult,
     FallbackBlock,
+    ImageResult,
     ResultPart,
     ServerToolUseBlock,
     TextBlock,
@@ -36,32 +37,22 @@ from hyphae.extract.records.blocks import (
     ToolResultBlock,
     ToolUseBlock,
 )
-from hyphae.extract.records.conversation import AssistantRecord, UserRecord
+from hyphae.extract.records.bookkeeping import ApiRequestRecord, CallStartedRecord
 from hyphae.extract.records.messages import AssistantMessage, ToolUseResult
-from hyphae.extract.records.registry import (
-    AdvisorResult,
-    ContentBlock,
-    MachineTag,
-    TurnTag,
-)
-from hyphae.extract.records.system import CompactBoundaryRecord
+from hyphae.extract.records.registry import AdvisorResult
+from hyphae.extract.records.user import UserRecord
+from hyphae.extract.spending import spending_of
 from hyphae.extract.transcript import Line, required, required_timestamp, timestamp_of
-from hyphae.models.trace import (
-    MAIN_SOURCE,
-    ApiCall,
-    Compaction,
-    Interjection,
-    Sender,
-    ToolCall,
-    Turn,
-)
-from hyphae.pricing import SYNTHETIC_MODEL, TokenUsage, compute_cost
+from hyphae.models.trace import ApiCall, Compaction, Interjection, ToolCall, Turn
+from hyphae.pricing import SYNTHETIC_MODEL
 
-# A leading tag, with or without attributes: `<teammate-message teammate_id="...">` names
-# who sent it, so the name ends at whitespace as well as at the closing bracket.
-_LEADING_TAG = re.compile(r"<([A-Za-z0-9_-]+)(?=[\s>])")
-_COMMAND_NAME = re.compile(r"<command-name>(.*?)</command-name>", re.DOTALL)
-_COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
+# How a result opens when Claude Code wrote the rest of it to a file.
+_OFFLOADED = re.compile(
+    r"<persisted-output>\nOutput too large \([^)\n]*\)\. [^\n]*saved to: ([^\n]+)"
+)
+
+# What stands in a result's text for a part that has none.
+_WORDLESS: dict[type[ResultPart], str] = {ImageResult: "[image]", DocumentResult: "[document]"}
 
 
 class Parsed(NamedTuple):
@@ -83,15 +74,10 @@ class _Result:
     is_error: bool
     offload_file: str | None
     ended_at: datetime | None
-
-
-@dataclass(frozen=True)
-class _Prompt:
-    """A user record that opens a turn."""
-
-    text: str
-    command_name: str | None
-    command_args: str | None
+    permission_source: str | None
+    permission_reason: str | None
+    denial_kind: str | None
+    hidden_failure: str | None
 
 
 class _Chunk(NamedTuple):
@@ -130,116 +116,29 @@ def _replies(lines: Iterable[Line], session_id: str) -> Iterator[_Chunk]:
         )
 
 
-def parse(lines: list[Line], session_id: str, source: str, replayed: set[int]) -> Parsed:
+def parse(
+    lines: list[Line],
+    session_id: str,
+    source: str,
+    replayed: set[int],
+    requests: Sequence[SummaryRequest],
+    drift: DriftLog,
+) -> Parsed:
     """Turns, calls and tools from one transcript, keyed to the source that wrote it.
 
     `replayed` holds the line numbers this transcript copied from an earlier one; a row
-    opened by such a line is a replay of that transcript's work.
+    opened by such a line is a replay of that transcript's work. `requests` is what the session
+    spent summarizing its threads, which no transcript records. `drift` takes a prompt or a
+    message written in a form no registry names.
     """
-    turns, turn_by_line = _turns(lines, session_id, source, replayed)
+    turns, turn_by_line = turns_of(lines, session_id, source, replayed, drift)
     return Parsed(
         turns=turns,
-        api_calls=_api_calls(lines, turn_by_line, session_id, source, replayed),
+        api_calls=_api_calls(lines, turn_by_line, session_id, source, replayed, drift),
         tool_calls=_tool_calls(lines, session_id, source, replayed),
-        compactions=_compactions(lines, session_id, source, replayed),
-        interjections=_interjections(lines, turn_by_line, session_id, source, replayed),
+        compactions=compactions_of(lines, session_id, source, replayed, requests, drift),
+        interjections=interjections_of(lines, turn_by_line, session_id, source, replayed, drift),
     )
-
-
-def _turns(
-    lines: list[Line], session_id: str, source: str, replayed: set[int]
-) -> tuple[list[Turn], dict[int, str | None]]:
-    """The session's turns, and which turn each line belongs to.
-
-    A turn runs from its prompt until the next one, so its end is the latest timestamp
-    among the records in between — records are not written in timestamp order.
-    """
-    turn_by_line: dict[int, str | None] = {}
-    open_turn: str | None = None
-    spans: dict[str, list[datetime]] = {}
-    turns: list[Turn] = []
-    for line in lines:
-        prompt = _prompt(line, session_id, source)
-        if prompt is not None:
-            open_turn = required(line.uuid, line, session_id, "uuid")
-            spans[open_turn] = []
-            turns.append(
-                Turn(
-                    id=open_turn,
-                    session_id=session_id,
-                    source=source,
-                    index=len(turns),
-                    prompt=prompt.text,
-                    command_name=prompt.command_name,
-                    command_args=prompt.command_args,
-                    started_at=required_timestamp(line, session_id),
-                    # Replaced below, once the turn's span is known.
-                    ended_at=required_timestamp(line, session_id),
-                    replayed=line.line_no in replayed,
-                )
-            )
-        turn_by_line[line.line_no] = open_turn
-        moment = timestamp_of(line.record)
-        if open_turn is not None and moment is not None:
-            spans[open_turn].append(moment)
-    # Every span holds at least the prompt's own timestamp, which the loop above required.
-    return [replace(turn, ended_at=max(spans[turn.id])) for turn in turns], turn_by_line
-
-
-def _prompt(line: Line, session_id: str, source: str) -> _Prompt | None:
-    """Whether this record opens a turn, and the prompt if it does.
-
-    The filters run before the tag registry: `isMeta` records carry tags of their own that
-    the registry deliberately does not list.
-    """
-    record = line.record
-    if not isinstance(record, UserRecord):
-        return None
-    # These flags are absent on ordinary prompts — absence means "no". `isSidechain` marks
-    # delegated work, and excludes it only in the main transcript, where the subagent's own
-    # file states it better; inside that file every record is sidechain.
-    if record.isMeta or record.isCompactSummary:
-        return None
-    if source == MAIN_SOURCE and record.isSidechain:
-        return None
-    message = required(record.message, line, session_id, "message")
-    content = required(message.content, line, session_id, "message.content")
-    if isinstance(content, list):
-        return _block_prompt(content)
-    text = content.strip()
-    if not text:
-        return None
-    if not text.startswith("<"):
-        return _Prompt(text=content, command_name=None, command_args=None)
-    match = _LEADING_TAG.match(text)
-    tag = match.group(1) if match else text[:40]
-    if tag in MachineTag:
-        return None
-    if tag not in TurnTag:
-        raise TranscriptSchemaError(
-            f"Unknown leading prompt tag <{tag}> in session {session_id}, line {line.line_no}"
-        )
-    return _Prompt(
-        text=content,
-        command_name=_captured(_COMMAND_NAME, content),
-        command_args=_captured(_COMMAND_ARGS, content),
-    )
-
-
-def _block_prompt(blocks: Sequence[Block]) -> _Prompt | None:
-    """A block-content user record is a prompt unless it is carrying a tool result back."""
-    kinds = {block.BLOCK for block in blocks}
-    if ContentBlock.TOOL_RESULT in kinds:
-        return None
-    if not kinds & {ContentBlock.TEXT, ContentBlock.IMAGE}:
-        return None
-    text = "".join(block.text or "" for block in blocks if isinstance(block, TextBlock))
-    return _Prompt(text=text, command_name=None, command_args=None)
-
-
-def _captured(pattern: re.Pattern[str], content: str) -> str | None:
-    match = pattern.search(content)
-    return match.group(1).strip() if match else None
 
 
 def _api_calls(
@@ -248,6 +147,7 @@ def _api_calls(
     session_id: str,
     source: str,
     replayed: set[int],
+    drift: DriftLog,
 ) -> list[ApiCall]:
     """One `ApiCall` per assistant message, however many records it was written across.
 
@@ -256,6 +156,11 @@ def _api_calls(
     messages in the corpus span several records, so grouping is not optional.
     """
     at_uuid = {line.uuid: line for line in lines if line.uuid}
+    sent = {
+        required(line.record.id, line, session_id, "id"): required_timestamp(line, session_id)
+        for line in lines
+        if isinstance(line.record, ApiRequestRecord)
+    }
     chunks: dict[str, list[_Chunk]] = {}
     for chunk in _replies(lines, session_id):
         chunks.setdefault(chunk.call_id, []).append(chunk)
@@ -265,7 +170,11 @@ def _api_calls(
         # The chunks of one message repeat the same usage and the rest of the reply's envelope;
         # the last is the file's final word on all of it.
         model = required(last.message.model, last.line, session_id, "message.model")
-        tokens = _tokens(last, session_id)
+        usage = required(last.message.usage, last.line, session_id, "message.usage")
+        tokens, cost = spending_of(model, usage, last.line, session_id, "message.usage", drift)
+        details = usage.output_tokens_details
+        # Each `thinking` block's own record times that block, so the reply's time is their sum.
+        thought = [ms for one in group if (ms := one.record.thinkingDurationMs) is not None]
         # None when the record this call answers is not in this file — after a compaction, or
         # in a fork that opens mid-conversation — and when the reply answers nothing at all,
         # which 23 records in the store say with a null `parentUuid` (scanned 2026-09-04).
@@ -285,7 +194,14 @@ def _api_calls(
                 # Present only while a skill was driving.
                 attribution_skill=last.record.attributionSkill,
                 request_id=last.record.requestId,
-                started_at=required_timestamp(answered or first.line, session_id),
+                # A reply whose request was not recorded began, as far as the file says, when
+                # what it answers was written. A resume can date that record after the reply.
+                started_at=sent.get(first.record.requestRef or "")
+                or min(
+                    required_timestamp(line, session_id)
+                    for line in (answered, first.line)
+                    if line is not None
+                ),
                 ended_at=required_timestamp(last.line, session_id),
                 input_tokens=tokens.input,
                 output_tokens=tokens.output,
@@ -293,7 +209,9 @@ def _api_calls(
                 cache_creation_tokens=tokens.cache_creation,
                 cache_5m_tokens=tokens.cache_5m,
                 cache_1h_tokens=tokens.cache_1h,
-                cost_usd=compute_cost(model, tokens),
+                thinking_tokens=details.thinking_tokens if details else None,
+                thinking_ms=sum(thought) if thought else None,
+                cost_usd=cost,
                 synthetic=model == SYNTHETIC_MODEL,
                 text=_blocks(group, TextBlock, lambda block: block.text),
                 thinking=_blocks(group, ThinkingBlock, lambda block: block.thinking),
@@ -303,28 +221,6 @@ def _api_calls(
             )
         )
     return calls
-
-
-def _tokens(chunk: _Chunk, session_id: str) -> TokenUsage:
-    """What one reply reported spending, as the pricing table charges it.
-
-    Every chunk of a reply repeats the counts, so the caller passes the one it is reading from.
-    A count that is missing is not a zero — it is a reply nothing can be priced from.
-    """
-
-    def counted(value: int | None, field: str) -> int:
-        return required(value, chunk.line, session_id, f"message.usage.{field}")
-
-    usage = required(chunk.message.usage, chunk.line, session_id, "message.usage")
-    split = usage.cache_creation
-    return TokenUsage(
-        input=counted(usage.input_tokens, "input_tokens"),
-        output=counted(usage.output_tokens, "output_tokens"),
-        cache_read=counted(usage.cache_read_input_tokens, "cache_read_input_tokens"),
-        cache_creation=counted(usage.cache_creation_input_tokens, "cache_creation_input_tokens"),
-        cache_5m=split.ephemeral_5m_input_tokens if split else None,
-        cache_1h=split.ephemeral_1h_input_tokens if split else None,
-    )
 
 
 def _fallback_from(group: Iterable[_Chunk], session_id: str) -> str | None:
@@ -346,9 +242,11 @@ def _tool_calls(
 ) -> list[ToolCall]:
     """Every tool the transcript asked for, paired with the record that answered it.
 
-    A message issuing several calls usually writes one record per call, in the order Claude
-    Code got round to running them — so the batch shares the earliest of those timestamps
-    and says the start is synthetic, rather than reporting an execution order as a duration.
+    A call whose start Claude Code recorded keeps it (`call-started`, main thread only, from
+    `2.1.355`). For the rest, a message issuing several calls usually writes one record per
+    call, in the order Claude Code got round to running them — so the batch shares the
+    earliest of those timestamps and says the start is synthetic, rather than reporting an
+    execution order as a duration.
 
     A server-side call sits in that same stream but is not part of that batch: its record
     is the request itself, so it keeps its own start.
@@ -360,6 +258,7 @@ def _tool_calls(
         for block in chunk.blocks
         if isinstance(block, ToolUseBlock | ServerToolUseBlock)
     ]
+    measured = _measured_starts(lines, session_id)
     # A batch is the *records* a message issued its calls from, not the calls: several
     # `tool_use` blocks in one record were issued together and share that record's real
     # timestamp, so counting blocks would call a measured start synthetic (both shapes are
@@ -372,9 +271,10 @@ def _tool_calls(
     calls = []
     for index, (chunk, block) in enumerate(issued):
         server_side = isinstance(block, ServerToolUseBlock)
-        batch = [] if server_side else list(batches[chunk.call_id].values())
+        batch: list[datetime] = [] if server_side else list(batches[chunk.call_id].values())
         tool_use_id = required(block.id, chunk.line, session_id, "tool_use.id")
         result = results.get(tool_use_id)
+        began = measured.get(tool_use_id)
         calls.append(
             ToolCall(
                 id=tool_use_id,
@@ -389,16 +289,30 @@ def _tool_calls(
                 offload_file=result.offload_file if result else None,
                 is_error=result.is_error if result else False,
                 incomplete=result is None,
-                started_at=(
-                    required_timestamp(chunk.line, session_id) if server_side else min(batch)
-                ),
+                started_at=began
+                or (required_timestamp(chunk.line, session_id) if server_side else min(batch)),
                 ended_at=result.ended_at if result else None,
-                duration_synthetic=len(batch) > 1,
+                duration_synthetic=began is None and len(batch) > 1,
+                permission_source=result.permission_source if result else None,
+                permission_reason=result.permission_reason if result else None,
+                denial_kind=result.denial_kind if result else None,
+                hidden_failure=result.hidden_failure if result else None,
                 # The issuing record decides: a fork copies the call and its answer together.
                 replayed=chunk.line.line_no in replayed,
             )
         )
     return calls
+
+
+def _measured_starts(lines: list[Line], session_id: str) -> dict[str, datetime]:
+    """When each tool really began, for the calls Claude Code wrote a record about."""
+    return {
+        required(line.record.toolUseId, line, session_id, "toolUseId"): required_timestamp(
+            line, session_id
+        )
+        for line in lines
+        if isinstance(line.record, CallStartedRecord)
+    }
 
 
 def _tool_results(lines: list[Line], session_id: str) -> dict[str, _Result]:
@@ -415,20 +329,25 @@ def _tool_results(lines: list[Line], session_id: str) -> dict[str, _Result]:
         message = required(record.message, line, session_id, "message")
         if not isinstance(message.content, list):
             continue
-        # Present on tool-result records only, and a string or a list on a few older ones,
-        # which carry no offload pointer.
-        details = record.toolUseResult
-        path = details.persistedOutputPath if isinstance(details, ToolUseResult) else None
+        # Present on tool-result records only, and a string or a list on some.
+        details = record.toolUseResult if isinstance(record.toolUseResult, ToolUseResult) else None
+        decision = record.permissionDecision
         for block in message.content:
             if not isinstance(block, ToolResultBlock):
                 continue
             answered = required(block.tool_use_id, line, session_id, "tool_result.tool_use_id")
+            text = _result_text(required(block.content, line, session_id, "tool_result.content"))
+            path = (details.persistedOutputPath if details else None) or _offloaded_to(text)
             results[answered] = _Result(
-                text=_result_text(required(block.content, line, session_id, "tool_result.content")),
+                text=text,
                 # Absent on most results — absence means the tool succeeded.
                 is_error=bool(block.is_error),
                 offload_file=PurePath(path).name if path else None,
                 ended_at=timestamp_of(record),
+                permission_source=decision.source if decision else None,
+                permission_reason=decision.reasonType if decision else None,
+                denial_kind=record.toolDenialKind,
+                hidden_failure=details.hiddenRunFailure if details else None,
             )
     return results
 
@@ -457,20 +376,39 @@ def _advisor_results(lines: list[Line], session_id: str) -> dict[str, _Result]:
                 is_error=error,
                 offload_file=None,
                 ended_at=timestamp_of(chunk.record),
+                # Anthropic ran it, so nothing on this machine was asked to allow it.
+                permission_source=None,
+                permission_reason=None,
+                denial_kind=None,
+                hidden_failure=None,
             )
     return results
+
+
+def _offloaded_to(text: str) -> str | None:
+    """The path a result's own words give for output Claude Code wrote to a file.
+
+    An MCP tool's result and a subagent's say it nowhere else: neither carries the
+    `persistedOutputPath` the main thread's local tools do.
+    """
+    said = _OFFLOADED.match(text)
+    return said[1] if said else None
 
 
 def _result_text(content: str | Sequence[ResultPart]) -> str:
     """A result flattened to text, whether it was recorded as a string or as blocks.
 
-    Only a `text` part carries words; an image and a tool reference carry none. A part of an
-    unregistered kind never reaches here either — the union `ToolResultBlock.content` declares
-    is what a block-form result validates against.
+    A part with no words leaves a mark saying what it was, so an image does not read as a tool
+    that returned nothing. A tool reference names a tool the model may now call, and adds none.
+    A part of an unregistered kind never reaches here — the union `ToolResultBlock.content`
+    declares is what a block-form result validates against.
     """
     if isinstance(content, str):
         return content
-    return "".join(part.text or "" for part in content if isinstance(part, TextResult))
+    return "".join(
+        (part.text or "") if isinstance(part, TextResult) else _WORDLESS.get(type(part), "")
+        for part in content
+    )
 
 
 def _blocks[B: Block](
@@ -484,187 +422,4 @@ def _blocks[B: Block](
     """
     return "".join(
         words(block) or "" for chunk in group for block in chunk.blocks if isinstance(block, kind)
-    )
-
-
-def _compactions(
-    lines: list[Line], session_id: str, source: str, replayed: set[int]
-) -> list[Compaction]:
-    """Every point this transcript summarised itself to free context.
-
-    Each boundary is written alongside the summary that replaced the history, so one row
-    here is one `isCompactSummary` user record in the same file.
-    """
-    compactions = []
-    for line in lines:
-        record = line.record
-        if not isinstance(record, CompactBoundaryRecord):
-            continue
-        # All 1,510 boundaries in the store carry the object and its four numbers (scanned
-        # 2026-09-04), so a boundary missing one is a shape nobody has recorded.
-        meta = required(record.compactMetadata, line, session_id, "compactMetadata")
-        compactions.append(
-            Compaction(
-                id=required(record.uuid, line, session_id, "uuid"),
-                session_id=session_id,
-                source=source,
-                timestamp=required_timestamp(line, session_id),
-                trigger=required(meta.trigger, line, session_id, "compactMetadata.trigger"),
-                pre_tokens=required(meta.preTokens, line, session_id, "compactMetadata.preTokens"),
-                post_tokens=required(
-                    meta.postTokens, line, session_id, "compactMetadata.postTokens"
-                ),
-                duration_ms=required(
-                    meta.durationMs, line, session_id, "compactMetadata.durationMs"
-                ),
-                replayed=line.line_no in replayed,
-            )
-        )
-    return compactions
-
-
-# `commandMode` on a background task's notice, which carries no `origin` of its own.
-_TASK_NOTICE = "task-notification"
-# Every `origin.kind` a mid-turn message has been recorded with (scanned 2026-09-25); a task's
-# notice names itself only on a `user` record.
-_SENDERS = {
-    "human": Sender.PERSON,
-    "coordinator": Sender.AGENT,
-    "peer": Sender.AGENT,
-    _TASK_NOTICE: Sender.TASK,
-}
-# The first line of a mid-turn message written as a `user` record, and the `origin.kind` under
-# it (1,068 records, scanned 2026-09-25). The person's is the same notice Claude Code gives a
-# queued command; the task's opens a preamble above the notice's own markup.
-_MID_TURN_LEADS = {
-    "The coordinator sent a message while you were working:": "coordinator",
-    "Another Claude session sent a message while you were working:": "peer",
-    "The user sent a new message while you were working:": "human",
-    "[SYSTEM NOTIFICATION - NOT USER INPUT]": _TASK_NOTICE,
-}
-# A peer's message to a session that was idle: no turn was running to hear it (32 records).
-_IDLE_LEADS = frozenset({"Another Claude session sent a message:"})
-# Where a task's notice begins below the preamble, as a queued command's does.
-_TASK_NOTICE_TAG = "<task-notification>"
-# How much of an unknown lead line an error quotes: it may be the sender's own first line.
-_QUOTED_LEAD_CHARS = 60
-
-
-class _Heard(NamedTuple):
-    """One mid-turn message as its row stores it."""
-
-    sender: Sender
-    text: str
-
-
-def _interjections(
-    lines: list[Line],
-    turn_by_line: dict[int, str | None],
-    session_id: str,
-    source: str,
-    replayed: set[int],
-) -> list[Interjection]:
-    """Every message delivered while a turn ran, under the turn open where it sits in the file.
-
-    File order rather than the record's timestamp places it, as it places an api call: a
-    message typed during one turn can wait in the queue and land in the next.
-    """
-    interjections = []
-    for line in lines:
-        heard = _heard(line, session_id)
-        if heard is None:
-            continue
-        interjections.append(
-            Interjection(
-                id=required(line.uuid, line, session_id, "uuid"),
-                session_id=session_id,
-                source=source,
-                turn_id=turn_by_line[line.line_no],
-                timestamp=required_timestamp(line, session_id),
-                sender=heard.sender,
-                text=heard.text,
-                replayed=line.line_no in replayed,
-            )
-        )
-    return interjections
-
-
-def _heard(line: Line, session_id: str) -> _Heard | None:
-    """The mid-turn message a record carries, if it carries one.
-
-    Claude Code writes one two ways, and an agent run still hears both: as a `queued_command`
-    attachment, and as a `user` record flagged `isMeta` whose `origin` names the sender.
-    """
-    record = line.record
-    if isinstance(record, AttachmentRecord) and isinstance(record.attachment, QueuedCommand):
-        command = record.attachment
-        return _Heard(_sender(command, line, session_id), _flattened(command, line, session_id))
-    if isinstance(record, UserRecord) and record.isMeta and record.origin is not None:
-        return _relayed(record, record.origin, line, session_id)
-    return None
-
-
-def _sender(command: QueuedCommand, line: Line, session_id: str) -> Sender:
-    """Who sent a queued command: a task by its mode, anyone else by its `origin`.
-
-    A peer's typed message is `prompt`-mode like the person's, so the mode alone cannot tell
-    the two apart.
-    """
-    if command.commandMode == _TASK_NOTICE:
-        return Sender.TASK
-    kind = required(command.origin, line, session_id, "origin").kind
-    sender = _SENDERS.get(kind) if kind is not None else None
-    if sender is None:
-        raise TranscriptSchemaError(
-            f"Unknown interjection sender `{kind}` in session {session_id}, line {line.line_no}"
-        )
-    return sender
-
-
-def _relayed(record: UserRecord, origin: Origin, line: Line, session_id: str) -> _Heard | None:
-    """A mid-turn message written as a `user` record, or None for one no turn was running for.
-
-    The lead line says what the message is and `origin.kind` who sent it; a record where the two
-    disagree is a shape nobody has recorded, so it crashes rather than pick one. A task's text
-    starts at its notice's tag, the shape a queued notice stores; anyone else's is everything
-    below the lead, Claude Code's closing advice included.
-    """
-    message = required(record.message, line, session_id, "message")
-    content = required(message.content, line, session_id, "message.content")
-    if not isinstance(content, str):
-        raise TranscriptSchemaError(
-            f"A relayed message written as blocks in session {session_id}, line {line.line_no}"
-        )
-    lead, _, body = content.partition("\n")
-    if lead in _IDLE_LEADS:
-        return None
-    where = f"in session {session_id}, line {line.line_no}"
-    expected = _MID_TURN_LEADS.get(lead)
-    if expected is None:
-        raise TranscriptSchemaError(
-            f"Unknown lead line `{lead[:_QUOTED_LEAD_CHARS]}` on a relayed message {where}"
-        )
-    if origin.kind != expected:
-        raise TranscriptSchemaError(
-            f"Interjection sender `{origin.kind}` under the lead line for `{expected}` {where}"
-        )
-    sender = _SENDERS[expected]
-    if sender is not Sender.TASK:
-        return _Heard(sender, body)
-    at = body.find(_TASK_NOTICE_TAG)
-    if at < 0:
-        raise TranscriptSchemaError(f"A task's relayed notice with no {_TASK_NOTICE_TAG} {where}")
-    return _Heard(sender, body[at:])
-
-
-def _flattened(command: QueuedCommand, line: Line, session_id: str) -> str:
-    """A queued prompt as text: a string whole, a block list as its text joined by blank lines
-    with each picture standing as `[image]`."""
-    if isinstance(command.prompt, str):
-        return command.prompt
-    return "\n\n".join(
-        "[image]"
-        if isinstance(block, PromptImage)
-        else required(block.text, line, session_id, "attachment.prompt.text")
-        for block in command.prompt
     )

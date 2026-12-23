@@ -5,30 +5,31 @@ reads each transcript into lines (`extract/transcript.py`) and those lines into 
 (`extract/parse.py`), and stamps the result with a fingerprint that decides re-extraction.
 
 The reader below it is closed-world on purpose: every record type, every `system` subtype and
-every tag a prompt can lead with is registered in `extract/records/registry.py`. A tag outside it
-stops the read; a record kind outside it is archived whole and tallied for the report `hp extract`
-prints (`.claude/rules/python.md`). What each field means, and the session that proves it, is in
+every tag a prompt can lead with is registered in `extract/records/registry.py`. Anything outside it
+is drift (`extract/drift.py`): it stops a test run, and an extract archives the record and prints
+what it met. What each field means, and the session that proves it, is in
 `docs/schema.md`.
 """
 
 import hashlib
-import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
 from hyphae import settings
-from hyphae.extract.agent_runs import agent_runs
+from hyphae.extract.agent_runs import agent_runs, read_meta
+from hyphae.extract.compactions import summary_requests
+from hyphae.extract.drift import DriftLog
 from hyphae.extract.layout import (
     DEFAULT_PROJECTS_ROOT,
+    MODEL_CALLS_SOURCE,
     SessionFiles,
     classify,
     find_sessions,
     read_offload_file,
 )
 from hyphae.extract.parse import parse
-from hyphae.extract.records.unknown import Unknowns
 from hyphae.extract.replays import replayed_lines
 from hyphae.extract.transcript import (
     pr_links,
@@ -46,7 +47,7 @@ EXTRACTOR_NAME = "claude_code"
 
 # Bump on any change to what this parser produces: the version is folded into every
 # fingerprint, so bumping it re-extracts the whole corpus on the next refresh.
-EXTRACTOR_VERSION = "9"
+EXTRACTOR_VERSION = "10"
 
 
 @dataclass(frozen=True)
@@ -73,10 +74,10 @@ class ClaudeCodeExtractor:
         # Stamped on every session this run extracts and on none it skips: a tag is the
         # caller's word about the extract, so it is the extractor that has it to give.
         self.tags = tags
-        # One pair of tallies per extractor, so the session count beside a kind or a field
-        # means "sessions this run refreshed" rather than "sessions in this file". Strict where
-        # a person is looking and a tally in an extract, which `settings.UNIT_TESTING` decides.
-        self.unknowns = Unknowns(strict=settings.UNIT_TESTING)
+        # One log per extractor, so the session count beside a drifted name means "sessions this
+        # run refreshed" rather than "sessions in this file". Strict where a person is looking
+        # and a tally in an extract, which `settings.UNIT_TESTING` decides.
+        self.drift = DriftLog(strict=settings.UNIT_TESTING)
 
     def sessions(self, project: Path) -> list[ClaudeCodeSource]:
         """Every session recorded for the typed path `project`, with each one's fingerprint."""
@@ -102,16 +103,16 @@ class ClaudeCodeExtractor:
         Every transcript the session wrote — its own and each subagent's — runs through the
         same parser, distinguished only by the `source` its rows carry.
         """
-        files = classify(source.files)
+        files = classify(source.files, self.drift)
         transcripts = [
             (MAIN_SOURCE, files.transcript),
             *((agent.id, agent.transcript) for agent in files.agents),
         ]
-        lines = {name: read_lines(path, source.id, self.unknowns) for name, path in transcripts}
-        journals = {
-            name: read_lines(path, source.id, self.unknowns) for name, path in files.journals
-        }
-        metas = {agent.id: json.loads(agent.meta.read_text()) for agent in files.agents}
+        lines = {name: read_lines(path, source.id, self.drift) for name, path in transcripts}
+        journals = {name: read_lines(path, source.id, self.drift) for name, path in files.journals}
+        if files.model_calls is not None:
+            journals[MODEL_CALLS_SOURCE] = read_lines(files.model_calls, source.id, self.drift)
+        metas = {agent.id: read_meta(agent, source.id, self.drift) for agent in files.agents}
         # The archive keeps every line of every file, duplicates included; the normalized
         # tables below read each transcript's deduplicated view.
         raw_records = [
@@ -121,7 +122,11 @@ class ClaudeCodeExtractor:
         ]
         kept = {name: resolve_duplicates(rows, source.id) for name, rows in lines.items()}
         replays = replayed_lines(kept, metas, source.id)
-        parsed = [parse(rows, source.id, name, replays[name]) for name, rows in kept.items()]
+        requests = summary_requests(journals.get(MODEL_CALLS_SOURCE, []), source.id, self.drift)
+        parsed = [
+            parse(rows, source.id, name, replays[name], requests, self.drift)
+            for name, rows in kept.items()
+        ]
         return SessionTrace(
             extractor=EXTRACTOR_NAME,
             extractor_version=EXTRACTOR_VERSION,

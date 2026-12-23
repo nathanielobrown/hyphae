@@ -4,12 +4,13 @@ Which records carry a field is derived from inheritance rather than written down
 field lives on the mixin whose subclasses have it, so nothing states the set twice.
 """
 
-from typing import Annotated, ClassVar
+from typing import Annotated, Any, ClassVar
 
 from pydantic import Field
 
 from hyphae.extract.records.evidence import (
     CENSUS,
+    DISK_CENSUS,
     DUP_UUID,
     LEGACY_ENTRYPOINT,
     REGISTRY_ZOO,
@@ -107,6 +108,13 @@ AGENT_ID = (
 )
 AGENT_ID_EVIDENCE = Cited(SPINE, "2.1.221", note="every record of each subagent thread")
 
+# What `version` says, likewise: an `api-request` carries it outside the context mixin.
+VERSION = (
+    "The Claude Code version that wrote the record, and the version every schema "
+    "claim here is dated by"
+)
+VERSION_EVIDENCE = Cited(SPINE, "2.1.221")
+
 
 class ForkedFrom(Described):
     """The transcript a fork branched from, and the record it branched at."""
@@ -145,14 +153,8 @@ class SessionContext(Identified):
     ]
     version: Annotated[
         str | None,
-        Field(
-            default=None,
-            description=(
-                "The Claude Code version that wrote the record, and the version every schema "
-                "claim here is dated by"
-            ),
-        ),
-        Cited(SPINE, "2.1.221"),
+        Field(default=None, description=VERSION),
+        VERSION_EVIDENCE,
     ]
     entrypoint: Annotated[
         str | None,
@@ -233,6 +235,27 @@ class SessionContext(Identified):
             ),
         ),
         Cited(scan=CENSUS, note="only `2.1.220` writes it"),
+    ]
+    dataFlowOn: Annotated[
+        bool | None,
+        Field(
+            default=None,
+            description=(
+                "Claude Code was tracking which data reached the thread (`data-flow-records`). "
+                "Recorded only as true, from `2.1.332`"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
+    ]
+    toolLimits: Annotated[
+        dict[str, Any] | None,
+        Field(
+            default=None,
+            description=(
+                "The tools the thread was allowed, as a `tools` list; `*` means every one"
+            ),
+        ),
+        Cited(scan=DISK_CENSUS),
     ]
 
 

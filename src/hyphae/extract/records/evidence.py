@@ -17,8 +17,10 @@ DUP_UUID = "tests/fixtures/dup_uuid/"
 FORK_BYREF = "tests/fixtures/fork_byref/"
 FORK_ORIGIN = "tests/fixtures/fork_origin/"
 INTERJECTION = "tests/fixtures/interjection/"
+INTERRUPTED = "tests/extract/fixtures/interrupted/"
 LEGACY_ENTRYPOINT = "tests/fixtures/legacy_entrypoint/"
 LEGACY_TITLE = "tests/fixtures/legacy_title/"
+MODEL_CALLS = "tests/fixtures/model_calls/"
 MODEL_ONLY = "tests/fixtures/model_only/"
 OFFLOAD = "tests/fixtures/offload/"
 PARALLEL_TOOLS = "tests/fixtures/parallel_tools/"
@@ -26,6 +28,7 @@ REGISTRY_ZOO = "tests/fixtures/registry_zoo/"
 RESUME_PAIR = "tests/fixtures/resume_pair/"
 SERVER_TOOLS = "tests/fixtures/server_tools/"
 SPINE = "tests/fixtures/spine/"
+TEAMMATE = "tests/fixtures/teammate/"
 WORKFLOW = "tests/fixtures/workflow/"
 
 # The scan behind every claim no fixture holds: `hp extract`'s own archive, read field by field.
@@ -36,6 +39,10 @@ CENSUS = "the canonical store, 705,431 records in 630 sessions, scanned 2026-09-
 ATTACHMENT_CENSUS = (
     "the canonical store, 86,166 `attachment` records in 1,469 sessions, scanned 2026-09-25"
 )
+
+# Every session Claude Code still had on this machine, read off disk rather than from the store:
+# what the versions after `2.1.263` write.
+DISK_CENSUS = "every session on disk, 320,368 records in 243 sessions, scanned 2026-12-22"
 
 
 @dataclass(frozen=True)
@@ -59,6 +66,16 @@ class Cited:
 
 
 @dataclass(frozen=True)
+class SameAs:
+    """Marks a field holding an object the tables already describe at another path.
+
+    The tables print the field and point there. The drift walk still reads every key under it.
+    """
+
+    path: str
+
+
+@dataclass(frozen=True)
 class Among:
     """A step into every block of one kind inside a content list.
 
@@ -79,6 +96,6 @@ class Described(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 
     # A non-empty reason marks the model opaque: it declares the fields a reader opens and claims
-    # nothing about the rest, so `UnknownFields`' walk stops here rather than reporting what
+    # nothing about the rest, so the drift walk stops here rather than reporting what
     # Claude Code does not own. Setting it silences the walk, so exactly two models may.
     OPAQUE: ClassVar[str] = ""

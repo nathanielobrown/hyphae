@@ -15,9 +15,9 @@ Both `hp digest` and `hp show` take full ids and read the trace store without wr
 
 ## What a digest keeps
 
-Turns are numbered `T1`, `T2`, and so on, and each tool call is numbered within its turn so reviewers can cite `T3 · Read #2`. `T0` holds work outside any turn of the thread's own, such as calls before the first prompt. Compactions and mid-turn messages appear where they landed. A fork's digest omits history copied from its caller.
+Turns are numbered `T1`, `T2`, and so on, and each tool call is numbered within its turn so reviewers can cite `T3 · Read #2`. `T0` holds work outside any turn of the thread's own, such as calls before the first prompt. Compactions and mid-turn messages appear where they landed. A turn says who opened it (`by`) unless a person or an SDK program prompted a session's own thread. A turn a person stopped says when. A call that was refused has the reason as its status, and so does a command that exited clean while something inside it failed. A fork's digest omits history copied from its caller.
 
-The header lists the session, project, branch, Claude Code version, models, start time, duration, and cost. For the main thread, duration shows wall time followed by active time when recorded.
+The header lists the session, project, branch, Claude Code version, models, start time, duration, and cost. For the main thread, duration shows wall time followed by active time when recorded, and Claude Code's own total for the session stands under our cost for the thread.
 
 Replies are always whole, and prompts are whole except for oversized blocks such as long pastes. Other long values are cut, leaving an elision marker:
 

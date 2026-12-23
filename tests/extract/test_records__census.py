@@ -28,11 +28,17 @@ import duckdb
 import pytest
 from pydantic import ValidationError
 
+from hyphae.extract.drift import Drift, DriftLog, note_undeclared
 from hyphae.extract.records.blocks import BLOCK_MODELS, RESULT_MODELS, Kinded
 from hyphae.extract.records.evidence import Described
 from hyphae.extract.records.registry import ArchiveRecordType
-from hyphae.extract.records.shapes import ArchivedRecord, Record, kind_of, model_for
-from hyphae.extract.records.unknown import Unknowns
+from hyphae.extract.records.shapes import (
+    ArchivedRecord,
+    Record,
+    is_registered,
+    kind_of,
+    model_for,
+)
 
 # Names a real trace store for the sweep below. Off by default: the store holds private
 # session data (`docs/store.md`).
@@ -59,7 +65,7 @@ class Census:
     blocks: Counter[tuple[str, str]] = field(default_factory=Counter)
     # The kinds no registry names and the fields no model declares, tallied rather than raised:
     # the declaration list this sweep exists to produce.
-    unknown: Unknowns = field(default_factory=lambda: Unknowns(strict=False))
+    drift: DriftLog = field(default_factory=lambda: DriftLog(strict=False))
     # The other side of that walk: one entry per key sitting where it stops. Keys only —
     # a key is a field name, and this file prints no value.
     unclaimed: Counter[str] = field(default_factory=Counter)
@@ -68,7 +74,7 @@ class Census:
 def unclaimed_keys(model: Described, path: str, found: Counter[str]) -> None:
     """Every key one level under a place the declaration walk stops, by the path it sits at.
 
-    `UnknownFields` claims nothing about an opaque model's own keys or the interior of a
+    `note_undeclared` claims nothing about an opaque model's own keys or the interior of a
     dict-typed leaf, so nothing else in the suite would ever name them. A reader who wants a
     field there declares it on the model, which is how `persistedOutputPath` and `runId` came
     off this side and onto `ToolUseResult`; this is the menu that choice is made from. One
@@ -85,7 +91,8 @@ def unclaimed_keys(model: Described, path: str, found: Counter[str]) -> None:
             unclaimed_keys(value, step, found)
         elif isinstance(value, dict):
             for key in value:
-                found[f"{step}.{key}"] += 1
+                # A map keyed by tool call has no field names, so all its keys count as one.
+                found[f"{step}.{'<tool call>' if key.startswith('toolu_') else key}"] += 1
         elif isinstance(value, list):
             for item in value:
                 if isinstance(item, Kinded):
@@ -112,13 +119,12 @@ def swept(census: Census, session_id: str, line_no: int, raw: str) -> None:
     """One row through its model, with everything the sweep counts about it."""
     record: dict[str, Any] = json.loads(raw)
     kind = str(record.get("type"))
-    model = model_for(record)
-    if model is None:
-        # A kind neither registry names: the extract archives it and reports it, and so does the
+    if not is_registered(record):
+        # A kind no registry names: the extract archives it and reports it, and so does the
         # sweep — one entry here beats stopping at the first of them, which is the whole point of
         # reading the archive in one pass.
-        census.unknown.kinds.note(kind_of(record), session_id, line_no)
-        model = ArchivedRecord
+        census.drift.note(Drift.RECORD_KIND, kind_of(record), session_id, line_no)
+    model = model_for(record) or ArchivedRecord
     census.models[(kind, model.__name__)] += 1
     try:
         parsed: Record = model.model_validate(record)
@@ -126,7 +132,7 @@ def swept(census: Census, session_id: str, line_no: int, raw: str) -> None:
         for fault in error.errors(include_input=False, include_url=False):
             census.failures[(kind, ".".join(str(part) for part in fault["loc"]))] += 1
         return
-    census.unknown.fields.note(parsed, session_id, line_no)
+    note_undeclared(parsed, kind, session_id, line_no, census.drift)
     unclaimed_keys(parsed, kind, census.unclaimed)
     if (result := record.get("toolUseResult")) is not None:
         census.result_forms[type(result).__name__] += 1
@@ -180,7 +186,7 @@ def test_every_recorded_record_validates_against_its_model(census: Census) -> No
     assert census.failures == Counter()
     # A kind no registry names is the other half of the same question, and the message is the
     # registration list: each one is `ArchiveRecordType` or `SystemSubtype` plus a comment.
-    assert census.unknown.kinds.report() == ""
+    assert census.drift.names(Drift.RECORD_KIND) == []
     # And the sweep really resolved records rather than skipping them: every row was read
     # through a model, so the inventory accounts for all of them.
     assert sum(census.models.values()) == census.records
@@ -194,7 +200,7 @@ def test_no_recorded_record_carries_a_field_the_models_do_not_declare(census: Ce
     is declared with a fixture citation where a session can be trimmed to show it, and with a
     `Cited(scan=...)` where it cannot.
     """
-    assert census.unknown.fields.report() == ""
+    assert census.drift.names(Drift.FIELD) == [], census.drift.report()
 
 
 @pytest.mark.slow  # The same sweep; see above.

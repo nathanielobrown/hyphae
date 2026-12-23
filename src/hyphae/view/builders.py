@@ -317,13 +317,16 @@ def unattached_node(session_id: str, rows: list[Row], held: Ledger) -> Node:
 
 
 def _turn_title(row: Row) -> str:
-    """What to call a turn: the command it ran and what followed, else the prompt as typed.
+    """What to call a turn: the command it ran and what followed, else the summary in the notice
+    that opened it, else the prompt as typed.
 
     The prompt is last because a slash command's prompt is the `<command-…>` wrapper Claude
     Code put around it, which says nothing in the width of a NavTree.
     """
     if row["command_name"] is not None:
         return f"{row['command_name']} {row['command_args'] or ''}".strip()
+    if row["notice"] is not None:
+        return row["notice"]
     # The store declares a turn's prompt NOT NULL (`store/trace_store.py`), so this arm always
     # has something to say, even when what it says is the empty string.
     return row["prompt"]
