@@ -50,7 +50,7 @@ A sweep also archives each full page — its DOM and every resource it fetched. 
 
 Accept page changes on the PR's last build before you land it. PRs land by squash, so the landed commit does not descend from the commits you reviewed; Chromatic looks up the PR behind it and takes that PR's last build as the baseline, which needs the Chromatic GitHub App installed on this repository. A change nobody accepted stays pending on `main`, and every branch cut from there reports it again until someone accepts the `main` build.
 
-A snapshot should change only when its page does. The gallery freezes its clock to the corpus, and `tests/conftest.py:build_enriched_store` derives each planted description from the item's own key and gives them all one timestamp, so adding a fixture leaves the descriptions on existing pages alone. The projects page and the session list cover the whole corpus, so a new fixture does change those.
+A snapshot should change only when its page does. The sweep archives a page once `tests/e2e/specs/settled.ts` finds nothing still loading; `main` alone is visible before a page has fetched its own content. The gallery freezes its clock to the corpus, and `tests/conftest.py:build_enriched_store` derives each planted description from the item's own key and gives them all one timestamp, so adding a fixture leaves the descriptions on existing pages alone. The projects page and the session list cover the whole corpus, so a new fixture does change those.
 
 What goes up is the redacted fixture corpus rendered as pages, and nothing else can be: the gallery serves only the store it builds. That is what makes sending these pages to a third party acceptable at all.
 
