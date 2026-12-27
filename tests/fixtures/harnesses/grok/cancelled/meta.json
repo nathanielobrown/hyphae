@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "43e7dea5-d8a2-46f0-851a-71393e7d7baa",
+  "origin": "host-native",
+  "createdAtMs": 1798375321534,
+  "updatedAtMs": 1798377372640,
+  "title": "Retry the upload",
+  "isArchived": false,
+  "workspacePaths": [
+    "/work/demo"
+  ],
+  "latestRootBlobIdHex": {
+    "$ref": "state"
+  }
+}

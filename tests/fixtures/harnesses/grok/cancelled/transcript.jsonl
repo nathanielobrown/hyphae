@@ -1,0 +1,8 @@
+{"role": "user", "message": {"content": [{"type": "text", "text": "Add a retry to the upload script."}]}}
+{"role": "assistant", "message": {"content": [{"type": "tool_use", "id": "0_tool_ca3fe6a2-b79b-482b-97dd-6bfcb3fc4", "name": "Read", "input": {"path": "/work/demo/file1.py"}}]}}
+{"role": "assistant", "message": {"content": [{"type": "tool_use", "id": "0_tool_39b002ce-a2e7-4493-841e-55a476982", "name": "AskQuestion", "input": {"questions": [{"id": "one", "options": [{"id": "two", "label": "three"}, {"id": "four", "label": "five"}], "prompt": "six"}], "title": "one (2)"}}]}}
+{"role": "user", "message": {"content": [{"type": "text", "text": "Stop, wrong file."}]}}
+{"role": "user", "message": {"content": [{"type": "text", "text": "Carry on."}]}}
+{"role": "assistant", "message": {"content": [{"type": "tool_use", "id": "1_tool_c1536910-f5ff-4ee5-a731-7a6f17831", "name": "Write", "input": {"contents": "contents stand-in", "path": "/work/demo/file2.py"}}]}}
+{"role": "assistant", "message": {"content": [{"type": "tool_use", "id": "0_tool_11ee06b4-f3d9-4793-8c29-f1887f237", "name": "Shell", "input": {"command": "python -m pytest", "description": "Run the tests"}}]}}
+{"role": "assistant", "message": {"content": [{"type": "text", "text": "Both files are in place."}]}}

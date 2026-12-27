@@ -3,6 +3,7 @@
 from typing import Any
 
 from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
+from hyphae.extract.grok.extractor import GrokExtractor
 from hyphae.extract.harness import HarnessExtractor
 from hyphae.extract.pi.extractor import PiExtractor
 from hyphae.models.harness import Harness
@@ -12,5 +13,5 @@ from hyphae.models.harness import Harness
 type AnyExtractor = HarnessExtractor[Any]
 
 EXTRACTORS: dict[Harness, type[AnyExtractor]] = {
-    extractor.harness: extractor for extractor in (ClaudeCodeExtractor, PiExtractor)
+    extractor.harness: extractor for extractor in (ClaudeCodeExtractor, PiExtractor, GrokExtractor)
 }

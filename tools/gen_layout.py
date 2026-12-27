@@ -84,6 +84,7 @@ ENTRIES = (
     Entry("docs/schema-attachments.md", Doc("docs/schema-attachments.md")),
     Entry("docs/schema-subagents.md", Doc("docs/schema-subagents.md")),
     Entry("docs/schema-pi.md", Doc("docs/schema-pi.md")),
+    Entry("docs/schema-grok.md", Doc("docs/schema-grok.md")),
     Entry("docs/transcript-reading.md", Doc("docs/transcript-reading.md")),
     Entry("docs/session-layout.md", Doc("docs/session-layout.md")),
     Entry("docs/store.md", Doc("docs/store.md")),

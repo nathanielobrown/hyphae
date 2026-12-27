@@ -55,6 +55,7 @@ docs/
   schema-attachments.md  The fields of an `attachment` record, what each means, and the recording that proves it
   schema-subagents.md    The fields of the files under a session's `subagents/` directory that are not transcripts, and the recording that proves each one
   schema-pi.md           Every field of a Pi session file that hyphae knows, and how those files become a session's rows
+  schema-grok.md         Every field of a Grok Build session that hyphae knows, and how the database that holds it becomes a session's rows
   transcript-reading.md  Read a Claude Code transcript by these rules: which `user` records start a turn, where a slash command's output went, which turn a mid-turn message belongs to, and which timestamps were measured rather than assigned
   session-layout.md      Where a Claude Code session's files sit on disk, and how the extractor joins them: a subagent transcript to the call that spawned it, a fan-out agent to its launcher, a copied record to the transcript that ran it first
   store.md               The trace store is one DuckDB file at `~/.hyphae/traces.duckdb`, shared by every checkout: the archive `hp extract` writes to and every query reads
