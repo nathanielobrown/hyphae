@@ -490,9 +490,9 @@ def test_every_block_model_validates_a_recorded_block(block: type[blocks.Kinded]
 
 
 def every_record() -> Iterator[dict[str, Any]]:
-    """Every record of every recorded fixture — `invented/` is not one of them."""
+    """Every record Claude Code wrote into a fixture: not `invented/`, nor another harness's."""
     for directory in sorted(FIXTURES.iterdir()):
-        if directory.is_dir() and directory.name != "invented":
+        if directory.is_dir() and directory.name not in {"invented", "harnesses"}:
             yield from fixture_records(f"tests/fixtures/{directory.name}/")
 
 
