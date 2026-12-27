@@ -154,7 +154,9 @@ def _session(
     return Session(
         id=source.id,
         harness=Harness.GROK,
-        project_dir=meta.workspacePaths[0] if meta.workspacePaths else None,
+        project_dir=str(resolve_project(Path(meta.workspacePaths[0])))
+        if meta.workspacePaths
+        else None,
         git_branch=workspace.branch if workspace is not None else None,
         version=None,
         entrypoint=entrypoint,

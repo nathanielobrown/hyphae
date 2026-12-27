@@ -44,7 +44,13 @@ One line.
 | `usage` | `Inner` | What it spent |
 | `partList` | `Inner` | Its parts |"""
     assert described(Outer) == table
-    assert "Its other fields go unreported: the provider owns the rest." in described(Inner)
+    # A record that holds no other has no column for one.
+    assert described(Inner).endswith("""\
+Its other fields go unreported: the provider owns the rest.
+
+| Field | Meaning |
+| --- | --- |
+| `tokens` | How many tokens |""")
 
 
 def test_a_field_nobody_described_stops_the_generator():

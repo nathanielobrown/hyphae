@@ -51,7 +51,10 @@ def described(model: type[Described]) -> str:
     if model.OPAQUE:
         said.append(f"Its other fields go unreported: {model.OPAQUE.rstrip('.')}.")
     if rows:
-        said.append(text.table(("Field", "Holds", "Meaning"), rows))
+        columns = ("Field", "Holds", "Meaning")
+        if not any(holds for _, holds, _ in rows):
+            columns, rows = ("Field", "Meaning"), [(field, meaning) for field, _, meaning in rows]
+        said.append(text.table(columns, rows))
     return "\n\n".join(said)
 
 

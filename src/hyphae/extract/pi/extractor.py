@@ -133,7 +133,7 @@ def _session(thread: Thread, source: PiSource) -> Session:
     return Session(
         id=source.id,
         harness=Harness.PI,
-        project_dir=thread.header.cwd,
+        project_dir=str(resolve_project(Path(cwd))) if (cwd := thread.header.cwd) else None,
         # Pi records neither its own version nor the branch, nor how it was started.
         git_branch=None,
         version=None,

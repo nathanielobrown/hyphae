@@ -36,14 +36,14 @@ A long `bash` output goes to a file in the system's temporary directory, which i
 
 The first line of every session file.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | Always `session` |
-| `version` |  | The version of the file format, not of Pi, which nothing records |
-| `id` |  | The session's id, also in its file's name |
-| `timestamp` |  | When the session was created |
-| `cwd` |  | The working directory, absolute |
-| `parentSession` |  | The file this session was forked from. The entries it copied keep their ids and timestamps, so they are the ones older than this header |
+| Field | Meaning |
+| --- | --- |
+| `type` | Always `session` |
+| `version` | The version of the file format, not of Pi, which nothing records |
+| `id` | The session's id, also in its file's name |
+| `timestamp` | When the session was created |
+| `cwd` | The working directory, absolute |
+| `parentSession` | The file this session was forked from. The entries it copied keep their ids and timestamps, so they are the ones older than this header |
 
 ### MessageEntry
 
@@ -74,21 +74,21 @@ The system prompt and tools, or a change to them.
 
 Words, from either side.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of block, which picks its model |
-| `text` |  | The words |
-| `textSignature` |  | Provider data that lets the block be replayed. Opaque |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of block, which picks its model |
+| `text` | The words |
+| `textSignature` | Provider data that lets the block be replayed. Opaque |
 
 ### ImageContent
 
 A picture, whole.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of block, which picks its model |
-| `data` |  | The picture in base64 |
-| `mimeType` |  | Its media type, e.g. `image/png` |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of block, which picks its model |
+| `data` | The picture in base64 |
+| `mimeType` | Its media type, e.g. `image/png` |
 
 ### UserMessage
 
@@ -129,26 +129,26 @@ One reply from a model, or Pi's note that a request got none.
 
 The model's reasoning before a reply.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of block, which picks its model |
-| `thinking` |  | The reasoning, empty where the provider only sent it encrypted |
-| `thinkingSignature` |  | Provider data that lets the block be replayed. Opaque |
-| `redacted` |  | A safety filter withheld the reasoning. Documented by Pi 1.11 and in no recording seen |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of block, which picks its model |
+| `thinking` | The reasoning, empty where the provider only sent it encrypted |
+| `thinkingSignature` | Provider data that lets the block be replayed. Opaque |
+| `redacted` | A safety filter withheld the reasoning. Documented by Pi 1.11 and in no recording seen |
 
 ### ToolCallContent
 
 One tool the model asked for.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of block, which picks its model |
-| `id` |  | The call's id, which its `toolResult` message quotes |
-| `name` |  | The tool |
-| `arguments` |  | The tool's arguments, whose shape is the tool's |
-| `argumentsError` |  | Why the arguments did not parse, quoting them; `arguments` is then empty |
-| `thoughtSignature` |  | Provider data for replay. Documented by Pi 1.11 and in no recording seen |
-| `namespace` |  | The namespace of a dynamically loaded tool. Documented by Pi 1.11 and in no recording seen |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of block, which picks its model |
+| `id` | The call's id, which its `toolResult` message quotes |
+| `name` | The tool |
+| `arguments` | The tool's arguments, whose shape is the tool's |
+| `argumentsError` | Why the arguments did not parse, quoting them; `arguments` is then empty |
+| `thoughtSignature` | Provider data for replay. Documented by Pi 1.11 and in no recording seen |
+| `namespace` | The namespace of a dynamically loaded tool. Documented by Pi 1.11 and in no recording seen |
 
 ### Usage
 
@@ -170,25 +170,25 @@ The tokens one request used.
 
 What one request cost, in USD.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `input` |  | Input tokens at Pi's catalog price |
-| `output` |  | Output tokens at Pi's catalog price |
-| `cacheRead` |  | Cache reads at the catalog price |
-| `cacheWrite` |  | Cache writes at the catalog price |
-| `total` |  | The best figure Pi has: what the provider billed where it said, and the sum of the catalog parts otherwise. Zero for a model running on the machine itself |
-| `totalFromProvider` |  | Whether `total` is the provider's own; absent means it is not |
+| Field | Meaning |
+| --- | --- |
+| `input` | Input tokens at Pi's catalog price |
+| `output` | Output tokens at Pi's catalog price |
+| `cacheRead` | Cache reads at the catalog price |
+| `cacheWrite` | Cache writes at the catalog price |
+| `total` | The best figure Pi has: what the provider billed where it said, and the sum of the catalog parts otherwise. Zero for a model running on the machine itself |
+| `totalFromProvider` | Whether `total` is the provider's own; absent means it is not |
 
 ### Diagnostic
 
 Something that went wrong on the way to a reply that still arrived.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | What it was; `provider_transport_failure` in every recording |
-| `timestamp` |  | When, in Unix milliseconds |
-| `error` |  | The JavaScript error: `name`, `message`, `stack` |
-| `details` |  | The transport's own account |
+| Field | Meaning |
+| --- | --- |
+| `type` | What it was; `provider_transport_failure` in every recording |
+| `timestamp` | When, in Unix milliseconds |
+| `error` | The JavaScript error: `name`, `message`, `stack` |
+| `details` | The transport's own account |
 
 ### ToolResultMessage
 
@@ -210,55 +210,55 @@ What one tool call returned.
 
 A shell command a person ran from the prompt with `!`, or `!!` to keep it from the model.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `role` |  | Who the message is from, which picks its model |
-| `command` |  | The command |
-| `output` |  | What it printed |
-| `exitCode` |  | Its exit code |
-| `cancelled` |  | The person stopped it |
-| `truncated` |  | `output` is only part of it |
-| `fullOutputPath` |  | Where the whole output went. Documented by Pi 1.11 and in no recording seen |
-| `fullOutputError` |  | Why the whole output was not kept. Documented by Pi 1.11 and in no recording seen |
-| `excludeFromContext` |  | The model never saw it (`!!`); true in every recording |
-| `timestamp` |  | When the message came to be, in Unix milliseconds |
+| Field | Meaning |
+| --- | --- |
+| `role` | Who the message is from, which picks its model |
+| `command` | The command |
+| `output` | What it printed |
+| `exitCode` | Its exit code |
+| `cancelled` | The person stopped it |
+| `truncated` | `output` is only part of it |
+| `fullOutputPath` | Where the whole output went. Documented by Pi 1.11 and in no recording seen |
+| `fullOutputError` | Why the whole output was not kept. Documented by Pi 1.11 and in no recording seen |
+| `excludeFromContext` | The model never saw it (`!!`); true in every recording |
+| `timestamp` | When the message came to be, in Unix milliseconds |
 
 ### ModelChangeEntry
 
 The model selected from here on.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of entry, which picks its model |
-| `id` |  | Unique within the file; a fork's copy keeps it |
-| `parentId` |  | The entry this one follows; null on the first of a tree |
-| `timestamp` |  | When the entry was written |
-| `provider` |  | Who serves it |
-| `modelId` |  | The model |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of entry, which picks its model |
+| `id` | Unique within the file; a fork's copy keeps it |
+| `parentId` | The entry this one follows; null on the first of a tree |
+| `timestamp` | When the entry was written |
+| `provider` | Who serves it |
+| `modelId` | The model |
 
 ### ThinkingLevelChangeEntry
 
 The thinking level selected from here on.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of entry, which picks its model |
-| `id` |  | Unique within the file; a fork's copy keeps it |
-| `parentId` |  | The entry this one follows; null on the first of a tree |
-| `timestamp` |  | When the entry was written |
-| `thinkingLevel` |  | The level, e.g. `high` |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of entry, which picks its model |
+| `id` | Unique within the file; a fork's copy keeps it |
+| `parentId` | The entry this one follows; null on the first of a tree |
+| `timestamp` | When the entry was written |
+| `thinkingLevel` | The level, e.g. `high` |
 
 ### SessionInfoEntry
 
 The session's name, given by a person or an extension.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of entry, which picks its model |
-| `id` |  | Unique within the file; a fork's copy keeps it |
-| `parentId` |  | The entry this one follows; null on the first of a tree |
-| `timestamp` |  | When the entry was written |
-| `name` |  | The name |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of entry, which picks its model |
+| `id` | Unique within the file; a fork's copy keeps it |
+| `parentId` | The entry this one follows; null on the first of a tree |
+| `timestamp` | When the entry was written |
+| `name` | The name |
 
 ### CompactionEntry
 
@@ -298,14 +298,14 @@ A summary of a branch the person left with `/tree`.
 
 An earlier entry replaced in, or dropped from, what the model sees from here on.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of entry, which picks its model |
-| `id` |  | Unique within the file; a fork's copy keeps it |
-| `parentId` |  | The entry this one follows; null on the first of a tree |
-| `timestamp` |  | When the entry was written |
-| `targetId` |  | The entry edited, itself unchanged |
-| `replacement` |  | Its new content; null drops it |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of entry, which picks its model |
+| `id` | Unique within the file; a fork's copy keeps it |
+| `parentId` | The entry this one follows; null on the first of a tree |
+| `timestamp` | When the entry was written |
+| `targetId` | The entry edited, itself unchanged |
+| `replacement` | Its new content; null drops it |
 
 ### UsageEntry
 
@@ -326,27 +326,27 @@ A request made outside the conversation, e.g. to keep a cache warm.
 
 A bookmark a person put on an entry.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of entry, which picks its model |
-| `id` |  | Unique within the file; a fork's copy keeps it |
-| `parentId` |  | The entry this one follows; null on the first of a tree |
-| `timestamp` |  | When the entry was written |
-| `targetId` |  | The entry marked |
-| `label` |  | The label; absent to clear one |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of entry, which picks its model |
+| `id` | Unique within the file; a fork's copy keeps it |
+| `parentId` | The entry this one follows; null on the first of a tree |
+| `timestamp` | When the entry was written |
+| `targetId` | The entry marked |
+| `label` | The label; absent to clear one |
 
 ### CustomEntry
 
 State an extension keeps in the session.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of entry, which picks its model |
-| `id` |  | Unique within the file; a fork's copy keeps it |
-| `parentId` |  | The entry this one follows; null on the first of a tree |
-| `timestamp` |  | When the entry was written |
-| `customType` |  | The extension's name for it |
-| `data` |  | The state, whose shape is the extension's |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of entry, which picks its model |
+| `id` | Unique within the file; a fork's copy keeps it |
+| `parentId` | The entry this one follows; null on the first of a tree |
+| `timestamp` | When the entry was written |
+| `customType` | The extension's name for it |
+| `data` | The state, whose shape is the extension's |
 
 ### CustomMessageEntry
 
@@ -369,9 +369,9 @@ The `details` of a `bash` result whose output was too long to show whole.
 
 Its other fields go unreported: the tool describes how it cut the output, which the text beside it also says.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `fullOutputPath` |  | A temporary file with all of it, which the system soon deletes |
+| Field | Meaning |
+| --- | --- |
+| `fullOutputPath` | A temporary file with all of it, which the system soon deletes |
 
 ### SubagentTask
 
@@ -405,11 +405,11 @@ One run in the `details` of a `subagent` result.
 
 Its other fields go unreported: the account belongs to the pi-subagents extension.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `agent` |  | The agent definition that ran |
-| `task` |  | What it was asked to do, whole |
-| `sessionFile` |  | The run's own session file: under its parent's directory, or among the project's sessions when the run was forked from its parent's conversation |
+| Field | Meaning |
+| --- | --- |
+| `agent` | The agent definition that ran |
+| `task` | What it was asked to do, whole |
+| `sessionFile` | The run's own session file: under its parent's directory, or among the project's sessions when the run was forked from its parent's conversation |
 
 ### SlashResult
 

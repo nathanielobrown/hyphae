@@ -119,6 +119,9 @@ class State(Message):
     files: list[FileState] | None = Field(
         None, alias="15", description="The files the session wrote"
     )
+    field_17: int | None = Field(
+        None, alias="17", description=f"{_UNKNOWN}. 1 in the one session that has it"
+    )
     paths_read: list[str] | None = Field(None, alias="18", description="The files it read")
     workspace: Workspace | None = Field(
         None, alias="21", description="The repository; absent outside one"

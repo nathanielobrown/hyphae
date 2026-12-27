@@ -37,17 +37,17 @@ No recorded session ran a subagent, so where Grok would keep one is unknown and 
 
 `meta.json`, what the session list shows.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `sessionId` |  | The session, and its directory's name |
-| `schemaVersion` |  | The version of this file |
-| `createdAtMs` |  | Unix milliseconds |
-| `updatedAtMs` |  | Unix milliseconds; absent for a session nothing was sent to |
-| `title` |  | The title Grok gave it |
-| `workspacePaths` |  | Where it ran. One path in every session |
-| `isArchived` |  | The person put it away |
-| `latestRootBlobIdHex` |  | The blob of the current `State`; empty before the first prompt |
-| `origin` |  | `host-native` in every session |
+| Field | Meaning |
+| --- | --- |
+| `sessionId` | The session, and its directory's name |
+| `schemaVersion` | The version of this file |
+| `createdAtMs` | Unix milliseconds |
+| `updatedAtMs` | Unix milliseconds; absent for a session nothing was sent to |
+| `title` | The title Grok gave it |
+| `workspacePaths` | Where it ran. One path in every session |
+| `isArchived` | The person put it away |
+| `latestRootBlobIdHex` | The blob of the current `State`; empty before the first prompt |
+| `origin` | `host-native` in every session |
 
 ### UsageFile
 
@@ -64,34 +64,34 @@ No recorded session ran a subagent, so where Grok would keep one is unknown and 
 
 What one turn was billed, summed over every reply it took.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `turnNumber` |  | Its position, from 1 |
-| `turnId` |  | The turn, or `failed:` or `unfinished:` and an id no turn has |
-| `endedAt` |  | When it ended |
-| `inputTokens` |  | Everything sent, the cached part included |
-| `cachedReadTokens` |  | How much of the input came from the cache |
-| `cacheCreationTokens` |  | Zero in every session, so whether the input includes it is unestablished |
-| `outputTokens` |  | Everything written back, the thinking included |
-| `reasoningTokens` |  | How much of the output was thinking |
-| `totalTokens` |  | Input and output together |
-| `modelCalls` |  | How many replies the turn took |
-| `turnCount` |  | 1 in every session |
-| `primaryModelId` |  | The model that did most; absent when none answered |
-| `modelUsage` |  | The same counts by model |
+| Field | Meaning |
+| --- | --- |
+| `turnNumber` | Its position, from 1 |
+| `turnId` | The turn, or `failed:` or `unfinished:` and an id no turn has |
+| `endedAt` | When it ended |
+| `inputTokens` | Everything sent, the cached part included |
+| `cachedReadTokens` | How much of the input came from the cache |
+| `cacheCreationTokens` | Zero in every session, so whether the input includes it is unestablished |
+| `outputTokens` | Everything written back, the thinking included |
+| `reasoningTokens` | How much of the output was thinking |
+| `totalTokens` | Input and output together |
+| `modelCalls` | How many replies the turn took |
+| `turnCount` | 1 in every session |
+| `primaryModelId` | The model that did most; absent when none answered |
+| `modelUsage` | The same counts by model |
 
 ### Manifest
 
 Which state is the current one.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `sessionId` |  | The session |
-| `origin` |  | `host-native` in every session |
-| `createdAtMs` |  | Unix milliseconds |
-| `migratedBlobCount` |  | Unestablished |
-| `manifestVersion` |  | The version of this record |
-| `latestRootBlobIdHex` |  | The blob of the current `State`; empty before the first prompt |
+| Field | Meaning |
+| --- | --- |
+| `sessionId` | The session |
+| `origin` | `host-native` in every session |
+| `createdAtMs` | Unix milliseconds |
+| `migratedBlobCount` | Unestablished |
+| `manifestVersion` | The version of this record |
+| `latestRootBlobIdHex` | The blob of the current `State`; empty before the first prompt |
 
 ### TurnModel
 
@@ -106,27 +106,27 @@ The model the next turn runs on, written as the turn begins.
 
 One choice made for the model.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `id` |  | `context` or `reasoning_effort` |
-| `value` |  | What it is set to |
+| Field | Meaning |
+| --- | --- |
+| `id` | `context` or `reasoning_effort` |
+| `value` | What it is set to |
 
 ### Listing
 
 What the session list shows, again.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `title` |  | The title Grok gave the session |
-| `updatedAtMs` |  | Unix milliseconds |
+| Field | Meaning |
+| --- | --- |
+| `title` | The title Grok gave the session |
+| `updatedAtMs` | Unix milliseconds |
 
 ### CheckpointStart
 
 That file checkpoints were kept from the first turn on.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `v` |  | The version of this record |
+| Field | Meaning |
+| --- | --- |
+| `v` | The version of this record |
 
 ### Checkpoint
 
@@ -146,11 +146,11 @@ A file as it was before a turn changed it, which is what a rewind restores.
 
 How a file was encoded.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `bom` |  | It opened with a byte order mark |
-| `encoding` |  | E.g. `utf8` |
-| `lineEnding` |  | How its lines ended |
+| Field | Meaning |
+| --- | --- |
+| `bom` | It opened with a byte order mark |
+| `encoding` | E.g. `utf8` |
+| `lineEnding` | How its lines ended |
 
 ### State
 
@@ -166,6 +166,7 @@ The session as its last save left it: the blob every other one is reached from.
 | `10` |  | Unestablished |
 | `13` |  | What each compaction took out of `messages` |
 | `15` | `FileState` | The files the session wrote |
+| `17` |  | Unestablished. 1 in the one session that has it |
 | `18` |  | The files it read |
 | `21` | `Workspace` | The repository; absent outside one |
 | `22` |  | `ide` in every session, the headless ones too |
@@ -203,12 +204,12 @@ The context window, part by part.
 
 One part of the prompt and how much of the context window it takes.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | The part, e.g. `system_prompt` |
-| `2` |  | Its name in the TUI |
-| `3` |  | Its tokens; absent at zero |
-| `4` |  | Unestablished; a few times `3`, so perhaps characters |
+| Field | Meaning |
+| --- | --- |
+| `1` | The part, e.g. `system_prompt` |
+| `2` | Its name in the TUI |
+| `3` | Its tokens; absent at zero |
+| `4` | Unestablished; a few times `3`, so perhaps characters |
 
 ### FileState
 
@@ -223,34 +224,34 @@ One file the session wrote.
 
 The contents a file had before and after the session changed it.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | The blob of the older contents |
-| `2` |  | The blob of the newer contents |
+| Field | Meaning |
+| --- | --- |
+| `1` | The blob of the older contents |
+| `2` | The blob of the newer contents |
 
 ### Workspace
 
 The repository the session ran in.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | Its absolute path |
-| `2` |  | The branch checked out |
+| Field | Meaning |
+| --- | --- |
+| `1` | Its absolute path |
+| `2` | The branch checked out |
 
 ### Span
 
 When a turn ran and how it stopped, for a turn that got as far as the model.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | The turn |
-| `2` |  | 2 for a turn that finished, 4 for one its step limit stopped |
-| `3` |  | Unix milliseconds |
-| `4` |  | Unix milliseconds |
-| `5` |  | Unestablished |
-| `6` |  | Unestablished |
-| `1000` |  | `3` in microseconds |
-| `1001` |  | `4` in microseconds |
+| Field | Meaning |
+| --- | --- |
+| `1` | The turn |
+| `2` | 2 for a turn that finished, 4 for one its step limit stopped |
+| `3` | Unix milliseconds |
+| `4` | Unix milliseconds |
+| `5` | Unestablished |
+| `6` | Unestablished |
+| `1000` | `3` in microseconds |
+| `1001` | `4` in microseconds |
 
 ### BackgroundCommand
 
@@ -265,13 +266,13 @@ A shell command that outlived the call that started it.
 
 How long one background command ran.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | Unestablished |
-| `2` |  | Unestablished |
-| `4` |  | How long it ran |
-| `5` |  | Unix milliseconds |
-| `6` |  | `5` in microseconds |
+| Field | Meaning |
+| --- | --- |
+| `1` | Unestablished |
+| `2` | Unestablished |
+| `4` | How long it ran |
+| `5` | Unix milliseconds |
+| `6` | `5` in microseconds |
 
 ### TurnBlob
 
@@ -315,14 +316,14 @@ What a turn came to: absent while it runs.
 
 The tokens a turn was billed, summed over every reply it took.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | Everything sent, the cached part included |
-| `2` |  | Everything written back |
-| `3` |  | How much of `1` came from cache |
-| `4` |  | Zero in every session |
-| `5` |  | How much of `2` was thinking |
-| `6` |  | Unix milliseconds |
+| Field | Meaning |
+| --- | --- |
+| `1` | Everything sent, the cached part included |
+| `2` | Everything written back |
+| `3` | How much of `1` came from cache |
+| `4` | Zero in every session |
+| `5` | How much of `2` was thinking |
+| `6` | Unix milliseconds |
 
 ### Outcome
 
@@ -368,40 +369,40 @@ The error underneath, as the provider sent it.
 
 An error as a person is shown it.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | In a few words |
-| `2` |  | In a sentence |
-| `4` |  | Unestablished |
-| `10` |  | The provider's reason, wrapped |
+| Field | Meaning |
+| --- | --- |
+| `1` | In a few words |
+| `2` | In a sentence |
+| `4` | Unestablished |
+| `10` | The provider's reason, wrapped |
 
 ### Setting
 
 One choice made for the model, e.g. its reasoning effort.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | `context`, `reasoning_effort`, `fast` |
-| `2` |  | What it was set to |
+| Field | Meaning |
+| --- | --- |
+| `1` | `context`, `reasoning_effort`, `fast` |
+| `2` | What it was set to |
 
 ### Prompt
 
 What opened a turn.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | The prompt as it was sent |
-| `2` |  | The turn's `request_id` |
-| `3` |  | Unestablished; always empty |
-| `4` |  | Unestablished |
-| `10` |  | The session's state as the prompt was sent |
-| `11` |  | A note that the session was closed and reopened before this |
-| `25` |  | Unix milliseconds |
-| `26` |  | The same time as `25` |
-| `1000` |  | A reminder Grok put in front of the prompt |
-| `1001` |  | Unestablished |
-| `1003` |  | `25` in microseconds |
-| `1004` |  | `26` in microseconds |
+| Field | Meaning |
+| --- | --- |
+| `1` | The prompt as it was sent |
+| `2` | The turn's `request_id` |
+| `3` | Unestablished; always empty |
+| `4` | Unestablished |
+| `10` | The session's state as the prompt was sent |
+| `11` | A note that the session was closed and reopened before this |
+| `25` | Unix milliseconds |
+| `26` | The same time as `25` |
+| `1000` | A reminder Grok put in front of the prompt |
+| `1001` | Unestablished |
+| `1003` | `25` in microseconds |
+| `1004` | `26` in microseconds |
 
 ### Step
 
@@ -417,60 +418,60 @@ One thing a turn did.
 
 A stretch of the model's answer.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | Its words |
-| `2` |  | Unix milliseconds |
-| `3` |  | Unix milliseconds |
-| `1000` |  | `2` in microseconds |
-| `1001` |  | `3` in microseconds |
+| Field | Meaning |
+| --- | --- |
+| `1` | Its words |
+| `2` | Unix milliseconds |
+| `3` | Unix milliseconds |
+| `1000` | `2` in microseconds |
+| `1001` | `3` in microseconds |
 
 ### Called
 
 One tool call that has ended.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | A `Shell` call, undecoded |
-| `4` |  | A `Glob` call, undecoded |
-| `5` |  | A `Grep` call, undecoded |
-| `8` |  | A `Read` call, undecoded |
-| `12` |  | A `Write` or `StrReplace` call, undecoded |
-| `15` |  | A MCP call, undecoded |
-| `18` |  | A `WebSearch` call, undecoded |
-| `23` |  | A `AskQuestion` call, undecoded |
-| `37` |  | A `WebFetch` call, undecoded |
-| `42` |  | A `AwaitShell` call, undecoded |
-| `44` |  | A `GetDynamicTools` call, undecoded |
-| `1000` |  | A `Execute` call, undecoded |
-| `57` |  | The call's id, as the messages quote it |
-| `59` |  | Unix milliseconds |
-| `60` |  | Unix milliseconds |
-| `1005` |  | `59` in microseconds |
-| `1006` |  | `60` in microseconds |
+| Field | Meaning |
+| --- | --- |
+| `1` | A `Shell` call, undecoded |
+| `4` | A `Glob` call, undecoded |
+| `5` | A `Grep` call, undecoded |
+| `8` | A `Read` call, undecoded |
+| `12` | A `Write` or `StrReplace` call, undecoded |
+| `15` | A MCP call, undecoded |
+| `18` | A `WebSearch` call, undecoded |
+| `23` | A `AskQuestion` call, undecoded |
+| `37` | A `WebFetch` call, undecoded |
+| `42` | A `AwaitShell` call, undecoded |
+| `44` | A `GetDynamicTools` call, undecoded |
+| `1000` | A `Execute` call, undecoded |
+| `57` | The call's id, as the messages quote it |
+| `59` | Unix milliseconds |
+| `60` | Unix milliseconds |
+| `1005` | `59` in microseconds |
+| `1006` | `60` in microseconds |
 
 ### Thought
 
 A stretch of the model's thinking.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | Its words, as the provider sums them up |
-| `2` |  | How long it took |
-| `3` |  | Unix milliseconds |
-| `4` |  | Unix milliseconds |
-| `1000` |  | `3` in microseconds |
-| `1001` |  | `4` in microseconds |
+| Field | Meaning |
+| --- | --- |
+| `1` | Its words, as the provider sums them up |
+| `2` | How long it took |
+| `3` | Unix milliseconds |
+| `4` | Unix milliseconds |
+| `1000` | `3` in microseconds |
+| `1001` | `4` in microseconds |
 
 ### CompactionArchive
 
 What one compaction replaced, and with what.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | Every message taken out of the conversation, in order |
-| `2` |  | The summary, by the model |
-| `4` |  | The user message that carries the summary from then on |
+| Field | Meaning |
+| --- | --- |
+| `1` | Every message taken out of the conversation, in order |
+| `2` | The summary, by the model |
+| `4` | The user message that carries the summary from then on |
 
 ### SystemMessage
 
@@ -494,9 +495,9 @@ Where Grok puts what it adds to the system prompt.
 
 What Grok adds to the system prompt.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `systemPromptFingerprint` |  | Hashes that say which prompt and tools this is. Unestablished |
+| Field | Meaning |
+| --- | --- |
+| `systemPromptFingerprint` | Hashes that say which prompt and tools this is. Unestablished |
 
 ### UserMessage
 
@@ -512,10 +513,10 @@ A message to the model: a prompt, or something Grok wrote in the person's place.
 
 Words.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of part, which picks its model |
-| `text` |  | The words |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of part, which picks its model |
+| `text` | The words |
 
 ### UserOptions
 
@@ -548,19 +549,19 @@ What Grok adds to a user message, which says who really wrote it.
 
 Where in a message the tool catalog sits.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `start` |  | Its first character |
-| `end` |  | The character after it |
+| Field | Meaning |
+| --- | --- |
+| `start` | Its first character |
+| `end` | The character after it |
 
 ### PublishedTool
 
 A tool the model may look up.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `name` |  | The tool |
-| `namespace` |  | The server it comes from |
+| Field | Meaning |
+| --- | --- |
+| `name` | The tool |
+| `namespace` | The server it comes from |
 
 ### AssistantMessage
 
@@ -596,9 +597,9 @@ Where Grok puts what it adds to a stretch of thinking.
 
 What Grok adds to a stretch of thinking.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `modelName` |  | The model that thought it |
+| Field | Meaning |
+| --- | --- |
+| `modelName` | The model that thought it |
 
 ### ToolCallPart
 
@@ -624,10 +625,10 @@ Where Grok puts what it adds to a tool call.
 
 What Grok adds to a tool call answered by a Gemini model.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `geminiThoughtSignature` |  | Provider data that lets the call be sent back. Opaque |
-| `geminiThoughtSignatureModelName` |  | The model that signed it |
+| Field | Meaning |
+| --- | --- |
+| `geminiThoughtSignature` | Provider data that lets the call be sent back. Opaque |
+| `geminiThoughtSignatureModelName` | The model that signed it |
 
 ### AssistantOptions
 
@@ -641,11 +642,11 @@ Where Grok puts what it adds to a reply.
 
 What Grok adds to a reply.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `modelProviderMessageId` |  | The provider's id for the reply, which few carry |
-| `pendingToolCallStartedAtMs` |  | When its tools began to run, in Unix milliseconds. Taken out once each has a step, so one still here has a tool that is running or was never given one |
-| `pendingToolExecutionContracts` |  | Unestablished |
+| Field | Meaning |
+| --- | --- |
+| `modelProviderMessageId` | The provider's id for the reply, which few carry |
+| `pendingToolCallStartedAtMs` | When its tools began to run, in Unix milliseconds. Taken out once each has a step, so one still here has a tool that is running or was never given one |
+| `pendingToolExecutionContracts` | Unestablished |
 
 ### ToolMessage
 
@@ -674,11 +675,11 @@ What one tool answered.
 
 A picture a tool returned.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `type` |  | The kind of part, which picks its model |
-| `data` |  | The picture in base64 |
-| `mimeType` |  | Its media type, e.g. `image/png` |
+| Field | Meaning |
+| --- | --- |
+| `type` | The kind of part, which picks its model |
+| `data` | The picture in base64 |
+| `mimeType` | Its media type, e.g. `image/png` |
 
 ### ToolOptions
 
@@ -744,33 +745,33 @@ Its other fields go unreported: each tool reports what it likes here, and `resul
 
 Where Grok put an answer too long for the conversation.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `filePath` |  | The file that holds it whole |
-| `lineCount` |  | Its lines |
-| `sizeBytes` |  | Its bytes |
+| Field | Meaning |
+| --- | --- |
+| `filePath` | The file that holds it whole |
+| `lineCount` | Its lines |
+| `sizeBytes` | Its bytes |
 
 ### ShellProgress
 
 A background command as `AwaitShell` found it.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `taskId` |  | The command's `shellId` |
-| `outputFilePath` |  | The file its output goes to. Absent for a wait that named none |
-| `outputLength` |  | How much it has printed |
-| `runtimeMs` |  | How long it has run, in milliseconds |
-| `exitCode` |  | What it exited with, once it has |
+| Field | Meaning |
+| --- | --- |
+| `taskId` | The command's `shellId` |
+| `outputFilePath` | The file its output goes to. Absent for a wait that named none |
+| `outputLength` | How much it has printed |
+| `runtimeMs` | How long it has run, in milliseconds |
+| `exitCode` | What it exited with, once it has |
 
 ### BackgroundEvent
 
 Something a background command did, kept so that a reopened TUI can show it.
 
-| Field | Holds | Meaning |
-| --- | --- | --- |
-| `1` |  | Unestablished |
-| `2` |  | The call that started it, as its step has it. Undecoded |
-| `12` |  | That it ended. Undecoded |
-| `1001` |  | Unix milliseconds |
-| `1003` |  | `1001` in microseconds |
+| Field | Meaning |
+| --- | --- |
+| `1` | Unestablished |
+| `2` | The call that started it, as its step has it. Undecoded |
+| `12` | That it ended. Undecoded |
+| `1001` | Unix milliseconds |
+| `1003` | `1001` in microseconds |
 <!-- aigarden:end -->
