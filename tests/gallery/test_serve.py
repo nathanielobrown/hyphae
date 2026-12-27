@@ -20,6 +20,7 @@ import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
+from hyphae.models.enrichment import ROWS, Level
 from hyphae.view.app import PORT, build_app
 from hyphae.view.dev import RELOAD_URL
 from hyphae.view.text import format as fmt
@@ -189,6 +190,39 @@ def test_a_page_reads_the_same_whenever_the_gallery_is_opened(
     assert ages - {fmt.ABSENT}, "no page in CLOCKED prints an age, so this compares nothing"
     # ...and a week later the same pages come back byte for byte, ages included.
     assert opened(dt.datetime.now(dt.UTC) + dt.timedelta(days=7)) == today
+
+
+@pytest.mark.parametrize("level", Level)
+def test_a_described_item_reads_the_same_whatever_else_the_corpus_holds(
+    fixture_db: Path, enriched_db: Path, tmp_path: Path, level: Level
+) -> None:
+    """Recording a new fixture, or rebuilding the store, changes no description already there.
+
+    Node pages print these rows, and Chromatic diffs those pages against a baseline built
+    earlier from the fixtures of the day. A row that moved with the corpus or the clock would
+    report a change on pages nobody touched.
+    """
+    # If one store is built from some of the fixtures, and another at another time from all...
+    smaller = tmp_path / "traces.duckdb"
+    build_enriched_store(smaller, corpus=fixture_db)
+    rows = ROWS[level]
+
+    def planted(path: Path) -> dict[tuple[str, ...], tuple[object, ...]]:
+        width = len(rows.keys)
+        with duckdb.connect(str(path), read_only=True) as store:
+            held = store.execute(
+                f"SELECT {', '.join(rows.keys)}, * EXCLUDE ({', '.join(rows.keys)})"
+                f" FROM {rows.table}"
+            ).fetchall()
+        return {row[:width]: row[width:] for row in held}
+
+    some, every = planted(smaller), planted(enriched_db)
+    shared = some.keys() & every.keys()
+    # ...with several items described in both, and more in the second...
+    assert len(shared) > 1
+    assert every.keys() - some.keys()
+    # ...then every item they share was described in the same words, at the same time.
+    assert {key: some[key] for key in shared} == {key: every[key] for key in shared}
 
 
 def test_the_clock_the_gallery_freezes_to_is_read_out_of_the_corpus(
