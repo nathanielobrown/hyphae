@@ -54,6 +54,7 @@ docs/
   schema-api.md          The fields of an `assistant` record that describe one model reply: its model, its tokens and how it was made, and the recording that proves each one
   schema-attachments.md  The fields of an `attachment` record, what each means, and the recording that proves it
   schema-subagents.md    The fields of the files under a session's `subagents/` directory that are not transcripts, and the recording that proves each one
+  schema-codex.md        Every field of a Codex session file that hyphae knows, and how those files become a session's rows
   schema-pi.md           Every field of a Pi session file that hyphae knows, and how those files become a session's rows
   schema-grok.md         Every field of a Grok Build session that hyphae knows, and how the database that holds it becomes a session's rows
   transcript-reading.md  Read a Claude Code transcript by these rules: which `user` records start a turn, where a slash command's output went, which turn a mid-turn message belongs to, and which timestamps were measured rather than assigned

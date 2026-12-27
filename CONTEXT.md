@@ -19,17 +19,17 @@ What one session recorded. Entities: `src/hyphae/models/trace.py`; relationships
 - **Thread** — one stream of records within a session: `main` or an agent run's id (`source` in the store)
 - **Transcript** — the file a harness wrote for one thread; JSONL for all but Grok
 - **Turn** — one prompt and all the work it drove until the next prompt; what opens one is a person's prompt, a slash command, an agent's task, a fork's assignment, or a message or task notice that woke an idle session or a finished agent run (`docs/transcript-reading.md`)
-- **API call** — one model response, reassembled from the records sharing its message id
+- **API call** — one model response, reassembled from the records that hold it; Grok counts usage per turn only, so its row covers every reply of a turn and `requests` says how many
 - **Tool call** — one tool the model requested, plus its result (`tool_use` is Claude Code's spelling, not ours)
 - **Agent run** — one subagent execution; its turns, calls, and tools form the thread keyed by the run id
-- **Compaction** — where Claude Code summarized the conversation to free context; the transcript after one is lossy; the request that wrote the summary is its *spend*, not an api call
-- **Origin** — what started a turn, as Claude Code recorded it: a person, an SDK program, another session, the agent that spawned the run, a background task, a schedule, or itself (`src/hyphae/models/trace.py:TurnOrigin`)
+- **Compaction** — where the harness summarized the conversation to free context; the transcript after one is lossy; the request that wrote the summary is its *spend*, not an api call
+- **Origin** — what started a turn, as the harness recorded it: a person, an SDK program, another session, the agent that spawned the run, a background task, a schedule, or itself (`src/hyphae/models/trace.py:TurnOrigin`)
 - **Continuation** — a session's link to the earlier one it carries on from, and how: clear, resume, fork, or background
 - **Interjection** — a message delivered while a turn is running (from the person, a coordinator, a peer, or a background task); one that woke an idle thread opens a turn instead; belongs to the open turn where it landed, or to none if before the thread's first prompt
 - **Sender** — who sent an interjection: a person, an agent, or a task (`src/hyphae/models/trace.py:Sender`)
 - **Record** — one verbatim transcript line; the flat archive every normalized row derives from
-- **Record model** — the pydantic class in `src/hyphae/extract/claude_code/records/` that parses one record kind; declared fields may be read, undeclared fields are *drift*
-- **Offload file** — tool output Claude Code wrote to a file instead of the transcript
+- **Record model** — the pydantic class in the `records` of a harness under `src/hyphae/extract/` that parses one record kind; declared fields may be read, undeclared fields are *drift*
+- **Offload file** — tool output the harness wrote to a file instead of the transcript
 - **Replay** — rows a fork or resume copied from another transcript; kept in the store, excluded from the corpus
 
 ## Pipeline

@@ -43,7 +43,9 @@ Queries use views instead of reading the trace tables directly. `refresh_views` 
 
 Sum dollars from `live_spend` or `corpus_spend`, not from the api calls. A compaction's summary is billed like a call and is not one, so those two views hold both, while a count of api calls stays a count of api calls. A compaction belongs to its thread and to no turn of it: what a session or a run cost includes its compactions, and what a turn cost does not.
 
-`sessions.reported_cost_usd` is Claude Code's own total for the session, recorded from CC 2.1.215. Read it beside ours rather than instead of it. It usually runs higher: over the 224 sessions that hold one, it comes to $2,879 against our $2,486 (scanned 2026-12-22). It counts requests no transcript holds, and it counts every output token where many subagent replies recorded only a partial count ([`output_tokens`](schema-api.md)).
+`sessions.harness` says which harness recorded a session, and every other table reaches it by `session_id`. An `api_calls` row is one reply, except where `requests` says it covers more: Grok records usage once per turn, so its row holds the turn's total and says nothing about the context window.
+
+`sessions.reported_cost_usd` is the harness's own total for the session. Claude Code has recorded one from CC 2.1.215. Read it beside ours rather than instead of it. It usually runs higher: over the 224 sessions that hold one, it comes to $2,879 against our $2,486 (scanned 2026-12-22). It counts requests no transcript holds, and it counts every output token where many subagent replies recorded only a partial count ([`output_tokens`](schema-api.md)).
 
 `open_trace_store` in `src/hyphae/store/trace_store.py` is the one way into a store that already exists: the viewer, `hp query`, `hp digest`, `hp show`, `hp enrich` and `hp export-otlp` all open through it. The viewer, `hp query`, `hp digest` and `hp show` translate its refusals into the currency each reports in. All but `hp export-otlp` reach it through `open_store` in `src/hyphae/store/handle.py`, which installs the library's macros and hands back a `Store` — the handle whose repositories a page, `hp query` or a digest reads through, and the one a pass prepares its tables on, since none of them imports `duckdb` or runs SQL of its own ([the layering guide](layering.md)). Every open rebuilds those views, so editing a definition reaches every one of these commands at once rather than at the next extract. A read-only connection cannot replace a stored view, so it builds the same statements as temporary views; those shadow the stored ones for the life of the connection, including inside a stored view that names one. A reader pays about 3 ms for that on a 15 GB store.
 
@@ -53,7 +55,7 @@ Who reads and writes: the trace tables are written by `src/hyphae/store/trace_st
 
 ## Tags record what the extract was for
 
-A tag is a `KEY=VALUE` pair you stamp on an extract: which batch of runs it belongs to, which experiment it answers. It is the one row in the store no transcript holds — Claude Code records nothing about why a session was run — so it comes off the command line and nowhere else:
+A tag is a `KEY=VALUE` pair you stamp on an extract: which batch of runs it belongs to, which experiment it answers. It is the one row in the store no transcript holds — a harness records nothing about why a session was run — so it comes off the command line and nowhere else:
 
 ```
 hp extract ~/repos/mycelia --tag batch_id=b1 --tag experiment=retry-prompt

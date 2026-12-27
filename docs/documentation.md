@@ -11,7 +11,7 @@ Use this guide to decide where project documentation belongs and how to keep it 
 | Conventions for a set of files, such as tests | `.claude/rules/` |
 | A guide to one project topic | `docs/`, linked from the `AGENTS.md` Layout tree |
 | This guide | `docs/documentation.md` |
-| The meaning and source of a telemetry field | Its field on a record model in `src/hyphae/extract/claude_code/records/`, which `docs/schema.md` and the `docs/schema-*.md` beside it print |
+| The meaning and source of a telemetry field | Its field on one of that harness's record models under `src/hyphae/extract/`, which its schema documents print: `docs/schema.md` and the pages it links for Claude Code, `docs/schema-<harness>.md` for the others |
 | A table restating something the code already holds | A generator in `tools/`, spliced into the document; see [Generate a table from the code that owns it](#generate-a-table-from-the-code-that-owns-it) |
 | A picture of how parts connect or data moves | A ` ```mermaid ` block in the document that owns the topic; draw it with the shared `mermaid` skill |
 | A finding about an AI coding agent and its evidence | `reports/`; see [the report guide](../reports/README.md) |
@@ -32,7 +32,7 @@ Choose the first form that fits:
 
 A plan may list callers, files, or commands to make a design concrete. Treat those lists as claims to check during implementation, not as lasting records.
 
-Telemetry schemas need stronger evidence because the harness owns them and may change them without notice. Never list transcript fields from memory. Cite a recorded session and the Claude Code version that produced it.
+Telemetry schemas need stronger evidence because the harness owns them and may change them without notice. Never list transcript fields from memory. Cite a recorded session and the harness version that produced it.
 
 ## Generate a table from the code that owns it
 

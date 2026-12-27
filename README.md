@@ -1,10 +1,10 @@
 # hyphae 🍄
 
-hyphae turns AI coding-agent sessions into queryable telemetry and evidence-backed findings: where an agent spent time, tokens, and money, which guidance it ignored, and which tools tripped it up. Use these findings to improve a repository's setup and agent configuration. Claude Code is the first agent it reads.
+hyphae turns AI coding-agent sessions into queryable telemetry and evidence-backed findings: where an agent spent time, tokens, and money, which guidance it ignored, and which tools tripped it up. Use these findings to improve a repository's setup and agent configuration. It reads Claude Code, Codex, Pi and Grok.
 
 ```mermaid
 flowchart LR
-    transcripts[/"Claude Code transcripts"/] --> extract["hp extract"]
+    transcripts[/"Claude Code, Codex, Pi<br>and Grok sessions"/] --> extract["hp extract"]
     extract --> store[("~/.hyphae/traces.duckdb")]
     store --> view["hp view"] --> browser[/"browser"/]
     store --> query["hp query"] --> reports[/"reports/"/]
@@ -28,13 +28,13 @@ hp --help
 
 ### Find a project's sessions
 
-Claude Code writes each session as JSON Lines under `~/.claude/projects/`, with one file for the main transcript and one per subagent. `hp sessions` lists all sessions and subagents for a project:
+Each harness records its sessions in its own place and format: Claude Code writes JSON Lines under `~/.claude/projects/`, for example, with one file for the main transcript and one per subagent. `hp sessions` lists every session of a project, whichever harness recorded it:
 
 ```bash
 hp sessions ~/repos/mycelia
 ```
 
-See [the session layout guide](docs/session-layout.md) for how those files join up, and [the schema guide](docs/schema.md) for verified field definitions. Check them instead of relying on memory, because Claude Code changes transcript shapes without notice.
+See the guide to each harness for its files and verified field definitions: Claude Code ([layout](docs/session-layout.md), [schema](docs/schema.md)), [Codex](docs/schema-codex.md), [Pi](docs/schema-pi.md) and [Grok](docs/schema-grok.md). Check them instead of relying on memory, because a harness changes its shapes without notice.
 
 ### Extract sessions
 
@@ -45,7 +45,7 @@ hp extract ~/repos/mycelia    # or name one or more
 
 `hp extract` writes to [the trace store](docs/store.md), a single DuckDB file at `~/.hyphae/traces.duckdb` shared across checkouts. Re-running it replaces rows for changed sessions and skips the rest.
 
-Running `hp extract` with no arguments opens a picker over all recorded projects, folding worktrees together and pre-checking your previous selection. Confirming saves the selection to `settings.json` beside the store, which `hp extract --last-picked` reruns without prompting. `hp extract --all-projects` extracts every recorded project, including scratch checkouts. Because only the picker updates `settings.json`, passing explicit paths or `--all-projects` never changes what a `--last-picked` cron job targets.
+Running `hp extract` with no arguments opens a picker over all recorded projects, folding worktrees together and pre-checking your previous selection. Confirming saves the selection to `settings.json` beside the store, which `hp extract --last-picked` reruns without prompting. `hp extract --all-projects` extracts every recorded project, including scratch checkouts. `--harness codex` narrows any of these to one harness, and `--root codex=PATH` reads that harness from somewhere other than your home directory. Because only the picker updates `settings.json`, passing explicit paths or `--all-projects` never changes what a `--last-picked` cron job targets.
 
 ### Read the store
 

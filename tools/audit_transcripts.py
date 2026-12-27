@@ -24,12 +24,13 @@ from hyphae.extract.targets import add_harness_arguments, installed_extractors
 from hyphae.models.harness import Harness
 from hyphae.models.trace import SessionTrace
 from hyphae.pipeline import ExtractionError
-from tools.losses import claude_code, grok, pi
+from tools.losses import claude_code, codex, grok, pi
 
 # What compares one session's raw files with its rows, by the harness that wrote them. Each
 # takes the source its own extractor minted, so a caller hands it nothing else.
 LOSSES: dict[Harness, Callable[[Any, SessionTrace], list[str]]] = {
     Harness.CLAUDE_CODE: lambda source, trace: claude_code.losses(source.files, trace),
+    Harness.CODEX: codex.losses,
     Harness.PI: pi.losses,
     Harness.GROK: grok.losses,
 }

@@ -13,6 +13,7 @@ import pytest
 
 from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
 from hyphae.extract.claude_code.layout import SessionFiles
+from hyphae.extract.harnesses import EXTRACTORS
 from hyphae.models.trace import SessionTrace
 from tests.conftest import (
     COMPACTED,
@@ -55,6 +56,11 @@ def test_recorded_sessions_audit_clean(tmp_path: Path, capsys: pytest.CaptureFix
     assert capsys.readouterr().out == (
         f"Claude Code\n{recorded} session(s) read, 0 refused, 0 loss(es), no drift\n"
     )
+
+
+def test_every_harness_we_extract_is_compared_with_its_raw_files() -> None:
+    # A harness registered without a comparer would crash the audit on its first session.
+    assert audit_transcripts.LOSSES.keys() == EXTRACTORS.keys()
 
 
 def test_a_shape_nobody_described_fails_the_audit_without_quoting_it(
