@@ -6,18 +6,23 @@ reaches DuckDB only as a binding, and an unknown key or an unparseable value is 
 """
 
 import re
+from collections.abc import Iterator
 
 import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
 from hyphae.store.sessions import FILTERS
+from hyphae.view.app import build_app
 from hyphae.view.pages.sessions.routes import LIST_KEYS
 from tests.conftest import (
     MYCELIA,
+    SPINE,
+    SPINE_RUN,
 )
 from tests.view.conftest import (
     CUT,
+    Planter,
     fields,
     one,
     values,
@@ -38,7 +43,18 @@ SAMPLES: dict[str, str] = {
     "skill": "grill-me",
     # ...and two recorded a failing tool call.
     "errors": "1",
+    # ...and `mixed` stands one Claude Code session in for a corpus of two harnesses.
+    "harness": "claude_code",
 }
+
+
+@pytest.fixture
+def mixed(plant: Planter) -> Iterator[TestClient]:
+    """The corpus with one session called Codex's: the recorded ones are all Claude Code's,
+    which a harness filter cannot narrow."""
+    path = plant(("UPDATE sessions SET harness = 'codex' WHERE id = ?", [SPINE]))
+    with TestClient(build_app(path)) as client:
+        yield client
 
 
 def test_every_filter_the_list_offers_has_a_sample_to_check_it_with() -> None:
@@ -47,16 +63,34 @@ def test_every_filter_the_list_offers_has_a_sample_to_check_it_with() -> None:
 
 
 @pytest.mark.parametrize("key", sorted(SAMPLES))
-def test_a_filter_narrows_the_list_without_emptying_it(key: str, client: TestClient) -> None:
+def test_a_filter_narrows_the_list_without_emptying_it(key: str, mixed: TestClient) -> None:
     """Every filter cuts the list to some of the sessions it held, never to all or none."""
-    whole = values(client.get("/sessions").text, "data-session-id")
-    narrowed = values(client.get("/sessions", params={key: SAMPLES[key]}).text, "data-session-id")
+    whole = values(mixed.get("/sessions").text, "data-session-id")
+    narrowed = values(mixed.get("/sessions", params={key: SAMPLES[key]}).text, "data-session-id")
     # A filter that matched everything would pass a subset check while filtering nothing,
     # and one that matched nothing would pass it vacuously. This is a proper, non-empty cut.
     assert set(narrowed) < set(whole)
     assert narrowed
     # The rows kept their order rather than being re-sorted by the filtering.
     assert narrowed == [row for row in whole if row in set(narrowed)]
+
+
+def test_a_row_and_a_node_page_name_the_harness_that_recorded_the_session(
+    mixed: TestClient,
+) -> None:
+    """A reader sees which coding agent a session belongs to in the list, on the landing page
+    and on every page inside it."""
+    # If one session of the corpus is Codex's, then the filter finds it alone...
+    page = mixed.get("/sessions", params={"harness": "codex"}).text
+    assert values(page, "data-session-id") == [SPINE]
+    # ...under its own name...
+    assert fields(page, "data-session-id", SPINE)["harness"] == "Codex"
+    # ...the project it ran in says both ran there...
+    landing = mixed.get("/").text
+    assert fields(landing, "data-project", MYCELIA)["harnesses"] == "Claude Code, Codex"
+    # ...and its own page and a run's inside it both open with the tag.
+    for url in (f"/session/{SPINE}", f"/session/{SPINE}/run/{SPINE_RUN}"):
+        assert '<span class="tag" data-field="harness">Codex</span>' in mixed.get(url).text
 
 
 def test_a_filter_keeps_exactly_the_sessions_the_store_says_it_should(

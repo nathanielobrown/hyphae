@@ -110,6 +110,7 @@ class _Renderer:
     def __init__(self, trace: SessionTrace, options: DigestOptions) -> None:
         self.live = trace.live()
         self.options = options
+        self.harness = trace.session.harness.label
         self.offloads = {file.name: file for file in trace.offload_files}
         # Every thread written out, the one asked for and each inlined one.
         self.rendered: set[str] = set()
@@ -189,7 +190,7 @@ class _Renderer:
             body = middle_out(call.thinking.strip(), chars=caps.prompt_block_chars, handle=None)
             blocks.append(Block(Element.THINKING, Kind.THINKING, body=body))
         if call.text.strip():
-            label = "written by Claude Code, not a model" if call.synthetic else ""
+            label = f"written by {self.harness}, not a model" if call.synthetic else ""
             body = (call.text.strip(),)
             blocks.append(Block(Element.TEXT, Kind.TEXT, label=label, body=body))
         return blocks
@@ -308,6 +309,10 @@ class _Renderer:
         )
 
 
+def _tokens(count: int | None) -> str:
+    return "not recorded" if count is None else f"{count:,}"
+
+
 def _compaction(compaction: Compaction) -> Block:
     return Block(
         Element.COMPACTION,
@@ -315,7 +320,7 @@ def _compaction(compaction: Compaction) -> Block:
         label="Context compacted",
         attributes=(
             ("trigger", compaction.trigger),
-            ("tokens", f"{compaction.pre_tokens:,} → {compaction.post_tokens:,}"),
+            ("tokens", f"{_tokens(compaction.pre_tokens)} → {_tokens(compaction.post_tokens)}"),
         ),
     )
 
@@ -336,7 +341,7 @@ def _facts(trace: SessionTrace, thread: str) -> list[tuple[str, str]]:
     facts += [
         ("project", session.project_dir or "not recorded"),
         ("branch", session.git_branch or "not recorded"),
-        ("Claude Code", session.version or "not recorded"),
+        (session.harness.label, session.version or "not recorded"),
         ("models", ", ".join(models) or "none"),
         ("started", "not recorded" if began is None else _clock(began)),
     ]
@@ -355,7 +360,9 @@ def _facts(trace: SessionTrace, thread: str) -> list[tuple[str, str]]:
     facts.append(("thread cost", cost))
     if thread == MAIN_SOURCE and session.reported_cost_usd is not None:
         # Every thread's requests, and the ones no transcript records.
-        facts.append(("Claude Code's session total", f"${session.reported_cost_usd:.2f}"))
+        facts.append(
+            (f"{session.harness.label}'s session total", f"${session.reported_cost_usd:.2f}")
+        )
     return facts
 
 

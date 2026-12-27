@@ -64,6 +64,7 @@ def _session_row(row: SessionRollup) -> SessionRow:
             described = Described(row.description, row.category, row.outcome)
     return SessionRow(
         session_id=row.session_id,
+        harness=row.harness,
         started_at=row.started_at,
         title=row.title,
         project_dir=row.project_dir,

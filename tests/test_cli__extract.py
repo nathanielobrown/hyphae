@@ -7,12 +7,14 @@ Split from `test_cli.py`, which pins the parser surface; this file drives the ex
 
 import datetime as dt
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
 from hyphae import cli, settings, user_settings
 from hyphae.extract import picker
-from hyphae.extract.discover import ProjectDir, discover
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
+from hyphae.extract.discover import RecordedProject, discover
 from hyphae.projects import encode_project_path
 from tests.conftest import MYCELIA, SPINE, stored_rows
 from tests.extract.claude_code.test_layout import copy_fixture, refused_transcript
@@ -45,8 +47,8 @@ def run_extract(
         cli.main(
             "extract",
             *arguments,
-            "--projects-root",
-            str(tmp_path / "projects"),
+            "--root",
+            f"claude_code={tmp_path / 'projects'}",
             "--db",
             str(tmp_path / "traces.duckdb"),
         )
@@ -120,8 +122,8 @@ def test_two_typed_paths_extract_both_directories(
     ]
     # ...each directory got its own summary, labelled with the path as typed...
     assert printed == [
-        f"{MYCELIA}: 1 session(s) extracted, 0 unchanged",
-        "/invented/project: 1 session(s) extracted, 0 unchanged",
+        f"Claude Code  {MYCELIA}: 1 session(s) extracted, 0 unchanged",
+        "Claude Code  /invented/project: 1 session(s) extracted, 0 unchanged",
     ]
     # ...and nothing was remembered: a typed path is a one-off, not a choice.
     assert not settings_file(tmp_path).exists()
@@ -144,8 +146,8 @@ def test_all_projects_extracts_every_directory_under_the_root(
     # ...each directory is summarised under its name, by name: nothing was read before the
     # extract, so there is no `cwd` to label it with...
     assert printed == [
-        f"{MYCELIA_DIR}: 1 session(s) extracted, 0 unchanged",
-        f"{INVENTED_DIR}: 1 session(s) extracted, 0 unchanged",
+        f"Claude Code  {MYCELIA_DIR}: 1 session(s) extracted, 0 unchanged",
+        f"Claude Code  {INVENTED_DIR}: 1 session(s) extracted, 0 unchanged",
     ]
     # ...and no choice was remembered.
     assert not settings_file(tmp_path).exists()
@@ -158,16 +160,18 @@ def test_last_picked_prints_the_remembered_rows_and_skips_a_vanished_one(
     that is no longer on disk as skipped, and runs the rest."""
     # If the last pick named the mycelia directory and one that has since been pruned...
     plant(tmp_path, TWO_PROJECTS)
-    user_settings.write({"extract": {"projects": [MYCELIA_DIR, "-gone"]}}, settings_file(tmp_path))
+    user_settings.write(
+        {"extract": {"projects": {"claude_code": [MYCELIA_DIR, "-gone"]}}}, settings_file(tmp_path)
+    )
     printed = run_extract(tmp_path, capsys, True, "--last-picked")
 
     # ...then the plan names both up front, one of them skipped, and only mycelia is summarised,
     # by name — the remembered names are resolved to directories without a walk of the root...
     assert printed == [
-        "Extracting 1 of 2 remembered project(s):",
-        f"  {MYCELIA_DIR}",
-        f"  -gone  skipped: no longer under {tmp_path / 'projects'}",
-        f"{MYCELIA_DIR}: 1 session(s) extracted, 0 unchanged",
+        "Extracting as last picked:",
+        f"  Claude Code  {MYCELIA_DIR}",
+        f"  Claude Code  -gone  skipped: no longer under {tmp_path / 'projects'}",
+        f"Claude Code  {MYCELIA_DIR}: 1 session(s) extracted, 0 unchanged",
     ]
     # ...and the store holds the mycelia session and not the other directory's.
     assert stored_rows(tmp_path / "traces.duckdb", "SELECT id FROM sessions") == [(SPINE,)]
@@ -182,13 +186,15 @@ def test_last_picked_reads_no_transcript_of_a_directory_it_was_not_asked_for(
     # record (an invented bend of a real record: `refused_transcript`)...
     root = plant(tmp_path, TWO_PROJECTS)
     refused_transcript(root / "-Users-nob-scratch")
-    user_settings.write({"extract": {"projects": [MYCELIA_DIR]}}, settings_file(tmp_path))
+    user_settings.write(
+        {"extract": {"projects": {"claude_code": [MYCELIA_DIR]}}}, settings_file(tmp_path)
+    )
     printed = run_extract(tmp_path, capsys, True, "--last-picked")
     # ...then the run says nothing of it — no refusal line, no skipped line — and extracts mycelia.
     assert printed == [
-        "Extracting 1 of 1 remembered project(s):",
-        f"  {MYCELIA_DIR}",
-        f"{MYCELIA_DIR}: 1 session(s) extracted, 0 unchanged",
+        "Extracting as last picked:",
+        f"  Claude Code  {MYCELIA_DIR}",
+        f"Claude Code  {MYCELIA_DIR}: 1 session(s) extracted, 0 unchanged",
     ]
     assert stored_rows(tmp_path / "traces.duckdb", "SELECT id FROM sessions") == [(SPINE,)]
 
@@ -198,13 +204,14 @@ def test_last_picked_with_everything_remembered_runs_every_directory(
 ) -> None:
     """A remembered "all" is the whole root, whatever directories it holds today."""
     plant(tmp_path, TWO_PROJECTS)
-    user_settings.write({"extract": {"projects": "all"}}, settings_file(tmp_path))
+    user_settings.write({"extract": {"projects": {"claude_code": "all"}}}, settings_file(tmp_path))
     printed = run_extract(tmp_path, capsys, True, "--last-picked")
     # The plan line counts the directories the root holds now, then each is summarised by name.
     assert printed == [
-        "Extracting every project, as last picked: 2 directories",
-        f"{MYCELIA_DIR}: 1 session(s) extracted, 0 unchanged",
-        f"{INVENTED_DIR}: 1 session(s) extracted, 0 unchanged",
+        "Extracting as last picked:",
+        "  Claude Code  every project, 2 today",
+        f"Claude Code  {MYCELIA_DIR}: 1 session(s) extracted, 0 unchanged",
+        f"Claude Code  {INVENTED_DIR}: 1 session(s) extracted, 0 unchanged",
     ]
     assert stored_rows(tmp_path / "traces.duckdb", "SELECT id FROM sessions ORDER BY id") == [
         (SPINE,),
@@ -223,17 +230,19 @@ def test_last_picked_with_nothing_remembered_names_the_bare_command(
 
 
 def fake_pick(
-    patch: pytest.MonkeyPatch, answer: list[str] | str | BaseException
-) -> list[tuple[list[ProjectDir], list[str] | str]]:
-    """Stand in for the picker: record what it was handed, and confirm `answer` — or raise
-    it, the way a Ctrl-C or an empty confirm ends the prompt."""
-    calls: list[tuple[list[ProjectDir], list[str] | str]] = []
+    patch: pytest.MonkeyPatch, answer: list[str] | Literal["all"] | BaseException
+) -> list[tuple[list[RecordedProject], picker.Remembered]]:
+    """Stand in for the picker: record what it was handed, and confirm the rows `answer`
+    names — or raise it, the way a Ctrl-C or an empty confirm ends the prompt."""
+    calls: list[tuple[list[RecordedProject], picker.Remembered]] = []
 
-    def pick(rows: list[ProjectDir], remembered: list[str] | str) -> list[str] | str:
+    def pick(
+        rows: list[RecordedProject], remembered: picker.Remembered
+    ) -> list[RecordedProject] | Literal["all"]:
         calls.append((rows, remembered))
         if isinstance(answer, BaseException):
             raise answer
-        return answer
+        return "all" if answer == "all" else [row for row in rows if row.key in answer]
 
     patch.setattr(picker, "pick", pick)
     return calls
@@ -248,21 +257,23 @@ def test_the_bare_command_runs_the_picker_and_remembers_what_it_confirmed(
     # some other command keeps (invented) — and the picker confirms mycelia alone...
     plant(tmp_path, TWO_PROJECTS)
     user_settings.write(
-        {"extract": {"projects": [MYCELIA_DIR, "-gone"]}, "other": {"kept": True}},
+        {"extract": {"projects": {"claude_code": [MYCELIA_DIR, "-gone"]}}, "other": {"kept": True}},
         settings_file(tmp_path),
     )
     with pytest.MonkeyPatch.context() as patch:
         calls = fake_pick(patch, [MYCELIA_DIR])
         printed = run_extract(tmp_path, capsys, True)
     # ...then the picker was handed every discovered row and the remembered names as written...
-    rows = discover(tmp_path / "projects", now=dt.datetime.now(tz=dt.UTC))
-    assert calls == [(rows, [MYCELIA_DIR, "-gone"])]
+    rows = discover(
+        [ClaudeCodeExtractor(root=tmp_path / "projects")], now=dt.datetime.now(tz=dt.UTC)
+    )
+    assert calls == [(rows, {"claude_code": [MYCELIA_DIR, "-gone"]})]
     # ...the confirmed directory was extracted and no other, labelled with where it ran...
-    assert printed == [f"{MYCELIA}: 1 session(s) extracted, 0 unchanged"]
+    assert printed == [f"Claude Code  {MYCELIA}: 1 session(s) extracted, 0 unchanged"]
     assert stored_rows(tmp_path / "traces.duckdb", "SELECT id FROM sessions") == [(SPINE,)]
     # ...and the memory is the confirmed set, the pruned name gone, the other command's untouched.
     assert user_settings.read(settings_file(tmp_path)) == {
-        "extract": {"projects": [MYCELIA_DIR]},
+        "extract": {"projects": {"claude_code": [MYCELIA_DIR]}},
         "other": {"kept": True},
     }
 
@@ -276,12 +287,38 @@ def test_the_bare_command_with_everything_picked_runs_every_directory(
     with pytest.MonkeyPatch.context() as patch:
         calls = fake_pick(patch, "all")
         run_extract(tmp_path, capsys, True)
-    assert [remembered for _, remembered in calls] == [[]]
+    assert [remembered for _, remembered in calls] == [{}]
     assert stored_rows(tmp_path / "traces.duckdb", "SELECT id FROM sessions ORDER BY id") == [
         (SPINE,),
         (INVENTED,),
     ]
-    assert user_settings.read(settings_file(tmp_path)) == {"extract": {"projects": "all"}}
+    assert user_settings.read(settings_file(tmp_path)) == {
+        "extract": {"projects": {"claude_code": "all"}}
+    }
+
+
+def test_a_harness_the_run_did_not_offer_keeps_its_last_pick(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`--root` and `--harness` narrow what a run offers, not what every other harness
+    remembers."""
+    # If Codex was picked from before (an invented key) and this run offers Claude Code alone...
+    plant(tmp_path, TWO_PROJECTS)
+    remembered = {"extract": {"projects": {"codex": ["/repo"], "claude_code": "all"}}}
+    user_settings.write(remembered, settings_file(tmp_path))
+    with pytest.MonkeyPatch.context() as patch:
+        fake_pick(patch, [MYCELIA_DIR])
+        run_extract(tmp_path, capsys, True)
+    # ...then its pick stands beside the new one.
+    assert user_settings.read(settings_file(tmp_path)) == {
+        "extract": {"projects": {"codex": ["/repo"], "claude_code": [MYCELIA_DIR]}}
+    }
+
+
+def test_a_harness_asked_for_and_not_found_is_an_error(tmp_path: Path) -> None:
+    """Naming a harness that recorded nothing here says so, rather than extracting nothing."""
+    with pytest.raises(SystemExit, match=r"No recorded sessions found: Claude Code at .*absent"):
+        cli.main("extract", "--all-projects", "--root", f"claude_code={tmp_path / 'absent'}")
 
 
 def test_a_picker_that_exits_writes_nothing_and_extracts_nothing(
@@ -318,8 +355,8 @@ def test_a_refusal_in_the_first_directory_does_not_stop_the_second(
     # ...then both directories were summarised, the refusal counted on its own line...
     printed = capsys.readouterr().out.splitlines()
     assert printed == [
-        "/invented/project: 0 session(s) extracted, 0 unchanged, 1 refused",
-        f"{MYCELIA}: 1 session(s) extracted, 0 unchanged",
+        "Claude Code  /invented/project: 0 session(s) extracted, 0 unchanged, 1 refused",
+        f"Claude Code  {MYCELIA}: 1 session(s) extracted, 0 unchanged",
         # ...the values nobody could read reported beside them, by path...
         DRIFTED,
         "Fields whose value does not fit their model:",
@@ -369,7 +406,7 @@ def test_an_extract_prints_the_fields_no_model_declares_under_its_summary(
 
     # ...then the session is extracted, and the tally follows the summary rather than
     # replacing it.
-    assert printed[0] == f"{MYCELIA}: 1 session(s) extracted, 0 unchanged"
+    assert printed[0] == f"Claude Code  {MYCELIA}: 1 session(s) extracted, 0 unchanged"
     assert printed[1:3] == [DRIFTED, "Fields no model declares:"]
     assert printed[3].startswith("  assistant.shimmerBudget: first in session")
     # And the value the field held is transcript content, which never leaves the store.
@@ -391,7 +428,7 @@ def test_an_extract_prints_the_record_kinds_no_registry_names(
     printed = extracted(tmp_path, {Path(MYCELIA): ["invented-unknown-type"]}, capsys, strict=False)
 
     # ...then the session lands and the kind is reported under the summary...
-    assert printed[0] == f"{MYCELIA}: 1 session(s) extracted, 0 unchanged"
+    assert printed[0] == f"Claude Code  {MYCELIA}: 1 session(s) extracted, 0 unchanged"
     assert printed[1:3] == [DRIFTED, "Record kinds no registry names:"]
     assert printed[3].startswith("  telepathy: first in session")
     # ...saying nothing about what the record held.
@@ -415,7 +452,7 @@ def test_an_extract_names_the_sessions_it_could_not_read_and_fails(
 
     # ...then the summary counts what did land, and what did not...
     printed = capsys.readouterr().out.splitlines()
-    assert printed[0] == f"{MYCELIA}: 1 session(s) extracted, 0 unchanged, 1 refused"
+    assert printed[0] == f"Claude Code  {MYCELIA}: 1 session(s) extracted, 0 unchanged, 1 refused"
     # ...and the failure names the session and what the parser said about it, on the way out.
     message = str(refused.value)
     assert "invented-wrong-field-type" in message and "message.usage.input_tokens" in message
@@ -436,4 +473,4 @@ def test_an_extract_that_finds_nothing_undeclared_prints_only_its_summary(
     )
 
     # ...then the summary is the whole output.
-    assert printed == [f"{MYCELIA}: 1 session(s) extracted, 0 unchanged"]
+    assert printed == [f"Claude Code  {MYCELIA}: 1 session(s) extracted, 0 unchanged"]

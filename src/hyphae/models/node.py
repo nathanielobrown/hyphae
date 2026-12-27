@@ -317,9 +317,10 @@ class CompactionRow:
     # The turn it happened during; None where it fell between two.
     turn_id: str | None
     trigger: str
-    pre_tokens: int
-    post_tokens: int
-    duration_ms: int
+    # The two fills and how long it took: None where the harness did not record them.
+    pre_tokens: int | None
+    post_tokens: int | None
+    duration_ms: int | None
     # The request that wrote the summary: None throughout where Claude Code did not record it.
     model: str | None
     input_tokens: int | None
@@ -394,9 +395,9 @@ class ToolNumbers:
 class CompactionNumbers:
     """The numbers behind one NavTree row of a compaction: the `view_numbers_compaction` row."""
 
-    pre_tokens: int
-    post_tokens: int
-    freed: int
+    pre_tokens: int | None
+    post_tokens: int | None
+    freed: int | None
     trigger: str
     # What writing the summary cost; None where the request went unrecorded or unpriced.
     cost_usd: float | None

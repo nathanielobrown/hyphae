@@ -133,6 +133,8 @@ def _crumbs(*, selection: Node, trail: Trail, chain: Sequence[Node], suffix: str
         [
             htpy.a(data_crumb_head="home", href=trail.list_url)[parts.mark(character="🏠")],
             " ",
+            htpy.span(".tag", data_field="harness")[trail.harness.label],
+            " ",
             _project(trail=trail),
             [
                 htpy.fragment[

@@ -15,6 +15,7 @@ WITH roots AS (
 ),
 folded AS (
     SELECT
+        r.harness,
         r.started_at,
         r.cost_usd,
         r.unpriced_api_calls,
@@ -33,6 +34,8 @@ folded AS (
 SELECT
     cut(root, $head_chars) AS project_dir,
     CASE WHEN length(root) <= $head_chars THEN root END AS project_filter,
+    -- Which coding agents ran there: a closed set, so nothing here needs a width.
+    list_sort(list(DISTINCT harness)) AS harnesses,
     count(*) FILTER (in_recent) AS recent_sessions,
     round(sum(cost_usd) FILTER (in_recent), 4) AS recent_cost,
     sum(unpriced_api_calls) FILTER (in_recent) AS recent_unpriced,

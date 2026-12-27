@@ -392,9 +392,9 @@ def test_a_column_is_headed_the_way_its_cells_are_set(client: TestClient) -> Non
         ]
 
     headings, cells = aligned(head.group(1), "th"), aligned(body.group(1), "td")
-    # The project, three windows and the last-active column: five of each, and the three
-    # windows are the ones set right.
-    assert headings == cells == [False, True, True, True, False]
+    # The project, its harnesses, three windows and the last-active column: six of each,
+    # and the three windows are the ones set right.
+    assert headings == cells == [False, False, True, True, True, False]
 
 
 def test_a_project_directory_folds_the_readers_home_and_still_links_whole(

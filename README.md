@@ -39,7 +39,7 @@ See [the session layout guide](docs/session-layout.md) for how those files join 
 ### Extract sessions
 
 ```bash
-hp extract                    # pick from every project Claude Code has recorded
+hp extract                    # pick from every project a harness has recorded
 hp extract ~/repos/mycelia    # or name one or more
 ```
 

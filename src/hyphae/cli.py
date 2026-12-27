@@ -10,9 +10,9 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from hyphae import user_settings
 from hyphae.analyze.manifest import catalog
 from hyphae.analyze.runner import run
+from hyphae.arguments import key_value
 from hyphae.digest import command
 from hyphae.enrich.client import (
     DEFAULT_CONCURRENCY,
@@ -36,19 +36,17 @@ from hyphae.export.otlp_delivery import (
     OtlpExporter,
     named_backend,
 )
-from hyphae.extract import picker
-from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
-from hyphae.extract.claude_code.layout import (
-    DEFAULT_PROJECTS_ROOT,
-    find_project_dirs,
-    find_sessions,
+from hyphae.extract.targets import (
+    add_harness_arguments,
+    chosen_targets,
+    installed_extractors,
+    typed_targets,
 )
-from hyphae.extract.discover import discover
 from hyphae.models.analysis import Answered
 from hyphae.models.enrichment import Versions
 from hyphae.pipeline import Failure, refresh
 from hyphae.pricing import MODELS, SYNTHETIC_MODEL
-from hyphae.projects import encode_project_path, resolve_project
+from hyphae.projects import resolve_project
 from hyphae.store.delivery import DeliveryLedger
 from hyphae.store.handle import open_store
 from hyphae.store.library import REQUIRED, QueryError
@@ -56,11 +54,6 @@ from hyphae.store.trace_reader import StoreExtractor, UnknownProjectError
 from hyphae.store.trace_store import CLI_WAIT, StoreExporter, open_trace_store
 from hyphae.store_path import default_store
 from hyphae.view.app import PORT, serve
-
-# The extract's namespace in `user_settings`: the directory names it last picked, or
-# `picker.EVERYTHING` for every directory under the root.
-EXTRACT_SETTINGS = "extract"
-PROJECTS_SETTING = "projects"
 
 
 class Subcommand(NamedTuple):
@@ -98,97 +91,48 @@ def build_client(model: str, *, concurrency: int) -> BatchClient:
 
 
 def _sessions(args: argparse.Namespace) -> None:
-    """List a project's transcripts on disk, with the subagents each session spawned."""
-    for session in find_sessions(args.projects_root / encode_project_path(args.project)):
-        subagents = len(session.subagent_transcripts())
-        print(f"{session.id}\t{subagents} subagent(s)\t{session.transcript}")
+    """List a project's sessions on disk, with the subagents each one spawned."""
+    for target in typed_targets([args.project], installed_extractors(args)):
+        for source in target.sources:
+            subagents = "?" if source.subagents is None else source.subagents
+            print(
+                f"{source.id}\t{target.extractor.harness.label}\t"
+                f"{subagents} subagent(s)\t{source.transcript}"
+            )
 
 
 def _sessions_arguments(subcommand: argparse.ArgumentParser) -> None:
     subcommand.add_argument("project", type=Path, help="Path to the analyzed repository")
-    _add_projects_root_argument(subcommand)
-
-
-class Target(NamedTuple):
-    """One project directory an extract will refresh, and the label its summary line carries."""
-
-    label: str
-    directory: Path
+    add_harness_arguments(subcommand)
 
 
 def _extract(args: argparse.Namespace) -> None:
-    """Parse each chosen project's transcripts into the trace store, skipping the unchanged."""
-    targets = _extract_targets(args)
-    # Parsed at the flag (`_key_value`); a later pair wins the name an earlier one bound.
-    extractor = ClaudeCodeExtractor(projects_root=args.projects_root, tags=dict(args.tag))
+    """Parse each chosen project's sessions into the trace store, skipping the unchanged."""
+    extractors = installed_extractors(args)
+    targets = chosen_targets(args, extractors)
     exporter = StoreExporter(args.db, wait=CLI_WAIT)
-    # One line per directory; the refusals wait for the end, so a bad session in the first
-    # directory does not hide the summary of the rest.
+    # One line per project; the refusals wait for the end, so a bad session in the first
+    # project does not hide the summary of the rest.
     failed: list[Failure] = []
-    for label, directory in targets:
-        result = refresh(extractor.sessions_in(directory), extractor=extractor, exporter=exporter)
+    for extractor, label, sources in targets:
+        result = refresh(sources, extractor=extractor, exporter=exporter)
         summary = f"{len(result.extracted)} session(s) extracted, {len(result.skipped)} unchanged"
         if result.failed:
             summary += f", {len(result.failed)} refused"
-        print(f"{label}: {summary}")
+        print(f"{extractor.harness.label}  {label}: {summary}")
         failed += result.failed
     # Drift is news, not a failure: the sessions landed, and the exit code stays 0. Silence means
-    # the models still describe what Claude Code writes.
-    drifted = extractor.drift.report()
-    if drifted:
-        print(f"Claude Code wrote shapes hyphae does not describe yet.\n{drifted}")
+    # the models still describe what each harness writes.
+    for extractor in extractors:
+        drifted = extractor.drift.report()
+        if drifted:
+            label = extractor.harness.label
+            print(f"{label} wrote shapes hyphae does not describe yet.\n{drifted}")
     # A session the parser refused is the one thing here that is a failure: the rest of the
     # corpus is in the store, and the run says so rather than reporting a clean pass.
     if failed:
         refused = "\n".join(f"{failure.session_id}: {failure.error}" for failure in failed)
         raise SystemExit(f"{len(failed)} session(s) could not be read:\n{refused}")
-
-
-def _extract_targets(args: argparse.Namespace) -> list[Target]:
-    """What the extract's scope names: typed paths, every directory, the last pick, or —
-    with none of those — what the picker confirms, which becomes the next last pick.
-
-    Only the picker walks the root and reads transcripts (`discover`), so only its rows are
-    labelled with where the newest session ran; every other scope labels a directory as typed
-    or by name, and reads nothing before `refresh`. `--last-picked` prints its plan first.
-    """
-    root: Path = args.projects_root
-    if args.project:
-        return [
-            Target(str(project), root / encode_project_path(project)) for project in args.project
-        ]
-    if args.all_projects:
-        return _named(find_project_dirs(root))
-    stored = user_settings.read()
-    remembered = stored.get(EXTRACT_SETTINGS, {}).get(PROJECTS_SETTING)
-    if not args.last_picked:
-        rows = discover(root, now=dt.datetime.now(tz=dt.UTC))
-        # The picker writes the confirmed set whole, so a name no longer on disk drops out here.
-        picked = picker.pick(rows, remembered if remembered is not None else [])
-        stored.setdefault(EXTRACT_SETTINGS, {})[PROJECTS_SETTING] = picked
-        user_settings.write(stored)
-        if picked == picker.EVERYTHING:
-            return [Target(row.label, row.directory) for row in rows]
-        by_name = {row.name: row for row in rows}
-        return [Target(by_name[name].label, by_name[name].directory) for name in picked]
-    if remembered is None:
-        raise SystemExit("Nothing remembered yet: run `hp extract` once and pick")
-    if remembered == picker.EVERYTHING:
-        directories = find_project_dirs(root)
-        print(f"Extracting every project, as last picked: {len(directories)} directories")
-        return _named(directories)
-    # A remembered name resolves to its directory without a walk: the cron path must not
-    # depend on any directory it was not asked for. A name no longer on disk is a project
-    # Claude Code pruned since the pick: said, skipped, and dropped by the next confirm.
-    found = [name for name in remembered if (root / name).is_dir()]
-    print(f"Extracting {len(found)} of {len(remembered)} remembered project(s):")
-    for name in remembered:
-        print(f"  {name}" if name in found else f"  {name}  skipped: no longer under {root}")
-    return _named([root / name for name in found])
-
-
-def _named(directories: list[Path]) -> list[Target]:
-    return [Target(directory.name, directory) for directory in directories]
 
 
 def _extract_arguments(subcommand: argparse.ArgumentParser) -> None:
@@ -200,19 +144,19 @@ def _extract_arguments(subcommand: argparse.ArgumentParser) -> None:
     scope.add_argument(
         "--all-projects",
         action="store_true",
-        help="Every project Claude Code has recorded, scratch checkouts included",
+        help="Every project recorded, scratch checkouts included",
     )
     scope.add_argument(
         "--last-picked",
         action="store_true",
         help="The projects picked on the last bare `hp extract`",
     )
-    _add_projects_root_argument(subcommand)
+    add_harness_arguments(subcommand)
     _add_db_argument(subcommand, "Where to write the trace store")
     subcommand.add_argument(
         "--tag",
         action="append",
-        type=_key_value,
+        type=key_value,
         default=[],
         metavar="KEY=VALUE",
         help="Stamp a pair on every session this extract writes, replacing the ones it holds",
@@ -264,7 +208,7 @@ def _query(args: argparse.Namespace) -> None:
         return
     if args.name is None:
         raise SystemExit("hp query takes the name of a query, or --list to see them")
-    # Parsed at the flag (`_key_value`); a later pair wins the name an earlier one bound.
+    # Parsed at the flag (`key_value`); a later pair wins the name an earlier one bound.
     params = dict(args.param)
     try:
         result = run(
@@ -315,7 +259,7 @@ def _query_arguments(subcommand: argparse.ArgumentParser) -> None:
     subcommand.add_argument(
         "--param",
         action="append",
-        type=_key_value,
+        type=key_value,
         default=[],
         metavar="KEY=VALUE",
         help="Bind one of the query's parameters, overriding its production default",
@@ -522,16 +466,6 @@ def _report_plan(planned: Sequence[PlannedItem], model: str) -> None:
     )
 
 
-def _add_projects_root_argument(subcommand: argparse.ArgumentParser) -> None:
-    """Where a subcommand that reads transcripts off disk looks for them."""
-    subcommand.add_argument(
-        "--projects-root",
-        type=Path,
-        default=DEFAULT_PROJECTS_ROOT,
-        help=f"Where Claude Code keeps transcripts (default: {DEFAULT_PROJECTS_ROOT})",
-    )
-
-
 def _add_db_argument(subcommand: argparse.ArgumentParser, description: str) -> None:
     """The trace store flag, defaulted in one place — `description` says read or write.
 
@@ -555,19 +489,6 @@ def _reading(
         arguments(subcommand)
 
     return declare
-
-
-def _key_value(text: str) -> tuple[str, str]:
-    """One `KEY=VALUE` pair off the command line, split once so a value keeps its own `=`.
-
-    The `type` of every pair-valued flag, so argparse names the flag in the refusal. A pair
-    with no `=`, or one naming nothing, is refused: bound to the wrong name — or to the empty
-    one — a value produces a plausible answer and no signal.
-    """
-    key, separator, value = text.partition("=")
-    if not separator or not key:
-        raise argparse.ArgumentTypeError(f"takes KEY=VALUE, not {text!r}")
-    return key, value
 
 
 # Every subcommand, in the order `--help` lists them. A project is a positional argument where

@@ -10,12 +10,16 @@ from typing import NamedTuple
 
 import htpy
 
+from hyphae.models.harness import Harness
 from hyphae.view.components import Html, citation, layout, parts
 from hyphae.view.links import LIST_URL
 from hyphae.view.models import Pager, Step
 from hyphae.view.pages.sessions.models import Described, SessionRow, SessionsPage
 from hyphae.view.text import cuts
 from hyphae.view.text import format as fmt
+
+# The datalist each filter that has suggestions reads, by the filter's key.
+SUGGESTIONS = {"project": "project-names", "harness": "harness-names"}
 
 
 class Control(NamedTuple):
@@ -78,6 +82,9 @@ def sessions_page(
                 htpy.datalist(id="project-names")[
                     [htpy.option(value=project) for project in page.projects]
                 ],
+                htpy.datalist(id="harness-names")[
+                    [htpy.option(value=harness)[harness.label] for harness in Harness]
+                ],
                 parts.pager(name="top", pages=turning),
                 htpy.table(id="sessions")[
                     [
@@ -121,7 +128,7 @@ def _form(*, sort: str, direction: str, controls: Sequence[Control]) -> Html:
                             type=control.type,
                             name=control.key,
                             value=control.value,
-                            list="project-names" if control.key == "project" else None,
+                            list=SUGGESTIONS.get(control.key),
                         ),
                     ]
                 ]
@@ -182,6 +189,7 @@ def _session(*, row: SessionRow, describes: bool) -> Html:
                 )
             ],
             htpy.td(".title")[_title(row=row)],
+            htpy.td(data_field="harness")[row.harness.label],
             htpy.td(".path", data_field="project_dir")[
                 cuts.project_path(cuts.short(row.project_dir))
             ],

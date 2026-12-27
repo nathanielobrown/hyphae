@@ -124,7 +124,7 @@ def column_types(path: Path) -> dict[str, dict[str, str]]:
 
 def old_store(path: Path, *traces: SessionTrace) -> dict[str, list[str]]:
     """A store as schema 7 left it: `agent_runs.description`, no `replayed`, no `session_tags`,
-    no `interjections`, and none of `ADDED_AT_12`.
+    no `interjections`, none of `ADDED_AT_12`, and no `sessions.harness`.
 
     Built by inverting every step rather than by checking out the old code. They are the whole
     difference between that version and this one, so the file this leaves is what a version-7
@@ -145,6 +145,10 @@ def old_store(path: Path, *traces: SessionTrace) -> dict[str, list[str]]:
         # A session that reported no time at all was stored as one that worked for none.
         aged.execute("UPDATE sessions SET active_ms = 0 WHERE active_ms IS NULL")
         aged.execute("ALTER TABLE sessions ALTER COLUMN active_ms SET NOT NULL")
+        # Only Claude Code was read, and every compaction said its size.
+        aged.execute("ALTER TABLE sessions DROP COLUMN harness")
+        for column in ("pre_tokens", "post_tokens", "duration_ms"):
+            aged.execute(f"ALTER TABLE compactions ALTER COLUMN {column} SET NOT NULL")
         aged.execute("UPDATE meta SET schema_version = ?", [OLDEST_MIGRATABLE])
     return shape(path)
 
@@ -225,8 +229,8 @@ def test_an_older_store_is_migrated_and_keeps_its_rows(db: Path, fixture_trace: 
 
     Version 8 renamed `agent_runs.description` to `brief`; version 9 gave a compaction the
     `replayed` flag every other copied row already carried; version 10 added `session_tags`,
-    version 11 `interjections`, and version 12 the columns of `ADDED_AT_12`. Opening a
-    version-7 store applies all five in place: the
+    version 11 `interjections`, version 12 the columns of `ADDED_AT_12`, and version 13
+    `sessions.harness`. Opening a version-7 store applies all six in place: the
     archive can hold the only copy of a session Claude Code has pruned, so a schema change has
     to move a store forward rather than ask for a fresh one.
     """
@@ -250,6 +254,8 @@ def test_an_older_store_is_migrated_and_keeps_its_rows(db: Path, fixture_trace: 
     # ...leaving every brief readable under the name the code now reads...
     stored = stored_rows(db, "SELECT brief FROM agent_runs WHERE session_id = ?", [SPINE])
     assert sorted(str(brief) for (brief,) in stored) == briefs
+    # ...every session named as the one harness an extract read back then...
+    assert stored_rows(db, "SELECT DISTINCT harness FROM sessions") == [("claude_code",)]
     # ...and the copies flagged, which the migration has to derive from the rows alone: the
     # transcript line numbers the extractor reads are not in a store on disk. Against the
     # canonical store the rule it uses instead flags 4 of 1,367 compactions, the same 4 a

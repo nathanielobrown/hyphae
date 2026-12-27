@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from hyphae.models.harness import Harness
+
 # The `source` value for records that came from the session's own transcript rather than
 # from a subagent's. Subagent records carry their agentId instead.
 MAIN_SOURCE = "main"
@@ -28,6 +30,7 @@ class Session:
 
     # The session UUID, taken from the transcript's filename.
     id: str
+    harness: Harness
     # From the first record carrying `cwd` — the file opens on bookkeeping records that
     # carry none. All four are None for a transcript that holds only such records.
     project_dir: str | None
@@ -307,10 +310,11 @@ class Compaction:
     timestamp: datetime
     # "auto" when the context window filled, "manual" for an explicit `/compact`.
     trigger: str
-    # Context size either side of the summary, in tokens.
-    pre_tokens: int
-    post_tokens: int
-    duration_ms: int
+    # Context size either side of the summary, in tokens. These three are None where the
+    # harness did not write them down; Claude Code always does.
+    pre_tokens: int | None
+    post_tokens: int | None
+    duration_ms: int | None
     # The request that wrote the summary, which is billed like any api call and is not one: no
     # transcript holds it. Claude Code recorded it only from 2.1.348, so None throughout means
     # the money was spent and nobody wrote down how much.

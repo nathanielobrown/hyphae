@@ -6,6 +6,13 @@ become `0.0` and print the same page — and no extras, so a column the statemen
 where it is read rather than vanishing.
 """
 
-from pydantic import ConfigDict
+from typing import Annotated
+
+from pydantic import ConfigDict, Strict
+
+from hyphae.models.harness import Harness
 
 ROW = ConfigDict(strict=True, extra="forbid")
+
+# The store spells a harness as text, which strict mode would not make a member of.
+type StoredHarness = Annotated[Harness, Strict(strict=False)]

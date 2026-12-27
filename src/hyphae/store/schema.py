@@ -21,7 +21,7 @@ import duckdb
 
 # Bumped whenever any owner's stored tables change. A store older than this is carried
 # forward by `MIGRATIONS`; one older than every step there is refused.
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 # The remedy a version-mismatch message carries when no migration can help, written once
 # because getting it wrong is expensive: a store can be the only copy of a session Claude Code
@@ -242,6 +242,19 @@ def _add_what_claude_code_began_recording(connection: duckdb.DuckDBPyConnection)
     connection.execute("UPDATE sessions SET active_ms = NULL WHERE active_ms = 0")
 
 
+def _name_the_harness_that_recorded_a_session(connection: duckdb.DuckDBPyConnection) -> None:
+    """12 -> 13: `sessions.harness`, and compactions whose size nobody recorded.
+
+    Every stored session is Claude Code's, which was the only harness an extract read. The
+    default says so in the statement that adds the column, since DuckDB will not alter a table
+    its own transaction has updated, and is then dropped so a writer has to name one.
+    """
+    connection.execute("ALTER TABLE sessions ADD COLUMN harness VARCHAR DEFAULT 'claude_code'")
+    connection.execute("ALTER TABLE sessions ALTER COLUMN harness DROP DEFAULT")
+    for column in ("pre_tokens", "post_tokens", "duration_ms"):
+        connection.execute(f"ALTER TABLE compactions ALTER COLUMN {column} DROP NOT NULL")
+
+
 # Each step keyed by the version it produces, so a store at version N is carried forward by
 # every step above N in order. A step edits tables in place: the archive can hold the only
 # copy of a session Claude Code has pruned, so a schema change moves a store rather than
@@ -252,6 +265,7 @@ MIGRATIONS: dict[int, Callable[[duckdb.DuckDBPyConnection], None]] = {
     10: _add_the_session_tags_table,
     11: _add_the_interjections_table,
     12: _add_what_claude_code_began_recording,
+    13: _name_the_harness_that_recorded_a_session,
 }
 
 

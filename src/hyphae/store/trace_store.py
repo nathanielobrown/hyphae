@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS meta (
 );
 CREATE TABLE IF NOT EXISTS sessions (
     id VARCHAR PRIMARY KEY,
+    harness VARCHAR NOT NULL,
     project_dir VARCHAR,
     git_branch VARCHAR,
     version VARCHAR,
@@ -162,9 +163,9 @@ CREATE TABLE IF NOT EXISTS compactions (
     source VARCHAR NOT NULL,
     timestamp TIMESTAMPTZ NOT NULL,
     trigger VARCHAR NOT NULL,
-    pre_tokens BIGINT NOT NULL,
-    post_tokens BIGINT NOT NULL,
-    duration_ms BIGINT NOT NULL,
+    pre_tokens BIGINT,
+    post_tokens BIGINT,
+    duration_ms BIGINT,
     -- What writing the summary spent. All NULL where Claude Code did not record it.
     model VARCHAR,
     request_id VARCHAR,
@@ -306,6 +307,7 @@ def _rollup_view(name: str, prefix: str, view: str) -> str:
 CREATE OR REPLACE {view} {name} AS
 SELECT
     s.id AS session_id,
+    s.harness,
     s.project_dir,
     s.title,
     s.started_at,

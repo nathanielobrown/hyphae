@@ -42,6 +42,7 @@ from hyphae.extract.claude_code.records.user import UserRecord
 from hyphae.extract.drift import Drift, DriftLog, validated
 from hyphae.extract.errors import TranscriptSchemaError
 from hyphae.extract.lines import present, raw_lines
+from hyphae.models.harness import Harness
 from hyphae.models.trace import PrLink, RawRecord, Session
 
 
@@ -172,6 +173,7 @@ def session_of(lines: list[Line], session_id: str, transcript: Path) -> Session:
     earlier = [one for one in (derived.sessions if derived else None) or [] if one.id != session_id]
     return Session(
         id=session_id,
+        harness=Harness.CLAUDE_CODE,
         project_dir=context.cwd if context else None,
         # Absent when the project is not a git repository.
         git_branch=context.gitBranch if context else None,

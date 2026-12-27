@@ -75,11 +75,11 @@ DuckDB admits one writer and offers no lock timeout of its own, so every open th
 
 ## An extract reports what it could not read
 
-A session the extractor refuses costs only itself. Each session is one transaction, so the refused one rolls back and every other session of the run still lands; `hp extract` prints each project directory's summary, then names what it could not read, with the reason the extractor gave, and exits nonzero.
+A session the extractor refuses costs only itself. Each session is one transaction, so the refused one rolls back and every other session of the run still lands; `hp extract` prints each project's summary, then names what it could not read, with the reason the extractor gave, and exits nonzero.
 
 **Drift** is the milder case: a record kind, field, tag or file that no model describes. The session is stored with what the extractor could read, every line archived verbatim, and `hp extract` lists what drifted under the summary. The test suite raises on the same shapes instead of listing them. `src/hyphae/extract/drift.py` names every kind of drift; to clear one, declare the shape on its record model ([schema](schema.md)).
 
-`mise run audit-transcripts` runs the same extraction over every session on the machine without writing to the store, and exits nonzero on any drift, refusal or loss. A loss is what the other two cannot see: the audit counts sessions' agent runs, replies, tokens, tool calls, results, compactions and prompts from the raw JSON, without the record models, and names every one the extracted rows lack. It checks what a present row can still have lost, too: a picture in a result, the file an output was offloaded to, a failure under a zero exit, and Claude Code's own cost total. Run it after a Claude Code upgrade.
+`mise run audit-transcripts` runs the same extraction over every session on the machine without writing to the store, and exits nonzero on any drift, refusal or loss. A loss is what the other two cannot see: the audit counts sessions' agent runs, replies, tokens, tool calls, results, compactions and prompts from the raw JSON, without the record models, and names every one the extracted rows lack. For Claude Code it checks what a present row can still have lost, too: a picture in a result, the file an output was offloaded to, a failure under a zero exit, and its own cost total. Each harness has its comparison under `tools/losses/`. Run it after a harness upgrade.
 
 ## The store is the only durable archive
 
@@ -91,7 +91,7 @@ Once Claude Code deletes those files, the store holds the only copy. Deleting it
 
 ## Choose the right path for each version change
 
-Each session fingerprint includes `EXTRACTOR_VERSION` from `src/hyphae/extract/claude_code/extractor.py`. Raising that version makes the next refresh re-extract every session whose files remain on disk. Extraction updates the existing store, so you don't need to delete it. Pruned sessions keep the rows produced by the parser that last extracted them, so a column added since is NULL there, or false for a flag such as `turns.interrupted`, and a call to a model the price table lacked at the time stays unpriced.
+Each session fingerprint includes the `version` of the extractor that read it (`src/hyphae/extract/harness.py:HarnessExtractor`). Raising that version makes the next refresh re-extract every session whose files remain on disk. Extraction updates the existing store, so you don't need to delete it. Pruned sessions keep the rows produced by the parser that last extracted them, so a column added since is NULL there, or false for a flag such as `turns.interrupted`, and a call to a model the price table lacked at the time stays unpriced.
 
 `SCHEMA_VERSION` in `src/hyphae/store/schema.py` stamps the file, not one owner's tables: three modules under `src/hyphae/store/` create tables in the one DuckDB file, so the version belongs to the file they share. Opening a store for write carries it forward. `MIGRATIONS` holds one step per version, keyed by the version it produces, and a store older than the build runs every step above it. Each step commits with its own stamp, so a failed one leaves the store at the last version it reached and the next open resumes there. A store newer than the build, or one no step reaches, is still refused and sent to a fresh store — don't delete the old one until you run the check below. A read-only open cannot migrate, so the viewer and the analysis runner refuse an older store and tell you to open it for write once.
 

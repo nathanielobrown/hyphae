@@ -389,6 +389,7 @@ def test_a_main_thread_compaction_is_a_span_under_the_root(fixture_trace: TraceF
         assert span.name == "claude_code.compaction"
         assert span.parent_span_id == digest(COMPACTED, SpanKey.session, "", COMPACTED)
         assert span.start_time_unix_nano == nanos(compaction.timestamp)
+        assert compaction.duration_ms is not None
         width = span.end_time_unix_nano - span.start_time_unix_nano
         assert width == compaction.duration_ms * 1_000_000
         assert attributes(span)["claude_code.compaction.trigger"] == compaction.trigger

@@ -9,6 +9,7 @@ import json
 from datetime import UTC, datetime
 
 from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
+from hyphae.models.harness import Harness
 from hyphae.models.trace import MAIN_SOURCE, ApiCall, PrLink, Session, Turn
 from tests.conftest import SourceFactory
 
@@ -48,6 +49,7 @@ def test_a_recorded_session_extracts_whole(fixture_source: SourceFactory):
     # ...then its metadata comes from the records that carry it...
     assert trace.session == Session(
         id=SPINE,
+        harness=Harness.CLAUDE_CODE,
         # ...the first three records are bookkeeping types with no `cwd`, so the project,
         # branch, version and entrypoint all come from the fourth...
         project_dir="/Users/nob/repos/mycelia",

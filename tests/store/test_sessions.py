@@ -25,6 +25,7 @@ from typing import Any
 import pytest
 
 from hyphae.models.citation import Citation
+from hyphae.models.harness import Harness
 from hyphae.models.listing import (
     DescribedSessionRollup,
     Listing,
@@ -172,6 +173,7 @@ def test_the_spine_sessions_header(repository: SessionRepository) -> None:
     """One session's header whole, as the fixture README records it."""
     assert repository.header(session_id=SPINE, widths=HEADER) == SessionHeader(
         session_id=SPINE,
+        harness=Harness.CLAUDE_CODE,
         title="fixture-title-2",
         project_dir=MYCELIA,
         project_filter=MYCELIA,
@@ -226,6 +228,7 @@ def test_the_mycelia_rollup_inside_the_corpus_window(repository: SessionReposito
     assert mycelia == ProjectRollup(
         project_dir=MYCELIA,
         project_filter=MYCELIA,
+        harnesses=[Harness.CLAUDE_CODE],
         recent_sessions=2,
         recent_cost=0.9603,
         recent_unpriced=0,
@@ -356,6 +359,7 @@ def test_the_sorts_the_list_offers() -> None:
     assert SORTS == (
         "started_at",
         "title",
+        "harness",
         "project_dir",
         "turns",
         "api_calls",

@@ -25,11 +25,6 @@ from hyphae.extract.drift import Drift, DriftLog
 from hyphae.extract.errors import SessionLayoutError
 from hyphae.models.trace import OffloadFile
 
-# Where Claude Code keeps transcripts. The tree is shared across accounts —
-# ~/.claude-black/projects is a symlink to this one — so a transcript's path says
-# nothing about which account produced it.
-DEFAULT_PROJECTS_ROOT = Path.home() / ".claude" / "projects"
-
 # The names Claude Code gives the files inside a session's directory. Parsing reads these
 # too — a file's place in the tree says which transcript it is — so they live here with
 # the walk rather than being spelled out twice.

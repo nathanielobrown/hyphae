@@ -19,7 +19,6 @@ from hyphae.digest.options import Format, InputHandler, OutputHandler, Outputs
 from hyphae.enrich.client import DEFAULT_CONCURRENCY, DEFAULT_MODEL
 from hyphae.export.otlp import DEFAULT_MAX_CHARS
 from hyphae.export.otlp_delivery import DEFAULT_RATE, GENERIC
-from hyphae.extract.claude_code.layout import DEFAULT_PROJECTS_ROOT
 from hyphae.projects import encode_project_path
 from hyphae.view.app import PORT
 from tests.conftest import BASH_TOOL, PINNED_DB, SPINE
@@ -66,7 +65,7 @@ def local_zone(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str], None
 SURFACES: dict[str, tuple[tuple[str, ...], dict[str, Any]]] = {
     "sessions": (
         (str(PROJECT),),
-        {"project": PROJECT, "projects_root": DEFAULT_PROJECTS_ROOT},
+        {"project": PROJECT, "harness": [], "root": []},
     ),
     "extract": (
         (str(PROJECT),),
@@ -74,7 +73,8 @@ SURFACES: dict[str, tuple[tuple[str, ...], dict[str, Any]]] = {
             "project": [PROJECT],
             "all_projects": False,
             "last_picked": False,
-            "projects_root": DEFAULT_PROJECTS_ROOT,
+            "harness": [],
+            "root": [],
             "db": PINNED_DB,
             "tag": [],
         },
@@ -292,10 +292,10 @@ def test_the_sessions_command_lists_the_transcripts_it_found(
     (directory / "a-first" / "subagents" / "agent-aaa.jsonl").write_text("")
     # ...then the listing names both, in discovery order, with the count of subagent
     # transcripts under each and the path a reader would open next.
-    cli.main("sessions", str(project), "--projects-root", str(root))
+    cli.main("sessions", str(project), "--root", f"claude_code={root}")
     assert capsys.readouterr().out.splitlines() == [
-        f"a-first\t1 subagent(s)\t{directory / 'a-first.jsonl'}",
-        f"b-second\t0 subagent(s)\t{directory / 'b-second.jsonl'}",
+        f"a-first\tClaude Code\t1 subagent(s)\t{directory / 'a-first.jsonl'}",
+        f"b-second\tClaude Code\t0 subagent(s)\t{directory / 'b-second.jsonl'}",
     ]
 
 

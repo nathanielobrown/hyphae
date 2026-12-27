@@ -50,6 +50,7 @@ def _project_row(row: ProjectRollup) -> ProjectRow:
     return ProjectRow(
         project_dir=row.project_dir,
         link=project_link(row.project_filter),
+        harnesses=row.harnesses,
         recent_sessions=row.recent_sessions,
         recent_cost=row.recent_cost,
         recent_unpriced=row.recent_unpriced,

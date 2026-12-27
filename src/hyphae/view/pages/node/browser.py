@@ -153,6 +153,7 @@ def browse(db: Path, session_id: str, at: Ref, knobs: Knobs, page: int) -> NodeP
             # node.
             trail=models.Trail(
                 list_url=links.LIST_URL,
+                harness=head.harness,
                 project_dir=head.project_dir,
                 project_url=links.project_link(head.project_filter),
             ),

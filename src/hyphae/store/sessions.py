@@ -61,6 +61,7 @@ SESSION_HEADER = "view_session_header"
 SORTS: tuple[str, ...] = (
     "started_at",
     "title",
+    "harness",
     "project_dir",
     "turns",
     "api_calls",
@@ -96,6 +97,8 @@ FILTERS: dict[str, Filter] = {
     # from, so filtering by a project has to hold its worktrees' sessions the way the CLI's
     # `--project` does. One statement of the rule, in `hyphae.projects`.
     "project": Filter(project_predicate("project_dir", "$project"), library.ParamType.TEXT),
+    # The stored value (`models/harness.py:Harness`), so one the store lacks is an empty list.
+    "harness": Filter("harness = $harness", library.ParamType.TEXT),
     "since": Filter("started_at >= $since", library.ParamType.DATE),
     # Inclusive of the day named: someone asking for sessions until the 7th means the 7th.
     "until": Filter("started_at < $until + INTERVAL 1 DAY", library.ParamType.DATE),

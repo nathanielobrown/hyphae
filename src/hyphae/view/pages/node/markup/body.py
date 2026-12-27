@@ -148,6 +148,7 @@ def _session(*, facts: SessionFacts) -> Html:
             htpy.dl(".facts")[
                 [
                     _fact("session_id", facts.session_id),
+                    _fact("harness", facts.harness.label),
                     _fact("git_branch", facts.git_branch),
                     _fact("version", facts.version),
                     _fact("entrypoint", facts.entrypoint),
