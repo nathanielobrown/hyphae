@@ -48,6 +48,10 @@ The tier owns only what a `TestClient` structurally cannot see — whether the c
 
 A sweep also archives each full page — its DOM and every resource it fetched. `mise run e2e-chromatic` sends those archives to Chromatic, which renders each one in its own browser and diffs it against the project's baseline, so a font stack that differs between macOS and Linux never decides a diff. It wants `CHROMATIC_PROJECT_TOKEN` in `.env` or the environment and refuses before reaching the network without one (`tests/e2e/chromatic-upload.sh`). `.github/workflows/e2e.yml` runs the sweep and the upload on a pull request and on `main`; it is one of the two workflows in the repo holding a secret (`tests/tools/test_workflows.py` names both), and a fork's pull request runs everything but the upload rather than failing on a token it was never given. On a pull request it snapshots the branch's own tip rather than GitHub's merge preview, so a baseline you accept stays accepted when the base moves under it.
 
+Accept page changes on the PR's last build before you land it. PRs land by squash, so the landed commit does not descend from the commits you reviewed; Chromatic looks up the PR behind it and takes that PR's last build as the baseline, which needs the Chromatic GitHub App installed on this repository. A change nobody accepted stays pending on `main`, and every branch cut from there reports it again until someone accepts the `main` build.
+
+A snapshot should change only when its page does. The gallery freezes its clock to the corpus, and `tests/conftest.py:build_enriched_store` derives each planted description from the item's own key and gives them all one timestamp, so adding a fixture leaves the descriptions on existing pages alone. The projects page and the session list cover the whole corpus, so a new fixture does change those.
+
 What goes up is the redacted fixture corpus rendered as pages, and nothing else can be: the gallery serves only the store it builds. That is what makes sending these pages to a third party acceptable at all.
 
 ## Show a page change in its PR

@@ -23,15 +23,7 @@ import pytest
 
 from hyphae.extract.claude_code import ClaudeCodeExtractor, ClaudeCodeSource
 from hyphae.extract.layout import SessionFiles
-from hyphae.models.enrichment import (
-    ROWS,
-    TAXONOMY_VERSION,
-    Category,
-    Enrichment,
-    Level,
-    Outcome,
-    Stamp,
-)
+from hyphae.models.enrichment import ROWS, Level
 from hyphae.models.trace import SessionTrace
 from hyphae.store import macros
 from hyphae.store.enrichment import EnrichmentRepository
@@ -40,6 +32,7 @@ from hyphae.store.schema import table_ddl
 from hyphae.store.trace_store import _SCHEMA as TRACE_SCHEMA
 from hyphae.store.trace_store import StoreExporter, open_trace_store
 from hyphae.store_path import HP_DB
+from tests.planted import PLANTED_AT, planted_enrichment, planted_stamp
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -247,26 +240,6 @@ RELAYED_NESTED = "a0621f9014147e13c"
 # two a record apart — and addressed two of its own runs by id.
 PARALLEL = "5f4b59fb-a9a8-4ca1-af62-a64b9d0ce515"
 PARALLEL_RUNS = ("a43bfe9fc86734ff1", "aa52d3fe48cec7f58")
-
-# What the planted enrichment rows say. Invented, and it has to be: the four fields are a
-# model's words about a private transcript, and no fixture records one. The tiers under test
-# group, draw on and render these values rather than reading them, so what matters is that
-# the cycles vary independently — see `enriched_db`.
-# Five slots over three categories, so two of them are twice as common as the third whatever
-# the corpus holds: a stratified draw only proves anything against uneven strata, and a cycle
-# that divided the items evenly would prove it by accident of the corpus's size.
-PLANTED_CATEGORIES = (
-    Category.implement,
-    Category.test,
-    Category.debug,
-    Category.implement,
-    Category.test,
-)
-PLANTED_OUTCOMES = (Outcome.completed, Outcome.partial, Outcome.failed)
-# How many rows an outcome holds for before the cycle advances. Its own constant, so the
-# outcome cycle keeps its period when the category cycle's length changes.
-PLANTED_OUTCOME_RUN = 3
-PLANTED_MODELS = ("claude-haiku-4-5-20251001", "claude-sonnet-4-5-20250929")
 
 SourceFactory = Callable[[str, str], ClaudeCodeSource]
 TraceFactory = Callable[[str, str], SessionTrace]
@@ -601,8 +574,12 @@ def build_enriched_store(path: Path, corpus: Path | None) -> None:
         path.write_bytes(corpus.read_bytes())
     with enriching(path) as store:
         for level in Level:
-            for index, item in enumerate(store.items(level)[:-1]):
-                store.upsert(item, planted_enrichment(index), planted_stamp(level, index))
+            for item in store.items(level)[:-1]:
+                store.upsert(item, planted_enrichment(item), planted_stamp(item))
+            # `upsert` stamps the wall clock, which is right for a pass and wrong for a fixture.
+            store.connection.execute(
+                f"UPDATE {ROWS[level].table} SET enriched_at = ?", [PLANTED_AT]
+            )
 
 
 @pytest.fixture(scope="session")
@@ -617,34 +594,6 @@ def enriched_db(corpus_db: Path, tmp_path_factory: pytest.TempPathFactory, worke
         lambda path: build_enriched_store(path, corpus=corpus_db),
         tmp_path_factory,
         worker_id,
-    )
-
-
-def planted_enrichment(index: int) -> Enrichment:
-    """What the planted row says, cycling so a distribution has something to distribute."""
-    return Enrichment(
-        description=f"Planted description {index}.",
-        category=PLANTED_CATEGORIES[index % len(PLANTED_CATEGORIES)],
-        outcome=PLANTED_OUTCOMES[(index // PLANTED_OUTCOME_RUN) % len(PLANTED_OUTCOMES)],
-        # Every fourth row, which is coprime with both cycles above: friction that tracked a
-        # category could not tell a count of one from a count of the other.
-        friction="Planted friction." if index % 4 == 0 else None,
-    )
-
-
-def planted_stamp(level: Level, index: int) -> Stamp:
-    """What the planted row was written under — real versions, so nothing reads as drift."""
-    return Stamp(
-        input_hash=f"planted-{level}-{index}",
-        # A version behind on every fifth row: the stamp breakdown splits on the model and on
-        # the prompt version, axes that moved together could not say which, and the viewer's
-        # stale tag needs a row on each side of the current version.
-        prompt_version=ROWS[level].prompt_version - (1 if index % 5 == 0 else 0),
-        # And a version behind on every seventh, coprime with the cycle above so that rows
-        # behind on the taxonomy alone exist: the two halves of the staleness rule are only
-        # told apart by a row that moved on one of them.
-        taxonomy_version=TAXONOMY_VERSION - (1 if index % 7 == 0 else 0),
-        model=PLANTED_MODELS[index % len(PLANTED_MODELS)],
     )
 
 

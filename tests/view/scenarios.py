@@ -16,7 +16,6 @@ from tests.conftest import (
     BASH_TOOL,
     COMPACTED,
     COMPACTED_BOUNDARY,
-    COMPACTED_RUN,
     CONFIG_ONLY,
     DENSE_CALL,
     DENSE_TOOL,
@@ -31,6 +30,8 @@ from tests.conftest import (
     SLASH_TURN,
     SPINE,
     SPINE_RUN,
+    TEAMMATE,
+    TEAMMATE_RUN,
     THREE_BAND_TURN,
 )
 
@@ -70,12 +71,12 @@ class Scenario(NamedTuple):
 
 
 # One item of each level that `enriched_db` describes *and* wrote a friction line for. A pass
-# writes friction where it saw some, and the fixture's stands in for that by describing every
-# fourth item (`tests/conftest.py:planted_enrichment`) — so the two fetches behind a described
-# pane need an item that has both. Found by asking the described store for a row whose
-# `friction` is not null.
+# writes friction where it saw some, and the fixture's gives a line to the items whose seed says
+# so (`tests/planted.py:planted_enrichment`) — so the two fetches behind a described pane need
+# an item that has both. Found by asking the described store for a row whose `friction` is not
+# null.
 DESCRIBED_SESSION = SPINE
-DESCRIBED_RUN = COMPACTED_RUN
+DESCRIBED_RUN = TEAMMATE_RUN
 DESCRIBED_TURN = "818588ad-3849-48fe-a546-573163768e04"
 # The one turn of the agent run in `interjection/af7e1907` (`tests/conftest.py:SENDERS_RUN`),
 # which heard a task's notice, its coordinator, then a second notice while it ran.
@@ -240,13 +241,13 @@ SCENARIOS: dict[str, Scenario] = {
         note=DESCRIBED,
     ),
     "/fragment/description/session/{session_id}/run/{run_id}": Scenario(
-        f"/fragment/description/session/{COMPACTED}/run/{DESCRIBED_RUN}",
+        f"/fragment/description/session/{TEAMMATE}/run/{DESCRIBED_RUN}",
         "What a pass wrote about an agent run",
         Group.ENRICHMENT,
         note=DESCRIBED,
     ),
     "/fragment/friction/session/{session_id}/run/{run_id}": Scenario(
-        f"/fragment/friction/session/{COMPACTED}/run/{DESCRIBED_RUN}",
+        f"/fragment/friction/session/{TEAMMATE}/run/{DESCRIBED_RUN}",
         "The friction a pass saw in an agent run",
         Group.ENRICHMENT,
         note=DESCRIBED,

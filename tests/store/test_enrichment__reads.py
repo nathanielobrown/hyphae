@@ -26,6 +26,7 @@ from hyphae.store.handle import open_store
 from hyphae.view import bounds
 from tests.conftest import NO_WAIT, enriching
 from tests.enrich.conftest import SPINE, SPINE_RUN
+from tests.planted import planted_enrichment
 from tests.store.test_handle import outside_the_store, reached
 from tests.store.test_sessions import LIVE_STORE, rows_of
 
@@ -129,11 +130,12 @@ def test_line_answers_the_planted_line_whole_and_none_where_no_pass_wrote_one(
     """Each of the six lines comes back whole from its own level's table, cited by its keys."""
     with open_store(enriched_db, read_only=True, wait=NO_WAIT) as store:
         repository = store.enrichment
-        # If the first item of a level was planted with the row `planted_enrichment(0)` writes
-        # — a description, and friction on every fourth index, so on this one...
+        # If an item of a level was planted with a description and with friction, which only
+        # some rows carry...
         items = repository.items(level)
-        first, last = keys_of(items[0]), keys_of(items[-1])
-        planted = {"description": "Planted description 0.", "friction": "Planted friction."}
+        item = next(item for item in items[:-1] if planted_enrichment(item).friction)
+        first, last = keys_of(item), keys_of(items[-1])
+        planted = asdict(planted_enrichment(item))
         # ...then the line comes back whole, cited by the keys alone: the statement binds no
         # width...
         assert repository.line(level, field, first) == WholeValue(

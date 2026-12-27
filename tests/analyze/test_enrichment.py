@@ -26,7 +26,8 @@ from tests.analyze.conftest import (
     query,
     scalar,
 )
-from tests.conftest import MYCELIA, PLANTED_MODELS, SPINE
+from tests.conftest import MYCELIA, SPINE
+from tests.planted import PLANTED_MODELS
 
 # The level names the three queries share, as `enrich/prompts.py` spells them.
 TURN = "turn"
