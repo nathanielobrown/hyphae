@@ -1,8 +1,9 @@
 # `invented/` — shapes the corpus does not contain
 
 **Every file here is invented.** Each stands for a shape no recorded mycelia session exhibits, which is
-exactly why it needs a test: the extractor's job on these shapes is to crash, and a recorded session
-cannot show a crash that has never happened.
+exactly why it needs a test: the extractor's job on these shapes is to say so — by stopping a test run,
+and in an extract by reporting drift or refusing the session — and a recorded session cannot show
+that happening.
 
 Each file opens with a real-shaped `mode` record so the fixture is a plausible transcript, and the
 invented record follows on a known line.
@@ -28,8 +29,8 @@ invented record follows on a known line.
 | `invented-bad-queued-command.jsonl` | a `queued_command` attachment whose `prompt` is an object, not a string or a list of blocks | every one of the 1,227 recorded queued commands validates (scanned 2026-09-25). It is built on the recorded queued command in `interjection/` |
 | `invented-unknown-sender.jsonl` | a queued command whose `origin.kind` is `telepath` | the recorded senders are `human`, `coordinator` and `peer`, all mapped (scanned 2026-09-25) |
 | `invented-no-origin.jsonl` | a typed queued command, `commandMode: prompt`, with no `origin` | every recorded `prompt`-mode queued command names its sender (scanned 2026-09-25) |
-| `invented-unknown-lead.jsonl` | an `isMeta` `user` record with an `origin` whose first line is no known lead, with the sentinel past the 60 characters the error quotes | all 1,100 recorded relayed messages open on one of five lead lines (scanned 2026-09-25). It and the five rows below are built on records in `interjection/`: the untagged notice on the run's first task notice, the rest on its coordinator's message |
-| `invented-near-miss-lead.jsonl` | the coordinator's lead line with more text after it on the same line, the sentinel past the 60 characters the error quotes | every recorded lead line is one of the five whole, with nothing after it (scanned 2026-09-25) |
+| `invented-unknown-lead.jsonl` | an `isMeta` `user` record with an `origin` whose first line is no known lead, with the sentinel in its text | all 1,100 recorded relayed messages open on one of five lead lines (scanned 2026-09-25). It and the five rows below are built on records in `interjection/`: the untagged notice on the run's first task notice, the rest on its coordinator's message |
+| `invented-near-miss-lead.jsonl` | the coordinator's lead line with more text after it on the same line, the sentinel in its text | every recorded lead line is one of the five whole, with nothing after it (scanned 2026-09-25) |
 | `invented-untagged-task-notice.jsonl` | a task's lead line over a body with no `<task-notification>` tag | all 371 recorded task notices written as `user` records carry the tag (scanned 2026-09-25) |
 | `invented-relayed-wrong-sender.jsonl` | the coordinator's lead line over `origin.kind: peer` | the lead and `origin.kind` agree on all 1,068 recorded mid-turn messages written as `user` records (scanned 2026-09-25) |
 | `invented-relayed-blocks.jsonl` | an `isMeta` `user` record with an `origin` whose content is a block list, not a string | every recorded relayed message is a string (scanned 2026-09-25) |

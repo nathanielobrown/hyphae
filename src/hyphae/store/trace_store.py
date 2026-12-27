@@ -60,10 +60,13 @@ CREATE TABLE IF NOT EXISTS sessions (
     entrypoint VARCHAR,
     started_at TIMESTAMPTZ,
     ended_at TIMESTAMPTZ,
-    active_ms BIGINT NOT NULL,
+    active_ms BIGINT,
     transcript_path VARCHAR NOT NULL,
     title VARCHAR,
-    agent_name VARCHAR
+    agent_name VARCHAR,
+    continues_session_id VARCHAR,
+    continues_via VARCHAR,
+    reported_cost_usd DOUBLE
 );
 CREATE TABLE IF NOT EXISTS turns (
     id VARCHAR NOT NULL,
@@ -73,8 +76,10 @@ CREATE TABLE IF NOT EXISTS turns (
     prompt VARCHAR NOT NULL,
     command_name VARCHAR,
     command_args VARCHAR,
+    origin VARCHAR,
     started_at TIMESTAMPTZ NOT NULL,
     ended_at TIMESTAMPTZ NOT NULL,
+    interrupted BOOLEAN NOT NULL,
     replayed BOOLEAN NOT NULL,
     PRIMARY KEY (session_id, source, id)
 );
@@ -101,6 +106,9 @@ CREATE TABLE IF NOT EXISTS api_calls (
     cache_1h_tokens BIGINT,
     text VARCHAR NOT NULL,
     thinking VARCHAR NOT NULL,
+    -- A share of `output_tokens`. NULL means the reply did not say.
+    thinking_tokens BIGINT,
+    thinking_ms BIGINT,
     -- NULL means our price table lacks the model, not that the call was free.
     cost_usd DOUBLE,
     synthetic BOOLEAN NOT NULL,
@@ -123,6 +131,10 @@ CREATE TABLE IF NOT EXISTS tool_calls (
     started_at TIMESTAMPTZ NOT NULL,
     ended_at TIMESTAMPTZ,
     duration_synthetic BOOLEAN NOT NULL,
+    permission_source VARCHAR,
+    permission_reason VARCHAR,
+    denial_kind VARCHAR,
+    hidden_failure VARCHAR,
     replayed BOOLEAN NOT NULL,
     PRIMARY KEY (session_id, source, id)
 );
@@ -138,6 +150,8 @@ CREATE TABLE IF NOT EXISTS agent_runs (
     spawn_depth INTEGER,
     is_fork BOOLEAN NOT NULL,
     fork_context_uuid VARCHAR,
+    background BOOLEAN,
+    stopped_by_user BOOLEAN NOT NULL,
     started_at TIMESTAMPTZ,
     ended_at TIMESTAMPTZ,
     PRIMARY KEY (session_id, id)
@@ -151,6 +165,16 @@ CREATE TABLE IF NOT EXISTS compactions (
     pre_tokens BIGINT NOT NULL,
     post_tokens BIGINT NOT NULL,
     duration_ms BIGINT NOT NULL,
+    -- What writing the summary spent. All NULL where Claude Code did not record it.
+    model VARCHAR,
+    request_id VARCHAR,
+    input_tokens BIGINT,
+    output_tokens BIGINT,
+    cache_read_tokens BIGINT,
+    cache_creation_tokens BIGINT,
+    cache_5m_tokens BIGINT,
+    cache_1h_tokens BIGINT,
+    cost_usd DOUBLE,
     replayed BOOLEAN NOT NULL,
     PRIMARY KEY (session_id, source, id)
 );
@@ -251,6 +275,24 @@ SELECT * EXCLUDE (rank, owner_rank) FROM (
 """
 
 
+def _spend_view(name: str, prefix: str, view: str) -> str:
+    """Every request a model was paid for, one row each, whichever table recorded it.
+
+    A compaction's summary is billed like an api call and is not one, so a total over
+    `api_calls` alone leaves it out. Sum tokens and dollars here; count calls there.
+    """
+    columns = (
+        "session_id, source, model, input_tokens, output_tokens, cache_read_tokens, "
+        "cache_creation_tokens, cache_5m_tokens, cache_1h_tokens, cost_usd"
+    )
+    return f"""
+CREATE OR REPLACE {view} {name} AS
+SELECT {columns} FROM {prefix}_api_calls
+UNION ALL
+SELECT {columns} FROM {prefix}_compactions WHERE model IS NOT NULL;
+"""
+
+
 def _rollup_view(name: str, prefix: str, view: str) -> str:
     """One row per session, counting the rows of the `prefix` family of views.
 
@@ -277,13 +319,14 @@ SELECT
     coalesce(tc.tool_calls, 0) AS tool_calls,
     coalesce(a.agent_runs, 0) AS agent_runs,
     coalesce(k.compactions, 0) AS compactions,
-    coalesce(c.input_tokens, 0) AS input_tokens,
-    coalesce(c.output_tokens, 0) AS output_tokens,
-    coalesce(c.cache_read_tokens, 0) AS cache_read_tokens,
-    coalesce(c.cache_creation_tokens, 0) AS cache_creation_tokens,
+    -- Tokens and dollars cover what the session's compactions spent beside its api calls.
+    coalesce(p.input_tokens, 0) AS input_tokens,
+    coalesce(p.output_tokens, 0) AS output_tokens,
+    coalesce(p.cache_read_tokens, 0) AS cache_read_tokens,
+    coalesce(p.cache_creation_tokens, 0) AS cache_creation_tokens,
     -- Sums only the calls our price table prices; `unpriced_api_calls` says how many it
     -- left out, so a total is never read as complete without checking.
-    coalesce(c.cost_usd, 0) AS cost_usd,
+    coalesce(p.cost_usd, 0) AS cost_usd,
     coalesce(c.unpriced_api_calls, 0) AS unpriced_api_calls
 FROM sessions s
 LEFT JOIN (SELECT session_id, count(*) AS turns
@@ -297,13 +340,16 @@ LEFT JOIN (SELECT session_id, count(*) AS compactions
 LEFT JOIN (
     SELECT session_id,
         count(*) AS api_calls,
+        count(*) FILTER (cost_usd IS NULL) AS unpriced_api_calls
+    FROM {prefix}_api_calls GROUP BY session_id) c ON c.session_id = s.id
+LEFT JOIN (
+    SELECT session_id,
         sum(input_tokens) AS input_tokens,
         sum(output_tokens) AS output_tokens,
         sum(cache_read_tokens) AS cache_read_tokens,
         sum(cache_creation_tokens) AS cache_creation_tokens,
-        sum(cost_usd) AS cost_usd,
-        count(*) FILTER (cost_usd IS NULL) AS unpriced_api_calls
-    FROM {prefix}_api_calls GROUP BY session_id) c ON c.session_id = s.id;
+        sum(cost_usd) AS cost_usd
+    FROM {prefix}_spend GROUP BY session_id) p ON p.session_id = s.id;
 """
 
 
@@ -331,6 +377,8 @@ def refresh_views(connection: duckdb.DuckDBPyConnection, *, read_only: bool) -> 
                 _first_seen_view(view),
                 *(_live_view(table, TABLES[table].model, view) for table in counted),
                 *(_corpus_view(table, view) for table in counted),
+                _spend_view("live_spend", "live", view),
+                _spend_view("corpus_spend", "corpus", view),
                 _rollup_view("session_rollups", "live", view),
                 _rollup_view("corpus_rollups", "corpus", view),
             ]

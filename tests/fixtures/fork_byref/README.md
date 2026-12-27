@@ -9,15 +9,17 @@ after that is its own. 26 of the 52 fork transcripts on this machine open that w
 2026-08-07); the rest copy the history instead, as `fork_origin/` does.
 
 Nothing here is a replay, so the fixture is the negative case for the flagging rule. What it does
-exercise is the turnless opening: the transcript's first records answer a prompt that lives in
-another file, so they belong to no turn of its own.
+exercise is the turnless opening: the transcript's first reply answers a prompt that lives in
+another file, so it belongs to no turn of its own. That reply is the parent's, the one that
+spawned the fork, recorded again under a new uuid; this excerpt of the main transcript leaves the
+parent's own record of it out, so nothing here marks it as a copy (`fork_origin/` holds both).
 
 ## What each file is here for
 
 - the main transcript, lines 1–3 — the bookkeeping records that open a transcript
 - `subagents/agent-afa3946951a08a798.jsonl`, lines 1–7 of 72 — the `fork-context-ref` record and
-  the work that follows it: three assistant messages and the tool results answering them, and no
-  prompt at all. The inherited context is `parentLastUuid: 97e2004c-…`; the record's
+  what follows it: the spawning reply, the `user` record that answers it and then assigns the fork
+  its work in a `<fork-boilerplate>` text block, one reply, and the tool result answering that. The inherited context is `parentLastUuid: 97e2004c-…`; the record's
   `contextLength: 63` is carried but unread — what it counts is not established
 - `.../agent-afa3946951a08a798.meta.json` — whole but for a redacted `description`. It carries
   `isFork: true` and `agentType: "fork"`, the same as a copied-history fork's: the leading record

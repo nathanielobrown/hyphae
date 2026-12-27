@@ -4,7 +4,7 @@
 -- them, so the section is capped like the header's lists rather than paged: the first
 -- `$interjections` and a count of the rest.
 -- In the order the transcript holds them, which is the order the model read them in and the
--- order the extractor filed them into turns by (`extract/parse.py`). A timestamp is
+-- order the extractor filed them into turns by (`extract/prompts.py`). A timestamp is
 -- not that order: a queued message carries the moment it was typed, which can fall inside the
 -- turn before. The line is the one the extractor read the row from — the last of a rewound
 -- uuid's copies (`extract/transcript.py:resolve_duplicates`) — and the id breaks a tie, so

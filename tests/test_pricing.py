@@ -117,3 +117,34 @@ def test_the_placeholder_is_the_only_model_that_declares_no_context_window():
     # And every window the table does state is a scale a bar can be drawn against.
     windows = [spec.context_window for spec in MODELS.values() if spec.context_window is not None]
     assert windows and all(window > 0 for window in windows)
+
+
+# INVENTED token counts at the published rates below: a prompt split over all three kinds a
+# prompt is billed as, so a rate applied to the wrong one shows.
+HAIKU = TokenUsage(
+    input=1_000, output=100, cache_read=90_000, cache_creation=9_000, cache_5m=9_000, cache_1h=0
+)
+
+
+@pytest.mark.parametrize(
+    ("model", "tokens", "usd_per_million"),
+    [
+        # A cached token costs a tenth of the input rate, unless the model's own line says less.
+        ("claude-opus-5", HAIKU, 1_000 * 5 + 100 * 25 + 90_000 * 0.5 + 9_000 * 6.25),
+        ("claude-opus-5-6", HAIKU, 1_000 * 4 + 100 * 20 + 90_000 * 0.2 + 9_000 * 5),
+        ("claude-fable-5-2", HAIKU, 1_000 * 8 + 100 * 40 + 90_000 * 0.2 + 9_000 * 10),
+        # Haiku 5.5 at exactly 100,000 prompt tokens, then one token over: the whole request
+        # moves to the higher rates, cached tokens included.
+        ("claude-haiku-5-5", HAIKU, 1_000 * 0.1 + 100 * 0.5 + 90_000 * 0.01 + 9_000 * 0.125),
+        (
+            "claude-haiku-5-5",
+            HAIKU._replace(input=1_001),
+            1_001 * 0.5 + 100 * 2.5 + 90_000 * 0.05 + 9_000 * 0.625,
+        ),
+    ],
+)
+def test_a_model_is_priced_by_its_own_cache_and_long_prompt_rates(
+    model: str, tokens: TokenUsage, usd_per_million: float
+):
+    """The two ways a model's price differs beyond its input and output rates."""
+    assert compute_cost(model, tokens) == pytest.approx(usd_per_million / 1_000_000)

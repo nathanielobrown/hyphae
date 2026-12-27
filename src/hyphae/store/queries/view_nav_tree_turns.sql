@@ -44,6 +44,8 @@ SELECT
     -- followed it, else the prompt — which for a slash turn is the `<command-…>` wrapper
     -- Claude Code put around it, and says nothing in the width of a NavTree.
     cut(t.prompt, $nav_chars) AS prompt,
+    -- And the sentence inside it where a background task's notice opened the turn.
+    cut(notice_summary(t.prompt), $nav_chars) AS notice,
     cut(t.command_name, $nav_chars) AS command_name,
     cut(t.command_args, $nav_chars) AS command_args,
     -- When it started, which is what the compactions of the same thread interleave against.

@@ -247,6 +247,13 @@ rm -rf mutants
 no_proxy='*' uv run mutmut run --max-children 1 "$@"
 """
 
+[tasks.audit-transcripts]
+description = "Extract every session on this machine and report anything undescribed, refused or lost"
+# Run after a Claude Code upgrade. Out of `check` because it reads this machine's own sessions,
+# which differ by machine and which CI has none of. Prints counts, ids and field names, never
+# transcript text; writes nothing.
+run = "uv run python -m tools.audit_transcripts"
+
 [tasks.check-fast]
 description = "Format and lint the code and the docs, and type-check — the loop to run while iterating"
 depends = ["format", "lint", "lint-imports", "lint-docs", "typecheck"]

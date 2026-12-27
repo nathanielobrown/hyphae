@@ -297,6 +297,10 @@ def test_a_picker_that_exits_writes_nothing_and_extracts_nothing(
     assert not settings_file(tmp_path).exists()
 
 
+# The line an extract opens its drift report with.
+DRIFTED = "Claude Code wrote shapes hyphae does not describe yet."
+
+
 def test_a_refusal_in_the_first_directory_does_not_stop_the_second(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -316,12 +320,18 @@ def test_a_refusal_in_the_first_directory_does_not_stop_the_second(
     assert printed == [
         "/invented/project: 0 session(s) extracted, 0 unchanged, 1 refused",
         f"{MYCELIA}: 1 session(s) extracted, 0 unchanged",
+        # ...the values nobody could read reported beside them, by path...
+        DRIFTED,
+        "Fields whose value does not fit their model:",
+        "  assistant.isSidechain: first in session invented-wrong-field-type line 2, 1 session(s)",
+        "  assistant.message.usage.input_tokens: first in session invented-wrong-field-type line 2,"
+        " 1 session(s)",
     ]
     # ...the clean session landed...
     assert stored_rows(tmp_path / "traces.duckdb", "SELECT id FROM sessions") == [(SPINE,)]
     # ...and the exit names the refused session and nothing of what it held.
     message = str(refused.value)
-    assert "invented-wrong-field-type" in message and "AssistantRecord" in message
+    assert "invented-wrong-field-type" in message and "message.usage.input_tokens" in message
     assert "SUPER-SECRET-PAYLOAD-9f2a" not in message
 
 
@@ -360,8 +370,8 @@ def test_an_extract_prints_the_fields_no_model_declares_under_its_summary(
     # ...then the session is extracted, and the tally follows the summary rather than
     # replacing it.
     assert printed[0] == f"{MYCELIA}: 1 session(s) extracted, 0 unchanged"
-    assert printed[1] == "Fields no model declares:"
-    assert printed[2].startswith("assistant.shimmerBudget: first in session")
+    assert printed[1:3] == [DRIFTED, "Fields no model declares:"]
+    assert printed[3].startswith("  assistant.shimmerBudget: first in session")
     # And the value the field held is transcript content, which never leaves the store.
     assert "SUPER-SECRET-PAYLOAD-9f2a" not in "\n".join(printed)
     # The run returned rather than exiting: `cli.main` raising `SystemExit` here would fail this
@@ -382,8 +392,8 @@ def test_an_extract_prints_the_record_kinds_no_registry_names(
 
     # ...then the session lands and the kind is reported under the summary...
     assert printed[0] == f"{MYCELIA}: 1 session(s) extracted, 0 unchanged"
-    assert printed[1] == "Record kinds no registry names:"
-    assert printed[2].startswith("telepathy: first in session")
+    assert printed[1:3] == [DRIFTED, "Record kinds no registry names:"]
+    assert printed[3].startswith("  telepathy: first in session")
     # ...saying nothing about what the record held.
     assert "SUPER-SECRET-PAYLOAD-9f2a" not in "\n".join(printed)
 
@@ -408,7 +418,7 @@ def test_an_extract_names_the_sessions_it_could_not_read_and_fails(
     assert printed[0] == f"{MYCELIA}: 1 session(s) extracted, 0 unchanged, 1 refused"
     # ...and the failure names the session and what the parser said about it, on the way out.
     message = str(refused.value)
-    assert "invented-wrong-field-type" in message and "AssistantRecord" in message
+    assert "invented-wrong-field-type" in message and "message.usage.input_tokens" in message
     assert "SUPER-SECRET-PAYLOAD-9f2a" not in message
 
 

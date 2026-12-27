@@ -37,7 +37,7 @@ from hyphae.models.trace import (
 # The span-shaping version. A row in `otlp_delivery` recorded under an older one is treated
 # as undelivered, so a shaping change re-sends the corpus the way an extractor upgrade
 # re-extracts it. Bump it whenever what a session becomes changes.
-MAPPER_VERSION = "1"
+MAPPER_VERSION = "2"
 
 # The two OTLP span kinds slice 1 emits. Typed, so a bare `int` cannot reach a proto field.
 SpanKind = trace_pb2.Span.SpanKind.ValueType
@@ -255,6 +255,10 @@ def _root_span(
             "claude_code.session.git_branch": session.git_branch,
             # What Claude Code reported working, well below the span's own wall time.
             "claude_code.session.active_ms": session.active_ms,
+            "claude_code.session.continues_session_id": session.continues_session_id,
+            "claude_code.session.continues_via": session.continues_via,
+            # Claude Code's own total, which our per-call costs can fall short of.
+            "claude_code.session.reported_cost_usd": session.reported_cost_usd,
             # The recorded end, which the span's own end may have stretched past.
             "claude_code.session.ended_at": session.ended_at.isoformat(),
             "hyphae.extractor": trace.extractor,
@@ -299,6 +303,9 @@ def _turn_span(session: Session, turn: Turn, text: TextPolicy) -> trace_pb2.Span
             "claude_code.turn.id": turn.id,
             "claude_code.turn.index": turn.index,
             "claude_code.source": turn.source,
+            "claude_code.turn.origin": turn.origin,
+            # A person stopped it before the model finished.
+            "claude_code.turn.interrupted": turn.interrupted or None,
             # The command's name only — its arguments are user-typed text.
             "claude_code.turn.command_name": turn.command_name,
             "claude_code.turn.prompt": _text(text, turn.prompt),
@@ -331,6 +338,9 @@ def _chat_span(
             "claude_code.source": call.source,
             "claude_code.api_call.cache_read_tokens": call.cache_read_tokens,
             "claude_code.api_call.cache_creation_tokens": call.cache_creation_tokens,
+            # A share of the output tokens above, not an addition to them.
+            "claude_code.api_call.thinking_tokens": call.thinking_tokens,
+            "claude_code.api_call.thinking_ms": call.thinking_ms,
             "claude_code.api_call.effort": call.effort,
             # The model asked for first, when the request was retried on another.
             "claude_code.api_call.fallback_from": call.fallback_from,
@@ -372,6 +382,12 @@ def _tool_span(session: Session, call: ToolCall, text: TextPolicy) -> trace_pb2.
             # The start is the batch's, not this call's — flagged, never invented away.
             "claude_code.tool_call.duration_synthetic": call.duration_synthetic or None,
             "claude_code.tool_call.is_error": call.is_error or None,
+            "claude_code.tool_call.permission_source": call.permission_source,
+            "claude_code.tool_call.permission_reason": call.permission_reason,
+            # Set where the call was refused, which `is_error` alone cannot say.
+            "claude_code.tool_call.denial_kind": call.denial_kind,
+            # What failed inside a command that exited clean, so `is_error` is unset.
+            "claude_code.tool_call.hidden_failure": call.hidden_failure,
             # The archived file the output went to, which stays local.
             "claude_code.tool_call.offload_file": call.offload_file,
             "hyphae.incomplete": call.ended_at is None or None,
@@ -423,6 +439,9 @@ def _run_span(
             "claude_code.agent_run.spawn_depth": run.spawn_depth,
             # A continuation of another run, carrying a copy of its transcript's prefix.
             "claude_code.agent_run.is_fork": run.is_fork or None,
+            # Sent when it is false too: a caller that waited is not one that never said.
+            "claude_code.agent_run.background": run.background,
+            "claude_code.agent_run.stopped_by_user": run.stopped_by_user or None,
             "claude_code.agent_run.brief": _text(text, run.brief),
             # No tool call in this trace placed it, so it hangs off the root.
             "hyphae.orphan": orphan or None,
@@ -482,6 +501,15 @@ def _compaction_span(session: Session, compaction: Compaction) -> trace_pb2.Span
             # Either side of the summary: where the session's account of itself gets lossy.
             "claude_code.compaction.pre_tokens": compaction.pre_tokens,
             "claude_code.compaction.post_tokens": compaction.post_tokens,
+            # The request that wrote the summary, all absent when Claude Code did not record it.
+            # Our own names rather than `gen_ai.*`, which would read as a chat span's.
+            "claude_code.compaction.model": compaction.model,
+            "claude_code.compaction.request_id": compaction.request_id,
+            "claude_code.compaction.input_tokens": compaction.input_tokens,
+            "claude_code.compaction.output_tokens": compaction.output_tokens,
+            "claude_code.compaction.cache_read_tokens": compaction.cache_read_tokens,
+            "claude_code.compaction.cache_creation_tokens": compaction.cache_creation_tokens,
+            "claude_code.compaction.cost_usd": compaction.cost_usd,
             "logfire.msg": f"compaction {compaction.trigger}",
         },
     )

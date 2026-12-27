@@ -92,9 +92,39 @@ def stamped_version(path: Path) -> int | None:
 OLDEST_MIGRATABLE = min(MIGRATIONS) - 1
 
 
+# Every column version 12 added, by table.
+ADDED_AT_12 = {
+    "sessions": ("continues_session_id", "continues_via", "reported_cost_usd"),
+    "turns": ("origin", "interrupted"),
+    "api_calls": ("thinking_tokens", "thinking_ms"),
+    "tool_calls": ("permission_source", "permission_reason", "denial_kind", "hidden_failure"),
+    "agent_runs": ("background", "stopped_by_user"),
+    "compactions": (
+        "model",
+        "request_id",
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_creation_tokens",
+        "cache_5m_tokens",
+        "cache_1h_tokens",
+        "cost_usd",
+    ),
+}
+
+
+def column_types(path: Path) -> dict[str, dict[str, str]]:
+    """Every table's columns and their types."""
+    rows = stored_rows(path, "SELECT table_name, column_name, data_type FROM duckdb_columns()")
+    tables: dict[str, dict[str, str]] = {}
+    for table, column, kind in rows:
+        tables.setdefault(table, {})[column] = kind
+    return tables
+
+
 def old_store(path: Path, *traces: SessionTrace) -> dict[str, list[str]]:
     """A store as schema 7 left it: `agent_runs.description`, no `replayed`, no `session_tags`,
-    no `interjections`.
+    no `interjections`, and none of `ADDED_AT_12`.
 
     Built by inverting every step rather than by checking out the old code. They are the whole
     difference between that version and this one, so the file this leaves is what a version-7
@@ -109,6 +139,12 @@ def old_store(path: Path, *traces: SessionTrace) -> dict[str, list[str]]:
         aged.execute("ALTER TABLE compactions DROP COLUMN replayed")
         aged.execute("DROP TABLE session_tags")
         aged.execute("DROP TABLE interjections")
+        for table, columns in ADDED_AT_12.items():
+            for column in columns:
+                aged.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+        # A session that reported no time at all was stored as one that worked for none.
+        aged.execute("UPDATE sessions SET active_ms = 0 WHERE active_ms IS NULL")
+        aged.execute("ALTER TABLE sessions ALTER COLUMN active_ms SET NOT NULL")
         aged.execute("UPDATE meta SET schema_version = ?", [OLDEST_MIGRATABLE])
     return shape(path)
 
@@ -188,8 +224,9 @@ def test_an_older_store_is_migrated_and_keeps_its_rows(db: Path, fixture_trace: 
     """A store of an older vintage is carried forward on open, with every row still readable.
 
     Version 8 renamed `agent_runs.description` to `brief`; version 9 gave a compaction the
-    `replayed` flag every other copied row already carried; version 10 added `session_tags`
-    and version 11 `interjections`. Opening a version-7 store applies all four in place: the
+    `replayed` flag every other copied row already carried; version 10 added `session_tags`,
+    version 11 `interjections`, and version 12 the columns of `ADDED_AT_12`. Opening a
+    version-7 store applies all five in place: the
     archive can hold the only copy of a session Claude Code has pruned, so a schema change has
     to move a store forward rather than ask for a fresh one.
     """
@@ -236,6 +273,21 @@ def test_an_older_store_is_migrated_and_keeps_its_rows(db: Path, fixture_trace: 
         # ...keyed the way the DDL keys it, which its columns cannot say: a migrated store
         # missing the key takes a session's tag twice, and `tagged()` then answers it twice...
         assert stored_keys(db)[added] == declared_keys(TRACE_SCHEMA)[added]
+    # ...and every column of every table there at the type a fresh store gives it, the ones
+    # version 12 added among them...
+    fresh = db.with_name("fresh.duckdb")
+    StoreExporter(fresh, wait=NO_WAIT)
+    assert column_types(db) == column_types(fresh)
+    # ...where a run stored before a stop was recorded reads as not stopped, and one whose
+    # caller may or may not have waited reads as neither...
+    assert stored_rows(db, "SELECT DISTINCT background, stopped_by_user FROM agent_runs") == [
+        (None, False)
+    ]
+    # ...a session that stored no working time reads as unmeasured rather than idle, and no turn
+    # as one a person stopped...
+    assert stored_rows(db, "SELECT count(*) FROM sessions WHERE active_ms = 0") == [(0,)]
+    assert stored_rows(db, "SELECT count(*) > 0 FROM sessions WHERE active_ms IS NULL") == [(True,)]
+    assert stored_rows(db, "SELECT DISTINCT interrupted FROM turns") == [(False,)]
     # ...and the store stamped at the version this build writes.
     assert stored_rows(db, "SELECT schema_version FROM meta") == [(SCHEMA_VERSION,)]
     assert stamped_version(db) == SCHEMA_VERSION
@@ -265,31 +317,37 @@ def test_a_read_only_open_of_an_older_store_says_how_to_migrate(
     assert stamped_version(db) == OLDEST_MIGRATABLE
 
 
-def test_a_migration_step_that_raises_leaves_the_store_at_its_old_version(
+def test_a_migration_step_that_raises_leaves_the_store_at_the_version_before_it(
     db: Path, fixture_trace: TraceFactory, monkeypatch: pytest.MonkeyPatch
 ):
-    """A failed migration is a store nothing happened to, not one caught half-way.
+    """A failed step is one that never happened, so the next open takes up where it stopped.
 
-    The steps and the stamp share one transaction. Without it a step that failed after an
-    earlier one succeeded would leave a shape no version describes — the state no later run
-    could reason about, since the stamp is all a store says about itself.
+    A step and its stamp share one transaction. Without it a step that failed half-way would
+    leave a shape no version describes — the state no later run could reason about, since the
+    stamp is all a store says about itself.
     """
-    before = old_store(db, fixture_trace("spine", SPINE))
+    trace = fixture_trace("spine", SPINE)
+    old_store(db, trace)
 
     def raise_after_dropping(connection: duckdb.DuckDBPyConnection) -> None:
         connection.execute("ALTER TABLE compactions DROP COLUMN duration_ms")
         raise RuntimeError("the step failed half-way")
 
-    # If the last step fails after changing the store, with an earlier step's rename already
-    # applied...
-    monkeypatch.setitem(MIGRATIONS, SCHEMA_VERSION, raise_after_dropping)
-    with pytest.raises(RuntimeError, match="half-way"):
-        StoreExporter(db, wait=NO_WAIT)
+    # If the last step fails after changing the store...
+    with monkeypatch.context() as broken:
+        broken.setitem(MIGRATIONS, SCHEMA_VERSION, raise_after_dropping)
+        with pytest.raises(RuntimeError, match="half-way"):
+            StoreExporter(db, wait=NO_WAIT)
 
-    # ...then the file holds its original columns at its original version, and the next open
-    # will try the whole migration again.
-    assert shape(db) == before
-    assert stamped_version(db) == OLDEST_MIGRATABLE
+    # ...then the steps before it stand, stamped at the version they reached, and what the
+    # failed one did is undone...
+    assert stamped_version(db) == SCHEMA_VERSION - 1
+    assert "brief" in shape(db)["agent_runs"]
+    assert "duration_ms" in shape(db)["compactions"]
+    # ...so opening the store with the step mended finishes the job, with every row kept.
+    StoreExporter(db, wait=NO_WAIT)
+    assert stamped_version(db) == SCHEMA_VERSION
+    assert stored_rows(db, "SELECT count(*) FROM agent_runs") == [(len(trace.agent_runs),)]
 
 
 def test_a_current_store_is_migrated_by_no_step_at_all(

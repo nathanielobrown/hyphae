@@ -19,6 +19,9 @@ SELECT
     c.started_at,
     c.input_tokens,
     c.output_tokens,
+    -- A share of the output, never an addition to it.
+    c.thinking_tokens,
+    c.thinking_ms,
     c.cache_read_tokens,
     c.cache_creation_tokens,
     round(c.cost_usd, 4) AS cost_usd,

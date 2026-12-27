@@ -479,7 +479,12 @@ def test_a_cross_session_query_counts_through_the_corpus_views(name: str) -> Non
     )
 
 
-@pytest.mark.parametrize("name", NAMES)
+# The queries whose `cost_usd` is one compaction's one request. It sums nothing, so a NULL
+# already says the price is missing, and a count beside it could only repeat that.
+ONE_REQUEST = {"view_compactions", "view_numbers_compaction"}
+
+
+@pytest.mark.parametrize("name", sorted(set(NAMES) - ONE_REQUEST))
 def test_a_cost_is_never_reported_without_its_unpriced_count(name: str) -> None:
     """A cost total says how many calls our price table left out."""
     used = identifiers(name)

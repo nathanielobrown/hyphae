@@ -128,15 +128,11 @@ def _extract(args: argparse.Namespace) -> None:
             summary += f", {len(result.failed)} refused"
         print(f"{label}: {summary}")
         failed += result.failed
-    # A kind no registry names and a field no model declares are both news, not failures: the
-    # archive kept the record either way, and the exit code stays 0. Silence means the models
-    # still describe what Claude Code writes.
-    kinds = extractor.unknowns.kinds.report()
-    if kinds:
-        print(f"Record kinds no registry names:\n{kinds}")
-    fields = extractor.unknowns.fields.report()
-    if fields:
-        print(f"Fields no model declares:\n{fields}")
+    # Drift is news, not a failure: the sessions landed, and the exit code stays 0. Silence means
+    # the models still describe what Claude Code writes.
+    drifted = extractor.drift.report()
+    if drifted:
+        print(f"Claude Code wrote shapes hyphae does not describe yet.\n{drifted}")
     # A session the parser refused is the one thing here that is a failure: the rest of the
     # corpus is in the store, and the run says so rather than reporting a clean pass.
     if failed:

@@ -92,17 +92,18 @@ def test_a_call_a_fork_copied_is_the_callers(corpus_db: Path, tmp_path: Path) ->
             target = store.threads.resolve(node_id=FORKING_CALL)
             return store.threads.tool_call(target=target).call.source
 
-    # If the caller's row is gone, the copy is still an answer...
-    assert owner(corpus_db) == FORK_RUN
-    # ...and with the caller's row put back, as an untrimmed session has it, the caller wins.
+    # If both rows are held, the caller's is the answer...
+    assert owner(corpus_db) == FORK_ORIGIN_RUN
+    # ...and where the caller's transcript no longer holds it, the fork's is the only record of
+    # the call, so it is no copy and it answers.
     path = tmp_path / "traces.duckdb"
     path.write_bytes(corpus_db.read_bytes())
     with duckdb.connect(str(path)) as connection:
         connection.execute(
-            "INSERT INTO tool_calls SELECT * REPLACE (? AS source) FROM tool_calls WHERE id = ?",
-            [FORK_ORIGIN_RUN, FORKING_CALL],
+            "DELETE FROM tool_calls WHERE source = ? AND id = ?", [FORK_ORIGIN_RUN, FORKING_CALL]
         )
-    assert owner(path) == FORK_ORIGIN_RUN
+        connection.execute("UPDATE tool_calls SET replayed = false WHERE id = ?", [FORKING_CALL])
+    assert owner(path) == FORK_RUN
 
 
 def test_a_trace_reads_back_as_it_was_extracted(store: Store, fixture_trace: TraceFactory) -> None:

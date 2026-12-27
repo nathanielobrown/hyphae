@@ -16,6 +16,7 @@ from tests.conftest import (
     BASH_TOOL,
     COMPACTED,
     COMPACTED_BOUNDARY,
+    COMPACTED_RUN,
     CONFIG_ONLY,
     DENSE_CALL,
     DENSE_TOOL,
@@ -73,9 +74,9 @@ class Scenario(NamedTuple):
 # fourth item (`tests/conftest.py:planted_enrichment`) — so the two fetches behind a described
 # pane need an item that has both. Found by asking the described store for a row whose
 # `friction` is not null.
-DESCRIBED_SESSION = COMPACTED
-DESCRIBED_RUN = SPINE_RUN
-DESCRIBED_TURN = "8cdceb31-385c-42d4-9dae-137958b09b88"
+DESCRIBED_SESSION = SPINE
+DESCRIBED_RUN = COMPACTED_RUN
+DESCRIBED_TURN = "818588ad-3849-48fe-a546-573163768e04"
 # The one turn of the agent run in `interjection/af7e1907` (`tests/conftest.py:SENDERS_RUN`),
 # which heard a task's notice, its coordinator, then a second notice while it ran.
 INTERJECTED_TURN = "a77c360d-c02d-45a8-89c9-5ded4c9c2f55"
@@ -239,13 +240,13 @@ SCENARIOS: dict[str, Scenario] = {
         note=DESCRIBED,
     ),
     "/fragment/description/session/{session_id}/run/{run_id}": Scenario(
-        f"/fragment/description/session/{SPINE}/run/{DESCRIBED_RUN}",
+        f"/fragment/description/session/{COMPACTED}/run/{DESCRIBED_RUN}",
         "What a pass wrote about an agent run",
         Group.ENRICHMENT,
         note=DESCRIBED,
     ),
     "/fragment/friction/session/{session_id}/run/{run_id}": Scenario(
-        f"/fragment/friction/session/{SPINE}/run/{DESCRIBED_RUN}",
+        f"/fragment/friction/session/{COMPACTED}/run/{DESCRIBED_RUN}",
         "The friction a pass saw in an agent run",
         Group.ENRICHMENT,
         note=DESCRIBED,

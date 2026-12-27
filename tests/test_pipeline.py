@@ -13,12 +13,11 @@ import pytest
 from hyphae import cli
 from hyphae.extract import claude_code
 from hyphae.extract.claude_code import ClaudeCodeExtractor, ClaudeCodeSource
-from hyphae.extract.errors import SessionLayoutError
 from hyphae.models.trace import SessionTrace
 from hyphae.pipeline import Exporter, ExtractionError, Failure, RefreshResult, refresh
 from hyphae.projects import encode_project_path
 from hyphae.store.trace_store import StoreExporter, StoreLocked
-from tests.conftest import FIXTURES, NO_WAIT, locked, opens_elsewhere, stored_rows
+from tests.conftest import FIXTURES, MODEL_ONLY, NO_WAIT, locked, opens_elsewhere, stored_rows
 from tests.store.test_trace_store__locking import BRIEF_HOLD, IMPATIENT
 
 SPINE = "4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b"
@@ -337,26 +336,26 @@ def test_an_extractor_refusing_a_session_with_the_base_class_costs_only_that_ses
     assert len(table(exporter, "turns", SPINE)) == 6
 
 
-def test_a_session_directory_the_extractor_cannot_read_ends_the_pass(
+def test_a_session_directory_the_extractor_cannot_read_costs_only_that_session(
     corpus: Corpus, exporter: StoreExporter
 ):
-    """A layout error is not the class the loop catches: it ends the whole pass, unrecorded.
+    """A layout error is one session's problem, as a schema error is: the pass goes on.
 
-    A schema error is one session's problem; a file we cannot place is a Claude Code change
-    to look at (`extract/errors.py`), and skipping past it would lose whatever it holds.
+    It used to end the pass, so one file Claude Code had added stopped every project.
     """
-    # If a session's directory holds a file the extractor cannot place — the invented one
-    # `tests/extract/test_claude_code__archive.py` plants...
+    # If one session holds half of an agent run — the shape
+    # `tests/extract/test_claude_code__archive.py` plants — beside one that is whole...
     corpus.add("spine", SPINE)
-    (corpus.session_dir / SPINE / "subagents" / "notes.txt").write_text("")
+    corpus.add("model_only", MODEL_ONLY)
+    (corpus.session_dir / SPINE / "subagents" / "agent-orphan.meta.json").write_text("{}")
     extractor = corpus.extractor()
 
-    # ...then the pass stops on it rather than recording it as a failure...
-    with pytest.raises(SessionLayoutError, match="unknown file"):
-        refresh(extractor.sessions(corpus.project), extractor=extractor, exporter=exporter)
+    result = refresh(extractor.sessions(corpus.project), extractor=extractor, exporter=exporter)
 
-    # ...and nothing of the session reached the store.
+    # ...then it is named, nothing of it reached the store, and the other landed.
+    assert [failure.session_id for failure in result.failed] == [SPINE]
     assert table(exporter, "raw_records", SPINE) == []
+    assert result.extracted == [MODEL_ONLY]
 
 
 def test_a_refresh_over_no_sources_reads_the_sink_and_writes_nothing(

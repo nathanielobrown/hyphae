@@ -196,22 +196,22 @@ def test_a_call_row_says_what_the_call_said_and_which_tools_it_called(
     Planted: redaction leaves a recorded call's text trimmed and no recorded tool call with a
     path or a description in its input.
     """
-    session_id, source, turn_id, call_id, held = one(
+    session_id, source, turn_id, call_id = one(
         store,
-        "SELECT c.session_id, c.source, c.turn_id, c.id, count(*) FROM live_api_calls c"
+        "SELECT c.session_id, c.source, c.turn_id, c.id FROM live_api_calls c"
         " JOIN live_tool_calls t"
         "   ON t.session_id = c.session_id AND t.source = c.source AND t.api_call_id = c.id"
         " JOIN live_turns u ON u.session_id = c.session_id AND u.source = c.source"
         "  AND u.id = c.turn_id"
-        # A sibling call on the same turn that called tools of its own, so that a row naming
+        # The plant names both of the call's tools, so it needs a call that made exactly two, and
+        # a sibling call on the same turn that called tools of its own, so that a row naming
         # the turn's tools instead of the call's has something extra to name.
         " WHERE EXISTS (SELECT 1 FROM live_api_calls o JOIN live_tool_calls ot"
         "   ON ot.session_id = o.session_id AND ot.source = o.source AND ot.api_call_id = o.id"
         "  WHERE o.session_id = c.session_id AND o.source = c.source AND o.turn_id = c.turn_id"
         "   AND o.id <> c.id)"
-        " GROUP BY 1, 2, 3, 4 ORDER BY 5 DESC, 1, 2, 3, 4 LIMIT 1",
+        " GROUP BY 1, 2, 3, 4 HAVING count(*) = 2 ORDER BY 1, 2, 3, 4 LIMIT 1",
     )
-    assert held == 2, "the plant names both of the call's tools, so it needs exactly two"
     tools = [
         row[0]
         for row in store.execute(
@@ -266,7 +266,7 @@ def test_a_call_row_says_what_the_call_said_and_which_tools_it_called(
     # its own tool's rule, glyph and all, so the words here and the words on the tool's own row
     # are one derivation (`view/text/tool_names.py`) — the `Bash` row says what it was called.
     assert row["tool_titles"] == "⚡ Read the tree, 📖 src/hyphae/view/app.py"
-    assert row["tool_calls"] == str(held)
+    assert row["tool_calls"] == "2"
 
     # The same column over the recording rather than a plant, because a plant can only show
     # what this test dressed: `SPINE` holds one api call that asked for two different tools at

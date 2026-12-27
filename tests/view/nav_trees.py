@@ -94,8 +94,8 @@ def marks(
 
     The placement rule in the test's own SQL: a turn holds a compaction its span covers, and
     where two spans cover one — the corpus records turns that overlap — the turn that started
-    last holds it, because that is the one still running. Half-open at both ends: a compaction
-    at the instant a turn starts is that turn's, one at the instant it ends is the next thing's.
+    last holds it, because that is the one still running. Both ends are the turn's:
+    one whose last work was the compaction ends at that instant.
     """
     return [
         (str(mark), at, turn)
@@ -103,7 +103,7 @@ def marks(
             "SELECT k.id, k.timestamp,"
             "  (SELECT t.id FROM live_turns t"
             "     WHERE t.session_id = k.session_id AND t.source = k.source"
-            "       AND k.timestamp >= t.started_at AND k.timestamp < t.ended_at"
+            "       AND k.timestamp >= t.started_at AND k.timestamp <= t.ended_at"
             '     ORDER BY t.started_at DESC, t."index" DESC LIMIT 1)'
             " FROM live_compactions k WHERE k.session_id = ? AND k.source = ?"
             " ORDER BY k.timestamp",

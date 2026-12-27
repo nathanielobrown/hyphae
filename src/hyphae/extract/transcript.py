@@ -20,23 +20,24 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import ValidationError
-
-from hyphae.extract.errors import TranscriptSchemaError, invalid_record
+from hyphae.extract.drift import Drift, DriftLog, validated
+from hyphae.extract.errors import TranscriptSchemaError
+from hyphae.extract.records.assistant import AssistantRecord
 from hyphae.extract.records.base import Identified, Record, SessionContext, Timestamped
 from hyphae.extract.records.blocks import ToolResultBlock
 from hyphae.extract.records.bookkeeping import (
     AgentNameRecord,
     AiTitleRecord,
+    CostStateRecord,
     CustomTitleRecord,
+    DerivedFromRecord,
     ForkContextRefRecord,
     PrLinkRecord,
 )
-from hyphae.extract.records.conversation import AssistantRecord, UserRecord
 from hyphae.extract.records.messages import ToolUseResult
-from hyphae.extract.records.shapes import ArchivedRecord, kind_of, model_for
+from hyphae.extract.records.shapes import ArchivedRecord, is_registered, kind_of, model_for
 from hyphae.extract.records.system import TurnDurationRecord
-from hyphae.extract.records.unknown import Unknowns
+from hyphae.extract.records.user import UserRecord
 from hyphae.models.trace import PrLink, RawRecord, Session
 
 logger = logging.getLogger(__name__)
@@ -56,12 +57,11 @@ class Line:
         return self.record.uuid if isinstance(self.record, Identified) else None
 
 
-def read_lines(path: Path, session_id: str, unknowns: Unknowns) -> list[Line]:
+def read_lines(path: Path, session_id: str, drift: DriftLog) -> list[Line]:
     """Every line of a transcript, parsed as JSON and validated against its record model.
 
-    `unknowns` is where a kind no registry names and a field no model declares go: a crash in a
-    test run, a tally in an extract. It belongs to the extraction run, not the file, so the
-    caller owns it.
+    `drift` is where a shape the models do not cover goes: a crash in a test run, a tally in an
+    extract. It belongs to the extraction run, not the file, so the caller owns it.
 
     Split on "\\n" rather than `splitlines()`: real records contain U+2028 and U+2029
     inside string values, which `splitlines()` treats as line breaks and so cuts records
@@ -72,10 +72,10 @@ def read_lines(path: Path, session_id: str, unknowns: Unknowns) -> list[Line]:
     refresh will pick it up whole. Anywhere earlier, unparseable JSON is real damage and
     stops the run.
     """
-    return list(iter_lines(path, session_id, unknowns))
+    return list(iter_lines(path, session_id, drift))
 
 
-def iter_lines(path: Path, session_id: str, unknowns: Unknowns) -> Iterator[Line]:
+def iter_lines(path: Path, session_id: str, drift: DriftLog) -> Iterator[Line]:
     """`read_lines`, one validated line at a time, for a reader that stops before the end."""
     raws = path.read_text().split("\n")
     for line_no, raw in enumerate(raws, start=1):
@@ -94,7 +94,7 @@ def iter_lines(path: Path, session_id: str, unknowns: Unknowns) -> Iterator[Line
                 line_no,
             )
             continue
-        yield _validated(record, raw, session_id, line_no, unknowns)
+        yield _validated(record, raw, session_id, line_no, drift)
 
 
 def _validated(
@@ -102,26 +102,15 @@ def _validated(
     raw: str,
     session_id: str,
     line_no: int,
-    unknowns: Unknowns,
+    drift: DriftLog,
 ) -> Line:
-    """One parsed line through its model: the kind, the shape, then the undeclared fields.
-
-    Each step names the session and the line, because a transcript is the only place a reader
-    can check what went wrong and neither the model nor pydantic knows where the record came
-    from.
-    """
-    model = model_for(record)
-    if model is None:
+    """One parsed line through its model, with whatever the model does not cover noted."""
+    if not is_registered(record):
         # A kind neither registry names is a schema change to see, not a session to lose: the
-        # record is archived whole under the model that claims only the envelope, and the tally
-        # stops a test run where a person is looking.
-        unknowns.kinds.note(kind_of(record), session_id, line_no)
-        model = ArchivedRecord
-    try:
-        parsed = model.model_validate(record)
-    except ValidationError as error:
-        raise invalid_record(error, model, session_id, line_no) from error
-    unknowns.fields.note(parsed, session_id, line_no)
+        # record is archived whole, and the note stops a test run where a person is looking.
+        drift.note(Drift.RECORD_KIND, kind_of(record), session_id, line_no)
+    model = model_for(record) or ArchivedRecord
+    parsed = validated(model, record, str(record.get("type", "")), session_id, line_no, drift)
     return Line(line_no=line_no, record=parsed, raw=raw)
 
 
@@ -187,14 +176,23 @@ def session_of(lines: list[Line], session_id: str, transcript: Path) -> Session:
     sited = (line.record for line in lines if isinstance(line.record, SessionContext))
     context = next((record for record in sited if record.cwd is not None), None)
     moments = [t for t in (timestamp_of(line.record) for line in lines) if t is not None]
-    active_ms = sum(
+    active = [
         required(line.record.durationMs, line, session_id, "durationMs")
         for line in lines
         if isinstance(line.record, TurnDurationRecord)
-    )
+    ]
+    # A running total, so the last is the session's.
+    costs = [
+        required(line.record.totalCostUSD, line, session_id, "totalCostUSD")
+        for line in lines
+        if isinstance(line.record, CostStateRecord)
+    ]
     custom_title = _last_of(lines, CustomTitleRecord)
     ai_title = _last_of(lines, AiTitleRecord)
     agent_name = _last_of(lines, AgentNameRecord)
+    derived = _last_of(lines, DerivedFromRecord)
+    # A compaction lists the session as its own ancestor; the last other one is the nearest.
+    earlier = [one for one in (derived.sessions if derived else None) or [] if one.id != session_id]
     return Session(
         id=session_id,
         project_dir=context.cwd if context else None,
@@ -205,7 +203,7 @@ def session_of(lines: list[Line], session_id: str, transcript: Path) -> Session:
         entrypoint=context.entrypoint if context else None,
         started_at=min(moments) if moments else None,
         ended_at=max(moments) if moments else None,
-        active_ms=active_ms,
+        active_ms=sum(active) if active else None,
         transcript_path=str(transcript),
         # Claude Code appends a fresh title record on every rename, so the last one is the
         # name the session ended up with. Both spellings are current; 13 of the 398 titled
@@ -213,6 +211,9 @@ def session_of(lines: list[Line], session_id: str, transcript: Path) -> Session:
         title=(custom_title.customTitle if custom_title else None)
         or (ai_title.aiTitle if ai_title else None),
         agent_name=agent_name.agentName if agent_name else None,
+        continues_session_id=earlier[-1].id if earlier else None,
+        continues_via=earlier[-1].via if earlier else None,
+        reported_cost_usd=costs[-1] if costs else None,
     )
 
 

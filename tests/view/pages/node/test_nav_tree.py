@@ -93,7 +93,7 @@ def test_a_compaction_hangs_off_the_turn_whose_span_covers_it(
     it, and none lands on the instant a turn starts or the instant one ends, so the NavTree would
     read the same with the rule's boundaries deleted. A compaction is where the reader sees the
     context being dropped, so the edges are planted — the same compaction moved to each of the
-    three instants, and read off the turn's own page, where both levels are open at once.
+    four instants, and read off the turn's own page, where both levels are open at once.
 
     The pair is picked so the plant has one answer: a turn whose start no sibling shares, and
     whose end no turn of the thread is still running through.
@@ -117,9 +117,11 @@ def test_a_compaction_hangs_off_the_turn_whose_span_covers_it(
         # ...the instant the turn starts is the turn's own, which is the edge the span closes
         # on, so the same compaction hangs off it instead...
         (started, True, False),
-        # ...and the instant the turn ends belongs to whatever comes next, so it drops back
-        # beside the turns, below the one it just left.
-        (ended, False, False),
+        # ...as is the instant it ends, which is where a turn whose last work was the
+        # compaction leaves it...
+        (ended, True, False),
+        # ...and once the turn is over it drops back beside the turns, below the one it left.
+        (ended + dt.timedelta(seconds=1), False, False),
     ):
         path = plant(
             (
@@ -152,21 +154,20 @@ def test_a_turn_holds_its_own_compactions_and_an_overlapped_instant_goes_to_the_
     """Two turns running at once, one compaction inside both and one inside only the outer.
 
     A turn's level holds the compactions of that turn and no other's. Where two turns cover
-    one instant — 44 of the canonical store's 1,269 compactions sit inside more than one span
+    one instant — 115 of the canonical store's 2,283 compactions sit inside more than one span
     — the turn that started last holds it, because that is the one still running when the
     context was dropped.
 
     Both claims need a thread with two turns owning a compaction apiece, and no recorded
-    session has one: every thread holding a compaction holds a single turn. The overlap is
-    real, though, so only the compactions are planted — two of them moved onto a thread whose
-    turns already overlap, one at an instant both cover and one at an instant only the outer
-    turn does.
+    session has one: every thread holding a compaction holds a single turn. So both are
+    planted — an earlier turn stretched to end with a later one, and two compactions moved
+    onto their thread, one at an instant both turns cover and one the outer turn has alone.
     """
     outer, outer_started, inner, inner_started, inner_ended = one(
         store,
         "SELECT a.id, a.started_at, b.id, b.started_at, b.ended_at FROM live_turns a"
         " JOIN live_turns b ON b.session_id = a.session_id AND b.source = a.source"
-        "  AND b.id <> a.id AND b.started_at > a.started_at AND b.ended_at <= a.ended_at"
+        "  AND b.id <> a.id AND b.started_at > a.started_at"
         "  AND b.started_at < b.ended_at"
         ' WHERE a.session_id = ? AND a.source = ? ORDER BY a."index", b."index" LIMIT 1',
         [SPINE, MAIN],
@@ -176,6 +177,8 @@ def test_a_turn_holds_its_own_compactions_and_an_overlapped_instant_goes_to_the_
         for row in store.execute("SELECT id FROM live_compactions ORDER BY id LIMIT 2").fetchall()
     ]
     path = plant(
+        # The outer turn runs until the inner one ends, which is the overlap.
+        ("UPDATE turns SET ended_at = ?::TIMESTAMPTZ WHERE id = ?", [str(inner_ended), outer]),
         # Inside both spans: the instant belongs to the turn that started last.
         moved(shared, inner_started + (inner_ended - inner_started) / 2),
         # And inside the outer turn alone, before the inner one started.

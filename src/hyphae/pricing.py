@@ -6,21 +6,21 @@ the window, and `hp enrich` quotes a pass off the same rates (`hyphae.enrich.cos
 
 This table is **ours**, not Claude Code's. A model missing from it is a gap in our list, not
 a schema change to surface, so `compute_cost` returns `None` and the caller records the
-model name with no cost — a queryable absence that can be filled in later. Crashing here
-would kill a backfill the day a new model ships. A quote has no backfill to protect, so it
-crashes instead.
+model name with no cost — a queryable absence the extract reports and a test run refuses
+(`hyphae.extract.drift`). Crashing here would kill a backfill the day a new model ships. A
+quote has no backfill to protect, so it crashes instead.
 
 Prices are USD per million tokens, read from
-<https://platform.claude.com/docs/en/about-claude/pricing> on **2026-08-30**, the date the whole
+<https://platform.claude.com/docs/en/about-claude/pricing> on **2026-12-22**, the date the whole
 table was last checked against that page — a row added from another source may carry its own
 later dated comment. Nothing in the test suite can check them against that page; re-read it and
 update this date when you check the table as a whole.
 
 Two published modifiers are deliberately absent, because no recorded call uses them: fast
-mode and US-only inference. Across the mycelia corpus's ~290,000 assistant records (scanned
-2026-08-07), `usage.speed` is `"standard"` on half and absent on the rest, never `"fast"`,
-and `usage.inference_geo` is `"not_available"` wherever it appears, never `"us"`. A call
-carrying either would price low, so add the multiplier when one shows up.
+mode and US-only inference. Across the 78,622 assistant records on this machine (scanned
+2026-12-22), `usage.speed` is `"standard"` or absent, never `"fast"`, and
+`usage.inference_geo` is `"not_available"` or `"global"`, never `"us"`. A call carrying
+either would price low, so the parser reports it as drift: add the multiplier when it does.
 """
 
 from typing import NamedTuple
@@ -30,8 +30,8 @@ from typing import NamedTuple
 SYNTHETIC_MODEL = "<synthetic>"
 
 # Cache multipliers on the base input rate, from the pricing page's caching section. The
-# TTL is what separates them: a 1-hour cache pays off after two reads, a 5-minute one after
-# one.
+# TTL is what separates the writes: a 1-hour cache pays off after two reads, a 5-minute one
+# after one. Reads cost a tenth of the input rate unless a model's own line says less.
 _CACHE_READ = 0.1
 _CACHE_WRITE_5M = 1.25
 _CACHE_WRITE_1H = 2.0
@@ -40,10 +40,22 @@ _CACHE_WRITE_1H = 2.0
 PER_MILLION = 1_000_000
 
 
+class LongPrompt(NamedTuple):
+    """The higher rates a model charges for a whole request once its prompt passes a length.
+
+    The prompt counts cache reads and writes, and the cache rates derive from `input` here too.
+    """
+
+    over_tokens: int
+    input: float
+    output: float
+
+
 class ModelSpec(NamedTuple):
     """Everything the table states about one model: what it charges and how much it holds.
 
-    `input` and `output` are USD per million tokens, and the cache rates derive from `input`.
+    `input` and `output` are USD per million tokens, and the cache rates derive from `input`:
+    `cache_read` is the multiple of it a cached token costs to read back.
     `context_window` is the number of tokens it answers in, or None for a model that never
     went to a model at all — the placeholder, and nothing else.
     """
@@ -51,6 +63,8 @@ class ModelSpec(NamedTuple):
     input: float
     output: float
     context_window: int | None
+    cache_read: float = _CACHE_READ
+    long_prompt: LongPrompt | None = None
 
 
 class TokenUsage(NamedTuple):
@@ -72,28 +86,37 @@ class TokenUsage(NamedTuple):
 # no context bar.
 #
 # The table has no effective-date dimension: it says what a model charges, not what it
-# charged. Every price it has ever held has been the model's only one, and a rise announced
-# for 2026-09-01 was cancelled (see the Sonnet 5 line). Add the dimension the day a price
-# actually changes — until then it would be a column with one value and a timestamp to thread
-# through every caller.
+# charged. As far as we know every price it has ever held has been the model's only one, and a
+# rise announced for 2026-09-01 was cancelled (see the Sonnet 5 line). Add the dimension the day
+# a price actually changes — until then it would be a column with one value and a timestamp to
+# thread through every caller.
 #
 # The window is the scale the viewer's context bar is drawn against (`docs/viewer.md`).
 # 200,000 is the published figure, and the corpus holds it up as the one in force: auto
 # compaction fires at a median prompt of 167,385 tokens (`compactions.pre_tokens` where
 # `trigger = 'auto'`, 1,225 of them in the canonical store on 2026-08-26), which is where a
-# 200,000-token limit puts it, and 98.9% of the 159,907 non-synthetic calls recorded sit under
-# it. The 1.06% that do not are 17 sessions out of 596: a larger window can be asked for, and
-# the reply still names the base model — `claude-opus-5[1m]` is the alias a request carries,
-# not a `message.model` this table could key on. So a call past its window reads full rather
-# than getting a scale of its own, and the numbers are the popover's to print.
+# 200,000-token limit puts it, and still does for the models of December 2026 (medians of
+# 158,000 to 165,000, scanned 2026-12-22). 98.9% of the 159,907 non-synthetic calls recorded
+# by August sit under it. The 1.06% that do not are 17 sessions out of 596: a larger window
+# can be asked for, and the reply still names the base model — `claude-opus-5[1m]` is the alias
+# a request carries, not a `message.model` this table could key on. So a call past its window
+# reads full rather than getting a scale of its own, and the numbers are the popover's to print.
 MODELS: dict[str, ModelSpec] = {
     # A `<synthetic>` record never went to a model, so it has a stated price of nothing and
     # no window at all.
     SYNTHETIC_MODEL: ModelSpec(input=0.0, output=0.0, context_window=None),
+    "claude-fable-5-2": ModelSpec(input=8.0, output=40.0, context_window=200_000, cache_read=0.025),
+    "claude-fable-5-1": ModelSpec(
+        input=10.0, output=50.0, context_window=200_000, cache_read=0.025
+    ),
     "claude-fable-5": ModelSpec(input=10.0, output=50.0, context_window=200_000),
+    "claude-opus-5-6": ModelSpec(input=4.0, output=20.0, context_window=200_000, cache_read=0.05),
+    "claude-opus-5-5": ModelSpec(input=4.0, output=20.0, context_window=200_000, cache_read=0.05),
     "claude-opus-5": ModelSpec(input=5.0, output=25.0, context_window=200_000),
     "claude-opus-4-8": ModelSpec(input=5.0, output=25.0, context_window=200_000),
     "claude-opus-4-1-20250805": ModelSpec(input=15.0, output=75.0, context_window=200_000),
+    "claude-sonnet-5-6": ModelSpec(input=2.0, output=10.0, context_window=200_000, cache_read=0.05),
+    "claude-sonnet-5-5": ModelSpec(input=2.0, output=10.0, context_window=200_000, cache_read=0.05),
     # $2/$10 was announced at launch as introductory pricing through 2026-08-31, and the rise
     # to $3/$15 on 2026-09-01 has since been called off: the pricing page above now records
     # $2/$10 as the standard price (its `claude-sonnet-5-introductory-pricing` note, read
@@ -104,6 +127,14 @@ MODELS: dict[str, ModelSpec] = {
     # the pricing page on 2026-09-03, and its window rests on the published figure alone,
     # since the corpus holds no call to check it against.
     "claude-sonnet-4-5-20250929": ModelSpec(input=3.0, output=15.0, context_window=200_000),
+    # The one model whose rates depend on the request: past 100,000 prompt tokens all of it
+    # costs five times as much.
+    "claude-haiku-5-5": ModelSpec(
+        input=0.1,
+        output=0.5,
+        context_window=200_000,
+        long_prompt=LongPrompt(over_tokens=100_000, input=0.5, output=2.5),
+    ),
     "claude-haiku-4-5-20251001": ModelSpec(input=1.0, output=5.0, context_window=200_000),
 }
 
@@ -136,15 +167,19 @@ def _charges(model: str, tokens: TokenUsage) -> CostSplit | None:
     price = MODELS.get(model)
     if price is None:
         return None
+    prompt = tokens.input + tokens.cache_read + tokens.cache_creation
+    rates = price
+    if price.long_prompt is not None and prompt > price.long_prompt.over_tokens:
+        rates = price.long_prompt
     if tokens.cache_5m is None or tokens.cache_1h is None:
         write = tokens.cache_creation * _CACHE_WRITE_5M
     else:
         write = tokens.cache_5m * _CACHE_WRITE_5M + tokens.cache_1h * _CACHE_WRITE_1H
     return CostSplit(
-        input=tokens.input * price.input,
-        output=tokens.output * price.output,
-        cache_read=tokens.cache_read * price.input * _CACHE_READ,
-        cache_write=write * price.input,
+        input=tokens.input * rates.input,
+        output=tokens.output * rates.output,
+        cache_read=tokens.cache_read * rates.input * price.cache_read,
+        cache_write=write * rates.input,
     )
 
 

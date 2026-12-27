@@ -1,26 +1,29 @@
-"""How the models become `docs/schema.md`'s rows: one walk, one row per documented field.
+"""How the models become the schema documents' rows: one walk, one row per documented field.
 
-`documentation()` is the whole interface. It reads the models rather than any list, so a field
-added to a model is a row and a field deleted is a row gone, with no second place to edit.
+`documentation()` answers for the records and `sidecar()` for the agent meta, which is no record.
+Both read the models rather than any list, so a field added to a model is a row and a field
+deleted is a row gone, with no second place to edit.
 """
 
 from collections.abc import Iterator
 from typing import Any, ForwardRef, NamedTuple, TypeAliasType, get_args
 
 from hyphae.extract.records.blocks import Kinded
-from hyphae.extract.records.evidence import Among, Cited, Described, Step
+from hyphae.extract.records.evidence import Among, Cited, Described, SameAs, Step
+from hyphae.extract.records.meta import AgentMeta
 from hyphae.extract.records.registry import RecordType
 from hyphae.extract.records.shapes import RECORD_MODELS, Record
 
 
 class Documentation(NamedTuple):
-    """One row of a `docs/schema.md` field table, derived from the models."""
+    """One row of a schema document's field table, derived from the models."""
 
     # What the table prints in its Field column: the whole path, as `message.usage.speed`.
     path: str
     meaning: str
     evidence: tuple[Cited, ...]
-    # Every record model that reaches this field. The Records column is `spell(carriers)`.
+    # Every record model that reaches this field. The Records column is `spell(carriers)`. Empty
+    # for a file that holds no records.
     carriers: tuple[type[Record], ...]
     # How to reach the field inside a record, which is what lets a test check the citation.
     locate: tuple[Step, ...]
@@ -99,6 +102,11 @@ def _describe(
             continue
         here = (*locate, info.alias or name)
         evidence = tuple(item for item in info.metadata if isinstance(item, Cited))
+        same = next((item for item in info.metadata if isinstance(item, SameAs)), None)
+        if same is not None:
+            # Its fields are cited where they are described, and those citations hold there only.
+            yield here, f"{_prose(info.description)}: the object `{same.path}` holds", evidence
+            continue
         yield here, _prose(info.description), evidence
         # A content list is reached by kind rather than by position, so its members are stepped
         # into through `Among` and never as a plain nested model.
@@ -145,3 +153,11 @@ def documentation(models: tuple[type[Record], ...] = RECORD_MODELS) -> tuple[Doc
                 raise ValueError(f"`{path}` is documented twice, and the two disagree")
             rows[path] = row._replace(carriers=(*row.carriers, model))
     return tuple(rows.values())
+
+
+def sidecar() -> tuple[Documentation, ...]:
+    """Every field of the `agent-<id>.meta.json` beside an agent run's transcript."""
+    return tuple(
+        Documentation(_name(locate), meaning, evidence, (), locate)
+        for locate, meaning, evidence in _describe(AgentMeta, ())
+    )

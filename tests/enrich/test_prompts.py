@@ -371,18 +371,15 @@ def test_a_multi_turn_run_renders_every_instruction_in_sequence(fixture_db: Path
     assert "teammate_id=" not in rendered
 
 
-def test_a_zero_turn_run_renders_as_a_continuation(fixture_db: Path) -> None:
-    """A run with no prompt of its own renders its work alone, labeled for what it is.
-
-    All 41 zero-turn runs of the corpus are forks whose task lives in the transcript they
-    continue — a render that assumes a task prompt lies about every one of them.
-    """
-    # If `fork_byref/`'s fork, which holds two api calls and not one turn, is rendered...
+def test_work_before_a_runs_first_turn_renders_as_a_continuation(fixture_db: Path) -> None:
+    """What a run did before it was given a task is labeled for what it is, ahead of the task."""
+    # If `fork_byref/`'s fork, which holds one api call before the turn its assignment opened,
+    # is rendered...
     with enriching(fixture_db) as store:
         rendered = render(run(store, BYREF_RUN))
-    # ...then the render says where the task went, and carries both calls in order. The
-    # first is the fork's own spawning call, recorded inside the fork: a run does not embed
-    # itself.
+    # ...then the render says the first call answers another transcript, and puts the second
+    # under the task. The first is the fork's own spawning call, recorded inside the fork: a run
+    # does not embed itself.
     assert rendered == (
         "# Agent run: fork\n"
         "\n"
@@ -392,6 +389,9 @@ def test_a_zero_turn_run_renders_as_a_continuation(fixture_db: Path) -> None:
         "## Response\n"
         '- Agent (input 84 chars, result 10 chars) {"description": "[redacted]", '
         '"subagent_type": "[redacted]", "prompt": "[redacted]"}\n'
+        "\n"
+        "## Task\n"
+        "[redacted]\n"
         "\n"
         "## Response\n"
         '- Bash (input 54 chars, result 10 chars) {"command": "[redacted]", "description": '
@@ -414,9 +414,10 @@ def test_a_replayed_turn_is_not_the_runs_task(fixture_db: Path) -> None:
         fork = render(run(store, ORIGIN_RUN))
     # ...then the run that ran the turn renders it as its task...
     assert auditor.startswith("# Agent run: auditor\n\n## Task\n[redacted]\n")
-    # ...and the fork renders as a continuation, with no task at all...
-    assert fork.startswith("# Agent run: fork\n\n## Continuation\n")
-    assert "## Task" not in fork
+    # ...and the fork renders one task, the assignment it was given when it was spawned...
+    assert fork.startswith("# Agent run: fork\n\n## Task\n[redacted]\n")
+    assert fork.count("## Task") == 1
+    assert "## Instruction" not in fork
     # ...while still carrying its own work, error tail and unanswered call included, under the
     # line that says how it ended.
     assert fork.endswith(

@@ -15,8 +15,6 @@ from hyphae.view.text.format import ELLIPSIS
 from tests.conftest import (
     INTERJECTION,
     MAIN,
-    RELAYED,
-    RELAYED_RUN,
     SENDERS,
     SENDERS_RUN,
     SLASH_TURN,
@@ -46,22 +44,7 @@ CAP = bounds.INTERJECTIONS_WIDTHS.interjections
                 ("057236c4-540e-4422-ada0-8df8be93943a", "task", "10:41:23"),
             ],
         ),
-        # ...and another's heard a task, its coordinator, the person and a second task, each
-        # as a `user` record under a lead line naming the sender; the second task's event and
-        # finish came as two notices in one message, which runs past the width.
-        (
-            RELAYED,
-            RELAYED_RUN,
-            "d48b3cc4-5b03-4e41-b0f7-a813718dbb97",
-            [
-                ("c4fa6668-27bc-4a26-84f4-d70ab9ea80ab", "task", "19:16:38"),
-                ("63f2e609-c1cf-4603-acae-2c720f49520c", "agent", "19:18:10"),
-                ("28f67c95-2183-4e7f-8e2a-8d5a709c9fff", "person", "19:25:00"),
-                ("edf87c74-f2b8-44a0-9e40-129e1b7b3702", "task", "19:32:22"),
-            ],
-        ),
     ],
-    ids=["queued", "relayed"],
 )
 def test_a_turn_lists_what_it_heard_between_its_values_and_its_calls(
     client: TestClient,

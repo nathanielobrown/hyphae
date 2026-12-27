@@ -10,13 +10,23 @@ When a `user` record contains a string, its leading XML-like tag often determine
 
 - Count `<command-name>` and `<command-message>` as a turn. They mark a slash command, can appear in either order, and carry `<command-args>` beside them. The wrapper is the whole prompt: all 451 command turns in the canonical store hold the tags and nothing else, so a command turn's `prompt` says no more than its `command_name` and `command_args` do (scanned 2026-08-24)
 - Count `<teammate-message>` as a turn
-- Don't count `<task-notification>`, `<local-command-stdout>`, `<bash-input>`, or `<bash-stdout>`. Claude Code wrote these to itself
+- Count `<fork-boilerplate>` as a turn. It opens the assignment a fork was spawned with, and it sits in a text block beside the `tool_result` that answers the copied spawning call, so a rule that skips every record carrying a result loses the fork's task
+- Count a message that woke an idle thread: [a schedule coming due, a word from Claude Code itself, or a message to a session or a finished agent run](#open-a-turn-at-a-message-that-woke-a-thread). It arrives on an `isMeta` record, which otherwise never starts a turn
+- Count a `<task-notification>` whose record carries `turnOrigin: task_notification`, which Claude Code writes from 2.1.278 where a background task's notice woke an idle session. The work that follows answers the notice, not the prompt before it. An older notice carries nothing to say whether it woke the session, so it isn't counted
+- Don't count `[Request interrupted by user]` or `[Request interrupted by user for tool use]`. A person's stop leaves one where a prompt would sit. It ends the open turn and sets `Turn.interrupted`
+- Don't count `<local-command-stdout>`, `<bash-input>`, or `<bash-stdout>`. Claude Code wrote these to itself
 
-Counting every string-valued `user` record as a turn inflates the total several-fold. The mycelia corpus contains 2,157 `<task-notification>` records but 968 prompts ([trace-pipeline design](../plans/trace-pipeline/design.md)). The extractor crashes on an unregistered tag instead of guessing, because the next machine-written tag would silently inflate the count again.
+Counting every string-valued `user` record as a turn inflates the total several-fold. The mycelia corpus contains 2,157 `<task-notification>` records but 968 prompts ([trace-pipeline design](../plans/trace-pipeline/design.md)). The extractor counts a prompt with an unregistered tag as a turn, and reports the tag as [drift](store.md#an-extract-reports-what-it-could-not-read) so someone decides which it is. Where the record says a person typed it (`origin.kind` is `human`), the tag is their own markup and isn't drift.
 
 Tags can carry attributes, as in `<teammate-message teammate_id="team-lead" summary="…">`. Parse the name only to the first whitespace or `>`. Keep the full opening tag in `Turn.prompt` because it identifies the sender. The 132 corpus `<teammate-message>` records all occur in subagent transcripts from one mycelia session, so a census of main transcripts misses them (scanned 2026-08-07).
 
 *Evidence:* `tests/fixtures/spine/` contains both slash-command orderings at CC 2.1.221, `<bash-input>` and `<bash-stdout>` at CC 2.1.212, and `<teammate-message>` at CC 2.1.211.
+
+## End a turn at its last work
+
+`Turn.ended_at` is when the last reply, tool answer, compaction or interrupt of the turn was recorded. Take no other record's timestamp: Claude Code goes on writing between turns, so an `away_summary` written hours later, a `pr-link`, or the `No response requested.` a resume writes would each stretch a turn over time nobody worked. An `away_summary` alone stretched 626 turns on disk (scanned 2026-12-22).
+
+*Evidence:* `tests/extract/fixtures/interrupted/`, CC 2.1.346, contains a turn a notice opened, the interrupt that ended it, and the reply a resume wrote half an hour later.
 
 ## Attach slash-command output to the command turn
 
@@ -39,11 +49,28 @@ An `attachment` record whose `attachment.type` is `queued_command` carries a mes
 
 Don't place it by its timestamp. Where `attachment.timestamp` is present, the record's own timestamp repeats it, and both say when the message was queued rather than when the model read it. A message can wait out the rest of one turn and land in the next: 18 records in the canonical store fall on different turns under the two rules ([the mid-turn messages design](../plans/mid-turn-messages/design.md#decisions), scanned 2026-09-25). A coordinator's message omits `attachment.timestamp`, and its record timestamp is when it was delivered.
 
-Tell the sender by `origin.kind`, not `commandMode`. A peer's message is `prompt`-mode like the person's, and a coordinator's has no mode at all. Only a task's notice is told by its mode, `task-notification`, because it carries no `origin`. The extractor refuses a session holding an `origin.kind` it has not seen.
+Tell the sender by `origin.kind`, not `commandMode`. A peer's message is `prompt`-mode like the person's, and a coordinator's has no mode at all. Only a task's notice is told by its mode, `task-notification`, because it carries no `origin`. An `origin.kind` nobody has described is [drift](store.md#an-extract-reports-what-it-could-not-read), and the message gets no row.
 
-An agent run can also hear a mid-turn message as a `user` record flagged with `isMeta` and carrying an `origin`. Claude Code still writes this spelling beside the queued command: agent threads on disk carry it from 2.1.195 through 2.1.280 (scanned 2026-09-25). These records do not start a turn. The first line of content announces the sender (for example, `The coordinator sent a message while you were working:`), while `origin.kind` identifies them directly. The extractor parses these entries using the same rule as queued commands: it reads the sender from `origin.kind` and rejects the session if the opening line names someone else. Valid lead lines are defined in `src/hyphae/extract/parse.py:_MID_TURN_LEADS`, and encountering any other lead line causes the extractor to refuse the session. For tasks, the text begins at the first `<task-notification>` tag, matching the structure of a queued notice, so a message carrying several notices keeps them all: 28 of the 371 recorded task notices do (scanned 2026-09-25). For any other sender, the text includes everything below the lead line, preserving the advice Claude Code inserts underneath it. By contrast, a peer message sent to an idle session opens with `Another Claude session sent a message:` instead; because no active turn was running to receive it, it is not an interjection. Task notices in `main` are likewise not interjections because they arrive while the session is idle, appearing as `user` records without `isMeta`. A scan on 2026-09-25 showed 1,068 mid-turn records, 32 idle records, and 3,578 `main` task notices in the canonical store.
+*Evidence:* `tests/fixtures/interjection/`, CC 2.1.220, contains a notice before the first prompt and a message the person typed mid-turn; CC 2.1.259 contains a coordinator's message without `attachment.timestamp`; CC 2.1.267 contains a notice queued during one turn and filed under the next.
 
-*Evidence:* `tests/fixtures/interjection/`, CC 2.1.220, contains a notice before the first prompt and a message the person typed mid-turn; CC 2.1.259 contains a coordinator's message without `attachment.timestamp`; CC 2.1.267 contains a notice queued during one turn and filed under the next; CC 2.1.221 contains a run and the run it spawned hearing every sender as `user` records, two task notices in one message, and a peer's message to idle `main`.
+## Open a turn at a message that woke a thread
+
+An `isMeta` record opens a turn when it carries `origin` or `turnOrigin`. Without either, it is context Claude Code injected into a turn already running.
+
+- `turnOrigin` appears on `main` only and says what woke it: `scheduled`, `system`, or `peer`
+- `origin.kind` says who wrote to the thread: `coordinator`, `peer`, `human`, or `task-notification`. In an agent run's thread it is the only mark, and `Turn.origin` is read from it
+
+Don't believe the lead line. A message to an agent run opens on a line such as `The coordinator sent a message while you were working:`, but the run was not working. None of the 1,105 in the canonical store's agent runs follows a tool result or arrives with a tool call pending: each follows a reply that ended the run's work, an interrupt, or an error, with a median wait of 12 minutes before a coordinator's message (scanned 2026-12-22). One newer message on disk does follow a tool result, where the run had been stopped and was started again. A message sent while a run really is working is a [queued command](#file-a-mid-turn-message-by-where-it-sits).
+
+`Turn.prompt` leaves out the lead line, because `Turn.origin` says the same. A task's prompt starts at its first `<task-notification>` tag, below Claude Code's preamble, and keeps every notice the message batches. Any other prompt keeps the advice Claude Code writes under the message. Where the lead line is unknown or names a different sender than `origin.kind`, the message still opens a turn, whole, and is reported as [drift](store.md#an-extract-reports-what-it-could-not-read). The known lines are in `src/hyphae/extract/prompts.py:_LEADS`.
+
+*Evidence:* `tests/fixtures/interjection/`, CC 2.1.221, contains a run each sender woke, two task notices in one message, and a peer's message to idle `main`; `tests/extract/fixtures/wakeups/` contains a schedule, a word from Claude Code, and a peer's message, each waking `main`.
+
+## Start a reply when its request was sent
+
+From CC 2.1.303 an `api-request` record is written as each request goes out, and the reply names it in `requestRef`. Its timestamp is the reply's start. Without one, start the reply at the record it answers. That counts any wait before the request as the model's.
+
+*Evidence:* `tests/extract/fixtures/interrupted/`, CC 2.1.346, contains a reply and the request it answers.
 
 ## Start parallel local calls at the batch's first timestamp
 
@@ -51,9 +78,11 @@ One assistant message can issue several local tool calls at once. Claude Code us
 
 Start every call in such a batch at the earliest record timestamp and set `ToolCall.duration_synthetic` to show that the start was assigned rather than measured. A lone call keeps its own timestamp and sets the flag to false.
 
+From CC 2.1.355 the main thread also carries a `call-started` record, written as each tool begins. Where one names the call, its timestamp is the start and nothing is assigned.
+
 Define the batch by records, not calls. One record can contain several `tool_use` blocks; those calls were issued together and keep their shared, measured record timestamp. Counting blocks would mark that real start as synthetic.
 
-*Evidence:* `tests/fixtures/spine/`, CC 2.1.221, contains three calls under `msg_011CdmMjFXDofyYSMxYtXa5n`; `tests/fixtures/parallel_tools/`, CC 2.1.211, contains one message of each shape.
+*Evidence:* `tests/fixtures/spine/`, CC 2.1.221, contains three calls under `msg_011CdmMjFXDofyYSMxYtXa5n`; `tests/fixtures/parallel_tools/`, CC 2.1.211, contains one message of each shape; `tests/fixtures/model_calls/`, CC 2.1.355, contains the `call-started` records.
 
 ## Time a server-side call from its own record
 
@@ -75,13 +104,15 @@ No recorded duplicate pair changes `message.content`. Such a change would mean t
 
 Every `system` / `compact_boundary` record has a corresponding `user` record with `isCompactSummary`. The mycelia corpus contains 1,026 of each, with matching counts in every file (CC 2.1.191–2.1.221; scanned 2026-08-07).
 
+One request to a model writes each summary, and no transcript records it. From CC 2.1.348 Claude Code writes that request to [a file of its own](session-layout.md), and the extractor puts its model, tokens and cost on the compaction. An older compaction has none of them, which means the cost is unknown rather than zero.
+
 Subagents compact much more often than main threads. Attribute a compaction to the file that reached the limit, not to the session as a whole.
 
 *Evidence:* `tests/fixtures/compaction/`, CC 2.1.198, contains one `auto` and one `manual` boundary, each with its summary.
 
 ## Preserve both cache-creation totals
 
-The total and the split disagree in 53 of about 290,000 mycelia assistant records, as [the `cache_creation` rows](schema.md#api-replies-models-and-tokens) record. The extractor stores the total as `cache_creation_tokens` and the split as `cache_5m_tokens` and `cache_1h_tokens`. Cost uses the split when present, so those 53 calls use a value that the total does not confirm.
+The total and the split disagree in 53 of about 290,000 mycelia assistant records, as [the `cache_creation` rows](schema-api.md#replies-models-and-tokens) record. The extractor stores the total as `cache_creation_tokens` and the split as `cache_5m_tokens` and `cache_1h_tokens`. Cost uses the split when present, so those 53 calls use a value that the total does not confirm.
 
 ## Split records only on newline characters
 

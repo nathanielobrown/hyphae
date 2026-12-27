@@ -19,17 +19,20 @@ import pytest
 from pydantic import BaseModel
 
 from hyphae import extract
+from hyphae.extract.drift import DriftLog
 from hyphae.extract.records import (
+    assistant,
     attachments,
     base,
     blocks,
     bookkeeping,
-    conversation,
     evidence,
     field_tables,
     messages,
+    model_calls,
     shapes,
     system,
+    user,
 )
 from hyphae.extract.records.registry import (
     ArchiveRecordType,
@@ -38,7 +41,6 @@ from hyphae.extract.records.registry import (
     ResultBlock,
     SystemSubtype,
 )
-from hyphae.extract.records.unknown import Unknowns
 from hyphae.extract.transcript import read_lines
 from tests.conftest import FIXTURES, corpus_transcripts
 
@@ -52,6 +54,10 @@ ZOO = "tests/fixtures/registry_zoo/"
 SPINE = "tests/fixtures/spine/"
 # The session whose attachments hold mid-turn messages beside another attachment kind.
 INTERJECTION = "tests/fixtures/interjection/"
+# The session holding the request a compaction made, which is an attachment of a kind of its own.
+MODEL_CALLS = "tests/fixtures/model_calls/"
+# Every documented field, the agent meta's beside the records', since one rule holds for both.
+EVERY_FIELD = (*field_tables.documentation(), *field_tables.sidecar())
 
 
 class _Missing:
@@ -62,8 +68,9 @@ MISSING = _Missing()
 
 
 def fixture_records(fixture: str) -> Iterator[dict[str, Any]]:
-    """Every record of every transcript under one fixture directory, in file order."""
-    for path in sorted((REPO / fixture).rglob("*.jsonl")):
+    """Every record of every file of records under one fixture directory, in file order."""
+    transcripts = [*(REPO / fixture).rglob("*.jsonl"), *(REPO / fixture).rglob("*.jsonl.record")]
+    for path in sorted(transcripts):
         for line in path.read_text().split("\n"):
             if line.strip():
                 yield json.loads(line)
@@ -71,6 +78,17 @@ def fixture_records(fixture: str) -> Iterator[dict[str, Any]]:
 
 def zoo_records() -> list[dict[str, Any]]:
     return list(fixture_records(ZOO))
+
+
+def carriers_in(fixture: str, doc: field_tables.Documentation) -> list[dict[str, Any]]:
+    """Everything under one fixture directory that could show a documented field.
+
+    A row with no carriers is a field of the `.meta.json` beside an agent run's transcript, which
+    is one object rather than a file of records.
+    """
+    if not doc.carriers:
+        return [json.loads(p.read_text()) for p in sorted((REPO / fixture).rglob("*.meta.json"))]
+    return [r for r in fixture_records(fixture) if any(carries(r, m) for m in doc.carriers)]
 
 
 def model_of(record: dict[str, Any]) -> type[base.Record]:
@@ -108,6 +126,10 @@ def resolve(value: Any, steps: tuple[evidence.Step, ...]) -> Iterator[Any]:
                 yield from resolve(item, rest)
     elif isinstance(value, dict) and step in value:
         yield from resolve(value[step], rest)
+    elif isinstance(value, list):
+        # A list of plain models is addressed as the one it holds, the way the tables name it.
+        for item in value:
+            yield from resolve(item, steps)
 
 
 @pytest.mark.parametrize("record", zoo_records(), ids=lambda r: r.get("subtype") or r["type"])
@@ -254,16 +276,20 @@ def described_models() -> Iterator[type[evidence.Described]]:
 
 def test_an_opaque_model_declares_only_the_fields_a_reader_opens() -> None:
     # The other half of opacity: because the walk stops, a field written here is never checked
-    # against a recording by the corpus leaf, so the two the readers open are the two that may be
-    # here. `toolUseResult` carries around 39 keys across the fixtures; the model claims two, and
-    # the citation leaves above prove both against the fixture each names.
-    assert set(messages.ToolUseResult.model_fields) == {"persistedOutputPath", "runId"}
+    # against a recording by the corpus leaf, so the ones the readers open are the ones that may
+    # be here. `toolUseResult` carries around 39 keys across the fixtures; the model claims three,
+    # and the citation leaves above prove each against the fixture it names.
+    assert set(messages.ToolUseResult.model_fields) == {
+        "persistedOutputPath",
+        "runId",
+        "hiddenRunFailure",
+    }
 
 
 @pytest.mark.parametrize(
     ("model", "field"),
     [
-        (conversation.UserRecord, "thinkingMetadata"),
+        (user.UserRecord, "thinkingMetadata"),
         (system.CompactMetadata, "preservedSegment"),
         (messages.AssistantMessage, "stop_details"),
         (messages.AssistantMessage, "context_management"),
@@ -286,21 +312,22 @@ def test_a_field_claude_code_adds_later_rides_along() -> None:
     # record *types* are closed-world. An unknown key validates and is kept, rather than raising.
     recorded = next(r for r in fixture_records(SPINE) if r["type"] == "assistant")
 
-    parsed = conversation.AssistantRecord.model_validate(recorded | {"whateverIsNext": 7})
+    parsed = assistant.AssistantRecord.model_validate(recorded | {"whateverIsNext": 7})
 
     assert parsed.model_extra is not None
     assert parsed.model_extra["whateverIsNext"] == 7
 
 
-def test_a_queued_command_is_modelled_and_every_other_attachment_kind_rides_as_a_dict() -> None:
-    # An `attachment` record holds one of dozens of kinds, and only a mid-turn message is read,
-    # so the `attachment` field dispatches on its kind: a `queued_command` validates into its
-    # model and anything else stays the dict it was recorded as. The interjection sessions hold
-    # queued commands beside an `output_style`, and the zoo holds a `deferred_tools_delta`. The
-    # pairs are a set, so a queued command that slipped into the dict arm is a pair of its own.
+def test_the_attachment_kinds_a_reader_opens_are_modelled_and_the_rest_ride_as_dicts() -> None:
+    # An `attachment` record holds one of dozens of kinds, and two are read: a mid-turn message and
+    # one half of a request a compaction made. So the `attachment` field dispatches on its kind,
+    # and anything but those two stays the dict it was recorded as. The interjection sessions hold
+    # queued commands beside an `output_style`, the zoo holds a `deferred_tools_delta`, and the
+    # model-calls session holds both halves of a request. The pairs are a set, so a queued command
+    # that slipped into the dict arm is a pair of its own.
     recorded = [
         r
-        for r in [*fixture_records(INTERJECTION), *zoo_records()]
+        for r in [*fixture_records(INTERJECTION), *fixture_records(MODEL_CALLS), *zoo_records()]
         if r["type"] == RecordType.ATTACHMENT
     ]
 
@@ -312,6 +339,7 @@ def test_a_queued_command_is_modelled_and_every_other_attachment_kind_rides_as_a
 
     assert set(arms) == {
         ("queued_command", attachments.QueuedCommand),
+        ("model_call", model_calls.ModelCall),
         ("output_style", dict),
         ("deferred_tools_delta", dict),
     }
@@ -332,7 +360,7 @@ def test_a_prompt_and_a_queued_command_say_who_sent_them_through_one_model() -> 
     # A sender is one idea wherever Claude Code writes it: on the `user` record that opens a turn
     # and on the queued command that arrives inside one. One model means one set of rows in
     # `docs/schema.md` and one reading of `kind` for both.
-    assert conversation.UserRecord.model_fields["origin"].annotation == (attachments.Origin | None)
+    assert user.UserRecord.model_fields["origin"].annotation == (attachments.Origin | None)
     assert attachments.QueuedCommand.model_fields["origin"].annotation == (
         attachments.Origin | None
     )
@@ -342,7 +370,7 @@ def test_a_shared_field_is_declared_on_one_mixin() -> None:
     # Shared fields live once, on the mixin that says which records carry them: `uuid` belongs to
     # every conversation record, so no record model may redeclare it...
     assert "uuid" in base.Identified.__annotations__
-    for model in (conversation.UserRecord, conversation.AssistantRecord, system.SystemRecord):
+    for model in (user.UserRecord, assistant.AssistantRecord, system.SystemRecord):
         assert "uuid" not in model.__annotations__
         assert "uuid" in model.model_fields
     # ...and the row the generator derives from that inheritance names every record that has one.
@@ -361,7 +389,7 @@ def test_a_record_type_with_no_uuid_does_not_inherit_one() -> None:
 def test_every_documented_field_carries_its_meaning_and_its_evidence() -> None:
     # The rule `docs/schema.md` states in prose — every claim names a recording — as a property
     # of the models themselves, so the generator has nothing to fill a blank cell with.
-    for doc in field_tables.documentation():
+    for doc in EVERY_FIELD:
         assert doc.meaning, f"{doc.path} says nothing"
         assert doc.evidence, f"{doc.path} cites nothing"
 
@@ -395,7 +423,7 @@ def test_a_field_inside_a_block_is_named_from_the_block() -> None:
 def test_every_cited_fixture_exists() -> None:
     # A citation to a fixture that was deleted or renamed is worse than no citation: it reads as
     # verified and is not.
-    for doc in field_tables.documentation():
+    for doc in EVERY_FIELD:
         for cite in doc.evidence:
             if cite.fixture:
                 assert (REPO / cite.fixture).is_dir(), (
@@ -403,7 +431,7 @@ def test_every_cited_fixture_exists() -> None:
                 )
 
 
-@pytest.mark.parametrize("doc", field_tables.documentation(), ids=lambda doc: doc.path)
+@pytest.mark.parametrize("doc", EVERY_FIELD, ids=lambda doc: doc.path)
 def test_every_citation_shows_the_field_in_the_fixture_it_names(
     doc: field_tables.Documentation,
 ) -> None:
@@ -414,7 +442,7 @@ def test_every_citation_shows_the_field_in_the_fixture_it_names(
     for cite in doc.evidence:
         if not cite.fixture:
             continue
-        kin = [r for r in fixture_records(cite.fixture) if any(carries(r, m) for m in doc.carriers)]
+        kin = carriers_in(cite.fixture, doc)
         assert kin, f"{doc.path} cites {cite.fixture}, which holds no record that could carry it"
         shown = [r for r in kin if next(resolve(r, doc.locate), MISSING) is not MISSING]
         if cite.absent:
@@ -442,7 +470,8 @@ def test_every_block_model_validates_a_recorded_block(block: type[blocks.Kinded]
     # Blocks are not records, so the registry test above cannot reach them: they are validated
     # here, against every block of their kind in every fixture — both lists, a message's own and
     # a block-form `tool_result`'s. A kind a fixture cannot hold has to say so in its citation:
-    # `image` is the one, because a redacted excerpt carrying one would carry the picture whole.
+    # `image` and `document` are the two, because a redacted excerpt of either would carry the
+    # picture or the file whole.
     found = [
         item
         for record in every_record()
@@ -491,16 +520,15 @@ def test_no_recorded_record_carries_a_field_the_models_do_not_declare() -> None:
     # The failure message is the list of fields still to write, which is how the declarations were
     # found in the first place. Where the walk stops — a tool's own report, an archived kind, an
     # object nobody has opened — is the boundary of what the models claim at all.
-    unknowns = Unknowns(strict=False)
+    drift = DriftLog(strict=False)
     for transcript in corpus_transcripts():
         # Through `read_lines`, which is where validation and the walk now live, so the corpus
         # is exactly the lines the extractor keeps and reads them exactly as it does.
-        read_lines(transcript, transcript.stem, unknowns)
+        read_lines(transcript, transcript.stem, drift)
 
-    assert unknowns.fields.report() == ""
     # And the kind above the fields: every record of the corpus resolved to a model or to the
     # archive, so none of the fixtures is being read through a kind nobody registered.
-    assert unknowns.kinds.report() == ""
+    assert drift.report() == ""
 
 
 def test_the_content_blocks_a_message_can_hold_are_the_ones_it_lists() -> None:
@@ -513,8 +541,8 @@ def test_the_content_blocks_a_message_can_hold_are_the_ones_it_lists() -> None:
             for member in field_tables.members(message.model_fields["content"].annotation)
         }
         for model, message in (
-            (conversation.UserRecord, messages.UserMessage),
-            (conversation.AssistantRecord, messages.AssistantMessage),
+            (user.UserRecord, messages.UserMessage),
+            (assistant.AssistantRecord, messages.AssistantMessage),
         )
     }
     # A block-form `tool_result` holds its own list, dispatched by the same rule, so the parts
@@ -574,11 +602,8 @@ def test_every_recorded_block_parses_as_the_model_its_kind_names() -> None:
 
 
 # Any `record["field"]` read, which is how a dict comes back into a reader. A `Literal["all"]`
-# annotation has the same shape and reads nothing.
-DICT_READ = re.compile(r'(?<!Literal)\["[a-zA-Z_]+"\]')
-# The one the design keeps: `agent_runs.py` opens the `agent-<id>.meta.json` sidecar, a file
-# Claude Code writes beside a transcript and no record model describes.
-SIDECAR_READ = re.compile(r'\bmeta\["[a-zA-Z_]+"\]')
+# annotation has the same shape and reads nothing, and a pydantic fault is not a record.
+DICT_READ = re.compile(r'(?<!Literal)(?<!fault)\["[a-zA-Z_]+"\]')
 
 
 def test_no_extractor_reads_a_record_as_a_dict() -> None:
@@ -589,7 +614,7 @@ def test_no_extractor_reads_a_record_as_a_dict() -> None:
     # change was underway and a pin on one file follows them nowhere.
     package = Path(extract.__file__).parent
     reads = {
-        str(path.relative_to(package)): DICT_READ.findall(SIDECAR_READ.sub("", path.read_text()))
+        str(path.relative_to(package)): DICT_READ.findall(path.read_text())
         for path in sorted(package.rglob("*.py"))
     }
     assert {module: found for module, found in reads.items() if found} == {}

@@ -107,3 +107,26 @@ def test_a_statement_calling_tagged_is_told_to_install_the_macros() -> None:
     """
     assert macros.needed_by("SELECT * FROM tagged($key, $value)") == macros.SETUP
     assert "tagged(" in macros.SETUP
+
+
+def test_notice_summary_answers_the_sentence_inside_a_tasks_notice(
+    installed: duckdb.DuckDBPyConnection,
+) -> None:
+    """A notice is named by the summary Claude Code wrote into it, and nothing else is."""
+    # Synthetic, in the recorded shape: `extract/fixtures/interrupted/` holds a real one.
+    opened, summary = "<task-notification>\n<task-id>a1</task-id>\n", "<summary>{}</summary>\n"
+    cases = {
+        opened + summary.format('Agent "audit" finished'): 'Agent "audit" finished',
+        # A message can batch several notices, and the first one names it.
+        (opened + summary.format("first")) + (opened + summary.format("second")): "first",
+        # A summary can run over a line.
+        opened + summary.format("two\nlines"): "two\nlines",
+        # With nothing to say, a title falls through to the prompt...
+        opened + summary.format(" "): None,
+        opened: None,
+        # ...as it does for a prompt that only talks about notices.
+        "why no " + opened + summary.format("quoted"): None,
+    }
+    for prompt, expected in cases.items():
+        answer = installed.execute("SELECT notice_summary($p)", {"p": prompt}).fetchone()
+        assert answer == (expected,), prompt

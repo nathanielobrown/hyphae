@@ -201,7 +201,7 @@
   },
   {
     "route": "/fragment/description/session/{session_id}/thread/{source}/turn/{turn_id}",
-    "url": "/fragment/description/session/4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b/thread/main/turn/8cdceb31-385c-42d4-9dae-137958b09b88",
+    "url": "/fragment/description/session/4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b/thread/main/turn/818588ad-3849-48fe-a546-573163768e04",
     "title": "What a pass wrote about a turn",
     "group": "Enrichment fetches",
     "note": "At an item the fixture pass described, so this answers a value and not a 404.",
@@ -209,7 +209,7 @@
   },
   {
     "route": "/fragment/friction/session/{session_id}/thread/{source}/turn/{turn_id}",
-    "url": "/fragment/friction/session/4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b/thread/main/turn/8cdceb31-385c-42d4-9dae-137958b09b88",
+    "url": "/fragment/friction/session/4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b/thread/main/turn/818588ad-3849-48fe-a546-573163768e04",
     "title": "The friction a pass saw in a turn",
     "group": "Enrichment fetches",
     "note": "At an item the fixture pass described, so this answers a value and not a 404.",
@@ -217,7 +217,7 @@
   },
   {
     "route": "/fragment/description/session/{session_id}/run/{run_id}",
-    "url": "/fragment/description/session/4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b/run/ac461ef46b4bb8e32",
+    "url": "/fragment/description/session/1de7cf38-b28a-4c7d-9a6d-66ebe002cfa9/run/a003de2a5c1985f71",
     "title": "What a pass wrote about an agent run",
     "group": "Enrichment fetches",
     "note": "At an item the fixture pass described, so this answers a value and not a 404.",
@@ -225,7 +225,7 @@
   },
   {
     "route": "/fragment/friction/session/{session_id}/run/{run_id}",
-    "url": "/fragment/friction/session/4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b/run/ac461ef46b4bb8e32",
+    "url": "/fragment/friction/session/1de7cf38-b28a-4c7d-9a6d-66ebe002cfa9/run/a003de2a5c1985f71",
     "title": "The friction a pass saw in an agent run",
     "group": "Enrichment fetches",
     "note": "At an item the fixture pass described, so this answers a value and not a 404.",
@@ -233,7 +233,7 @@
   },
   {
     "route": "/fragment/description/session/{session_id}",
-    "url": "/fragment/description/session/1de7cf38-b28a-4c7d-9a6d-66ebe002cfa9",
+    "url": "/fragment/description/session/4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b",
     "title": "What a pass wrote about a session",
     "group": "Enrichment fetches",
     "note": "At an item the fixture pass described, so this answers a value and not a 404.",
@@ -241,7 +241,7 @@
   },
   {
     "route": "/fragment/friction/session/{session_id}",
-    "url": "/fragment/friction/session/1de7cf38-b28a-4c7d-9a6d-66ebe002cfa9",
+    "url": "/fragment/friction/session/4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b",
     "title": "The friction a pass saw in a session",
     "group": "Enrichment fetches",
     "note": "At an item the fixture pass described, so this answers a value and not a 404.",

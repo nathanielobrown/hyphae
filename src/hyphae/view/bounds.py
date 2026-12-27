@@ -182,8 +182,8 @@ HIGHLIGHT_CHARS = 256_000
 # gone. The markup a reader gets is the same one — what left the row is whitespace
 # (`src/hyphae/view/pages/node/markup/nav_tree.py`).
 # Up 25 B from 1,703 for the mark a cost carries when a call ran on a model `pricing.MODELS`
-# lacks: the row always drew it, but no fixture answered in such a model until
-# `interjection/af7e1907`, so no sweep had weighed it.
+# lacks: the row always drew it, but no sweep had weighed it. The sweep plants such calls, since
+# a fixture's model always has a price.
 NAV_TREE_ROW_BYTES = 1728
 
 

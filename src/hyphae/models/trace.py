@@ -41,14 +41,43 @@ class Session:
     started_at: datetime | None
     ended_at: datetime | None
     # Time Claude Code reported working, summed over `system/turn_duration` records. Well
-    # below `ended_at - started_at`, which includes every gap the user spent away.
-    active_ms: int
+    # below `ended_at - started_at`, which includes every gap the user spent away. None for a
+    # session holding no such record, which is most of them.
+    active_ms: int | None
     transcript_path: str
     # What the session is called, from the last `custom-title` record, or the last `ai-title`
     # when the user never renamed it. None when the session was never titled.
     title: str | None
     # The persona name the session ran under, from the last `agent-name` record.
     agent_name: str | None
+    # The session this one carries on from and how it came from it: "clear", "resume", "fork"
+    # or "background". Both None for a session that began fresh, and for any
+    # recorded before Claude Code 2.1.280, which wrote down neither.
+    continues_session_id: str | None
+    continues_via: str | None
+    # USD, by Claude Code's own count, from the last `cost-state` record. It includes requests no
+    # transcript holds, so it runs above the cost of the session's rows. None for a
+    # session that never wrote one, which is every session before 2.1.215.
+    reported_cost_usd: float | None
+
+
+class TurnOrigin(StrEnum):
+    """What started a turn, in Claude Code's own words."""
+
+    # Someone at the keyboard.
+    HUMAN = "human"
+    # A background task finishing.
+    TASK_NOTIFICATION = "task_notification"
+    # A program driving Claude Code through the SDK or `claude -p`.
+    SDK = "sdk"
+    # Another session's message to a thread that was idle.
+    PEER = "peer"
+    # The agent that spawned a run, writing to it after it had finished.
+    COORDINATOR = "coordinator"
+    # A scheduled task coming due.
+    SCHEDULED = "scheduled"
+    # Claude Code itself.
+    SYSTEM = "system"
 
 
 @dataclass(frozen=True)
@@ -66,9 +95,15 @@ class Turn:
     # Both None unless the prompt was a slash command, e.g. "/model" and its arguments.
     command_name: str | None
     command_args: str | None
+    # None on the turn an agent run was spawned with, whose spawning call says more, and in a
+    # session older than the field.
+    origin: TurnOrigin | None
     started_at: datetime
-    # The latest timestamp among the records this turn drove.
+    # When the last of its work was recorded: a reply, a tool's answer, a compaction or the
+    # interrupt that stopped it. Not the start of the wait that followed.
     ended_at: datetime
+    # The person stopped the model before it had finished.
+    interrupted: bool
     # This transcript is a fork replaying a turn another one opened. The row stays — the
     # fork's file recorded it — but every rollup counts it under the first transcript to
     # hold it.
@@ -101,9 +136,10 @@ class ApiCall:
     # The skill that was driving when the call was made, e.g. "night-run".
     attribution_skill: str | None
     request_id: str | None
-    # When the record this call answers was written. Falls back to the call's own first
-    # chunk when that record is not in this transcript — true after a compaction, and for
-    # a by-reference fork's opening call.
+    # When the request was sent, where Claude Code recorded it (2.1.303 on). Otherwise when the
+    # record this call answers was written, or the call's own first chunk where that record is
+    # not in this transcript — true after a compaction, and for a by-reference fork's opening
+    # call.
     started_at: datetime
     ended_at: datetime
     input_tokens: int
@@ -118,9 +154,13 @@ class ApiCall:
     # interleaving is lost; `raw_records` keeps it.
     text: str
     thinking: str
-    # USD, from our own price table (`pricing.py`) — not from the transcript, which
-    # records no cost. None when the table does not price `model`, which is a gap in our
-    # list to fill, not a schema change.
+    # How much of `output_tokens` went on thinking, and how long that took. A share of the
+    # total, never an addition to it. None when the reply did not say.
+    thinking_tokens: int | None
+    thinking_ms: int | None
+    # USD, from our own price table (`pricing.py`) — the transcript records no cost per call,
+    # only a total per session (`Session.reported_cost_usd`). None when the table does not
+    # price `model`, which is a gap in our list to fill, not a schema change.
     cost_usd: float | None
     # A placeholder reply Claude Code wrote itself rather than a model response. It reports
     # zero tokens and costs nothing, so counting it as a call inflates call counts.
@@ -148,9 +188,9 @@ class ToolCall:
     server_side: bool
     # The tool's arguments, as recorded, serialised back to JSON.
     input: str
-    # The result flattened to text: the block's string, or its text blocks joined. Images
-    # and tool references contribute nothing. None while the call is incomplete, and the
-    # short on-disk preview when `offload_file` names the full output.
+    # The result flattened to text: the block's string, or its text blocks joined, with
+    # `[image]` or `[document]` where it returned one. A tool reference adds nothing. None while
+    # the call is incomplete, and the short preview when `offload_file` names the full output.
     result: str | None
     # The `tool-results/` file holding the full output, when Claude Code moved it out of
     # the transcript. Its content is in `OffloadFile`.
@@ -163,8 +203,21 @@ class ToolCall:
     ended_at: datetime | None
     # The start is shared with the rest of its batch rather than measured: one message
     # issuing several calls writes their records in execution order, not issue order, so
-    # `ended_at - started_at` reads longer than the tool ran.
+    # `ended_at - started_at` reads longer than the tool ran. False for a call whose start
+    # Claude Code recorded, whatever its batch.
     duration_synthetic: bool
+    # Who allowed or refused the call: "config" for the session's own rules, "user_temporary"
+    # for a person asked at the time. And what settled it: "mode", "classifier", "hook". Both
+    # None before Claude Code 2.1.303, which recorded neither.
+    permission_source: str | None
+    permission_reason: str | None
+    # Why the call was refused, e.g. "automode-blocked", "permission-rule", "user-rejected".
+    # None for a call that ran; `is_error` alone cannot tell a refusal from a failure.
+    denial_kind: str | None
+    # The command failed inside a call that reported success, so `is_error` is False: "tests" for
+    # a failing test run, "other". None when Claude Code noticed none, or did not look: it began
+    # to in 2.1.334.
+    hidden_failure: str | None
     # A fork's copy of a call another transcript made. See `Turn.replayed`.
     replayed: bool
 
@@ -191,7 +244,8 @@ class AgentRun:
     agent_type: str
     # The one-line brief the spawning call gave the run. Absent on some runs.
     brief: str | None
-    # The model alias the caller asked for, e.g. "opus". Absent when the caller named none.
+    # The model alias the caller asked for, e.g. "opus". None when the caller named none, even
+    # where the meta says which one the run got.
     model: str | None
     # The `wf_<id>` fan-out this run belonged to, from the directory it sits in.
     workflow_id: str | None
@@ -204,6 +258,10 @@ class AgentRun:
     # The record a by-reference fork picked up from, in the session its transcript names.
     # None for every other run, including a fork that copied the history instead.
     fork_context_uuid: str | None
+    # The caller carried on without waiting for the run. None when the meta does not say.
+    background: bool | None
+    # The person stopped the run before it finished.
+    stopped_by_user: bool
     # The run's own work: its first record that no earlier transcript already held, and the
     # last record of its transcript. `started_at` is None when the run copied everything it
     # holds; `ended_at` when the transcript carries no timestamps at all.
@@ -253,6 +311,19 @@ class Compaction:
     pre_tokens: int
     post_tokens: int
     duration_ms: int
+    # The request that wrote the summary, which is billed like any api call and is not one: no
+    # transcript holds it. Claude Code recorded it only from 2.1.348, so None throughout means
+    # the money was spent and nobody wrote down how much.
+    model: str | None
+    request_id: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    cache_read_tokens: int | None
+    cache_creation_tokens: int | None
+    cache_5m_tokens: int | None
+    cache_1h_tokens: int | None
+    # USD. Also None when the price table lacks `model`. See `ApiCall.cost_usd`.
+    cost_usd: float | None
     # This transcript is a fork replaying a compaction its parent recorded. The row stays --
     # the fork's file holds it -- but every rollup counts it under the first transcript to
     # hold it.
@@ -333,7 +404,8 @@ class RawRecord:
     """
 
     session_id: str
-    # "main", a subagent's agentId, or "wf_<id>/journal".
+    # "main", a subagent's agentId, "wf_<id>/journal", or "model-calls" for the requests a
+    # compaction made outside every thread.
     source: str
     # 1-based line number in the file this record came from.
     line_no: int

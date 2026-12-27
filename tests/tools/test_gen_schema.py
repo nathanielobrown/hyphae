@@ -31,9 +31,11 @@ def inventory() -> list[dict[str, Any]]:
 
 
 def printed() -> dict[str, tuple[str, ...]]:
-    """Every generated row, by the field name in its first cell, over all four tables."""
+    """Every generated record field, by the name in its first cell, over all the tables that
+    lay one out. The agent meta's table is not one: it reuses record names for other fields.
+    """
     rows = {}
-    for section in SECTIONS:
+    for section in gen_schema.SECTIONS:
         for row in cells(gen_schema.generate(section)):
             rows[row[0].strip("`")] = row
     return rows

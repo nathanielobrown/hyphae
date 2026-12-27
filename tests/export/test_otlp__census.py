@@ -176,7 +176,13 @@ def test_the_compaction_term_and_the_store_agree_on_a_fork_copy(
     # ...then the census counts the live one and drops the copy, because that is what a send
     # does...
     counts = census(traces(counted))
-    assert counts.compactions == scalar(counted, "SELECT count(*) FROM live_compactions")
+    live = scalar(
+        counted,
+        "SELECT count(*) FROM live_compactions JOIN sessions ON sessions.id = session_id"
+        " WHERE project_dir = ?",
+        [MYCELIA],
+    )
+    assert counts.compactions == live
     # ...and the fork's copy is what each of them left out.
     assert (
         scalar(

@@ -219,9 +219,18 @@ def _size(text: str) -> str:
     return json.dumps(sized(len(lines_of(text)), tokens.count(text)))
 
 
+def _status(call: ToolCall) -> tuple[tuple[str, str], ...]:
+    """Whether the call failed or was never allowed to run, which its output alone can blur."""
+    if call.denial_kind is not None:
+        return (("status", f"refused: {call.denial_kind}"),)
+    if call.hidden_failure is not None:
+        return (("status", f"exited clean, but failed: {call.hidden_failure}"),)
+    return (("status", "error"),) if call.is_error else ()
+
+
 def _default_output(exchange: Exchange) -> Pieces:
     text = _text(exchange)
-    status = (("status", "error"),) if exchange.call.is_error else ()
+    status = _status(exchange.call)
     if exchange.outputs is Outputs.COUNTS:
         return Pieces(status, counts(text, exchange.handle))
     body = _head_tail(exchange, text, exchange.handle)
@@ -247,7 +256,7 @@ def _error_keep(exchange: Exchange) -> Pieces | None:
         line_chars=caps.line_chars,
         handle=exchange.handle,
     )
-    return Pieces((("status", "error"),), body)
+    return Pieces(_status(exchange.call), body)
 
 
 def _repeats(exchange: Exchange) -> Pieces | None:
