@@ -1,6 +1,7 @@
 import { test as archived } from "@chromatic-com/playwright";
 import { expect, test } from "@playwright/test";
-import { fullPages, SCENARIOS } from "./scenarios";
+import { fullPages, SCENARIOS, scenario } from "./scenarios";
+import { settled } from "./settled";
 import { watch } from "./watch";
 
 /**
@@ -31,25 +32,42 @@ test("the route file carries full pages for the sweep to visit", () => {
   expect(fullPages.length).toBeLessThan(SCENARIOS.length);
 });
 
+test("a page is settled only once the fetch it makes on load has landed", async ({ page }) => {
+  // If the server is slow to answer the record that arrives open...
+  await page.route("**/fragment/record/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+  await page.goto(scenario("/session/{session_id}/thread/{source}/records").url);
+  await expect(page.locator("main")).toBeVisible();
+  // ...when the page is waited for the way the sweep waits...
+  await settled(page);
+  // ...then the record is already there, read once and with no wait of its own.
+  expect(await page.locator("details[open] > .value").innerText()).toContain('"type"');
+});
+
 archived.describe("every full page loads with nothing in the console", () => {
-  for (const scenario of fullPages) {
+  for (const pinned of fullPages) {
     // Named by the scenario's title, which is the gallery's link text and the name Chromatic
     // files the page's snapshot under.
-    archived(scenario.title, async ({ page }) => {
+    archived(pinned.title, async ({ page }) => {
       // If everything the page complains about is collected as it loads...
       const problems = await watch(page);
 
       // ...when the page is opened at its own URL...
-      const response = await page.goto(scenario.url);
-      expect(response?.status(), `${scenario.url} did not answer`).toBe(200);
+      const response = await page.goto(pinned.url);
+      expect(response?.status(), `${pinned.url} did not answer`).toBe(200);
       // ...and waited for by selector, which says what it is waiting for. `waitForFunction`
       // does resolve under this CSP in this runner, whatever the Python harness found
       // (`.claude/rules/viewer-ui.md`) — it just names a condition rather than a thing.
       await expect(page.locator("main")).toBeVisible();
-      visited.add(scenario.url);
+      // ...with whatever it fetches for itself on load in place, so the archive holds the whole
+      // page and not whichever half the race left...
+      await settled(page);
+      visited.add(pinned.url);
 
       // ...then the page said nothing, and a failure names the URL and everything it said.
-      expect(problems, `${scenario.url}\n  ${problems.join("\n  ")}`).toEqual([]);
+      expect(problems, `${pinned.url}\n  ${problems.join("\n  ")}`).toEqual([]);
     });
   }
 
