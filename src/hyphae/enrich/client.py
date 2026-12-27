@@ -22,8 +22,8 @@ import os
 import subprocess
 import tempfile
 from collections import deque
-from collections.abc import Mapping, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from collections.abc import Collection, Mapping, Sequence
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -47,6 +47,10 @@ ITEM_TIMEOUT = 300
 
 # `auth status` makes no model call, so anything but an immediate answer is a broken CLI.
 AUTH_TIMEOUT = 30
+
+# Seconds between the collecting thread's looks for a Ctrl-C while it waits on answers. Short
+# enough to feel immediate, and an idle wake-up costs nothing beside a model call.
+INTERRUPT_POLL = 0.2
 
 # One immediate retry, which is what absorbs a transient CLI failure. A second identical
 # send cannot improve a bad answer, so only the shapes below are resent.
@@ -313,7 +317,7 @@ class CliClient:
                     if not in_flight:
                         return
                     # One at a time, so the breaker advances in the order answers land.
-                    finished = next(as_completed(in_flight))
+                    finished = _next_finished(in_flight)
                     del in_flight[finished]
                     result = finished.result()
                     results.append(result)
@@ -406,13 +410,29 @@ def _stderr_tail(stderr: str) -> str | None:
     return tail or None
 
 
+def _next_finished(in_flight: Collection[Future[Result]]) -> Future[Result]:
+    """Block until one of `in_flight` has finished, noticing a Ctrl-C within `INTERRUPT_POLL`.
+
+    Python raises `KeyboardInterrupt` only once the main thread runs again, and a signal that
+    lands on a worker, or just before the wait begins, does not wake it. An unbounded wait
+    would sit on that Ctrl-C until the next answer, up to `ITEM_TIMEOUT` away.
+    """
+    while True:
+        done, _ = wait(in_flight, timeout=INTERRUPT_POLL, return_when=FIRST_COMPLETED)
+        if done:
+            return next(iter(done))
+
+
 def _drain(
     in_flight: Mapping[Future[Result], EnrichRequest],
     results: list[Result],
     breaker: _Breaker,
 ) -> None:
     """Wait out the calls already running and record what they answered. Nothing new starts."""
-    for finished in as_completed(list(in_flight)):
+    running = dict(in_flight)
+    while running:
+        finished = _next_finished(running)
+        del running[finished]
         result = finished.result()
         results.append(result)
         breaker.record(result)

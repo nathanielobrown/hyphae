@@ -166,15 +166,19 @@ def test_an_interrupt_ends_the_round_without_forfeiting_it(
     in_flight_kind: FailureKind | None,
 ) -> None:
     """Ctrl-C hands back everything the round already paid for, and stops the run after it."""
-    # If Ctrl-C reaches the collecting thread — where a terminal sends it, and the thread that
-    # would otherwise write the round — while two pool items are still in flight...
-    sibling_started = threading.Event()
+    # If a Ctrl-C arrives once the collecting thread, which writes the round, is waiting on two
+    # pool items...
+    collector_waiting = threading.Event()
     collecting_gave_up = threading.Event()
-    collecting = threading.main_thread().ident
-    assert collecting is not None
+    real_next_finished = client._next_finished  # noqa: SLF001 — says when the collector waits
+
+    def announce_the_wait(in_flight: Any) -> Any:
+        if "item-1" in {request.key for request in in_flight.values()}:
+            collector_waiting.set()
+        return real_next_finished(in_flight)
+
     # ...held there by the two items, which return only once the collecting thread has given
-    # up and started draining. That is the one wake-up in this test: an item finishing first
-    # would wake the collector on its own, and the interrupt would land somewhere else.
+    # up and started draining, so no answer can wake it: it has to notice the interrupt itself.
     real_drain = client._drain  # noqa: SLF001 — the seam this test times the interrupt on
 
     def release_the_pool_then_drain(*args: Any) -> None:
@@ -185,21 +189,22 @@ def test_an_interrupt_ends_the_round_without_forfeiting_it(
             raise KeyboardInterrupt("interrupted again")
         real_drain(*args)
 
+    monkeypatch.setattr(client, "_next_finished", announce_the_wait)
     monkeypatch.setattr(client, "_drain", release_the_pool_then_drain)
 
-    def interrupt_once_both_run(key: str) -> None:
-        if key == content_of("item-1"):
-            sibling_started.set()
+    def interrupt_the_wait(key: str) -> None:
         if key == content_of("item-0"):
-            assert sibling_started.wait(GATE_TIMEOUT), "the sibling item never started"
-            signal.pthread_kill(collecting, signal.SIGINT)
+            assert collector_waiting.wait(GATE_TIMEOUT), "the collector never waited"
+            # ...and the signal is delivered to this worker thread, which the operating system
+            # is free to do and which leaves the collecting thread asleep...
+            signal.pthread_kill(threading.get_ident(), signal.SIGINT)
         if key in (content_of("item-0"), content_of("item-1")):
             assert collecting_gave_up.wait(GATE_TIMEOUT), "the interrupt never landed"
 
     # The two items ahead of them warm the pool, so the collector is waiting on answers when
     # the signal arrives rather than starting a worker thread, which is also interruptible.
     keys = ["canary", "warm-0", "warm-1", "item-0", "item-1", "item-2"]
-    cli = fake({content_of(key): succeeds() for key in keys}, gate=interrupt_once_both_run)
+    cli = fake({content_of(key): succeeds() for key in keys}, gate=interrupt_the_wait)
     cli_client = CliClient(MODEL, concurrency=2)
     results = cli_client.submit(requests_for(*keys))
     # ...then the round returns instead of raising, and every answer already bought is there
