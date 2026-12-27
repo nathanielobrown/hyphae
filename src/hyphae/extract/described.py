@@ -5,8 +5,9 @@ to the recordings by walking these models, which is why their vocabulary sits be
 than in any one harness's package.
 """
 
+from collections.abc import Iterator
 from enum import StrEnum
-from typing import ClassVar
+from typing import Any, ClassVar, ForwardRef, TypeAliasType, get_args
 
 from pydantic import BaseModel, ConfigDict
 
@@ -30,3 +31,19 @@ class Kinded(Described):
     """
 
     BLOCK: ClassVar[StrEnum]
+
+
+def nested(annotation: Any) -> Iterator[type[Described]]:
+    """Every described model an annotation can hold, unions and containers included."""
+    if isinstance(annotation, type) and issubclass(annotation, Described):
+        yield annotation
+        return
+    if isinstance(annotation, ForwardRef):
+        raise TypeError(f"{annotation} was never resolved, so its fields would go undocumented")
+    # A `type X = ...` alias is one object, not a union: `get_args` sees through it only once
+    # it is opened.
+    if isinstance(annotation, TypeAliasType):
+        yield from nested(annotation.__value__)
+        return
+    for argument in get_args(annotation):
+        yield from nested(argument)

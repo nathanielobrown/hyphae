@@ -42,7 +42,7 @@ class Numbers(NamedTuple):
     cost_usd: float | None
     subtree_usd: float | None
     session_usd: float | None
-    # One (model, usage) pair per group the query summed, for `spend` to price.
+    # One (model, usage, stored cost) per group the query summed, for `spend` to price.
     spent: tuple[tuple[str, TokenUsage, float | None], ...]
 
 

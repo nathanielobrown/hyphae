@@ -6,14 +6,14 @@ deleted is a row gone, with no second place to edit.
 """
 
 from collections.abc import Iterator
-from typing import Any, ForwardRef, NamedTuple, TypeAliasType, get_args
+from typing import Any, NamedTuple
 
 from hyphae.extract.claude_code.records.blocks import Kinded
 from hyphae.extract.claude_code.records.evidence import Among, Cited, SameAs, Step
 from hyphae.extract.claude_code.records.meta import AgentMeta
 from hyphae.extract.claude_code.records.registry import RecordType
 from hyphae.extract.claude_code.records.shapes import RECORD_MODELS, Record
-from hyphae.extract.described import Described
+from hyphae.extract.described import Described, nested
 
 
 class Documentation(NamedTuple):
@@ -57,29 +57,13 @@ def spell(carriers: tuple[type[Record], ...]) -> tuple[str, ...]:
     return tuple(said)
 
 
-def _nested(annotation: Any) -> Iterator[type[Described]]:
-    """Every described model an annotation can hold, unions and containers included."""
-    if isinstance(annotation, type) and issubclass(annotation, Described):
-        yield annotation
-        return
-    if isinstance(annotation, ForwardRef):
-        raise TypeError(f"{annotation} was never resolved, so its fields would go undocumented")
-    # A `type X = ...` alias is one object, not a union: `get_args` sees through it only once
-    # it is opened.
-    if isinstance(annotation, TypeAliasType):
-        yield from _nested(annotation.__value__)
-        return
-    for argument in get_args(annotation):
-        yield from _nested(argument)
-
-
 def members(annotation: Any) -> tuple[type[Kinded], ...]:
     """Every model a content list dispatches to by kind, read from the union itself.
 
     The union is the one statement of which blocks a message holds and which parts a block-form
     `tool_result` holds, so nothing lists them a second time.
     """
-    return tuple(model for model in _nested(annotation) if issubclass(model, Kinded))
+    return tuple(model for model in nested(annotation) if issubclass(model, Kinded))
 
 
 def _prose(text: str | None) -> str:
@@ -118,8 +102,8 @@ def _describe(
                 yield inside, _prose(kind.__doc__), kind.EVIDENCE
                 yield from _describe(kind, inside)
             continue
-        for nested in _nested(info.annotation):
-            yield from _describe(nested, here)
+        for child in nested(info.annotation):
+            yield from _describe(child, here)
 
 
 def _name(locate: tuple[Step, ...]) -> str:
