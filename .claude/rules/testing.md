@@ -6,7 +6,7 @@ paths:
 
 # Organization
 
-Test files mirror the package layout: tests for `src/hyphae/extract/claude_code.py` live in `tests/extract/test_claude_code.py`. Keep test structure and names consistent with the code as you refactor.
+Test files mirror the package layout: tests for `src/hyphae/extract/claude_code/extractor.py` live in `tests/extract/claude_code/test_extractor.py`. Keep test structure and names consistent with the code as you refactor.
 
 Split a long file by **behavior or topic**, not by private sub-module — we test the public interface, so topics track user-facing feature areas. Name the pieces `test_<unit>__<topic>.py`.
 
@@ -103,7 +103,7 @@ Write the expensive pass itself as a plain function over the store path it reads
 
 Never let a test hit a real telemetry backend by default. Backend calls go behind a marker and an explicit env var, so a bare `mise run test` works offline.
 
-A test that reads the canonical trace store goes behind `HYPHAE_LIVE_STORE`, which names the store file, and skips when it is unset — the store is private session data, so `mise run check` never runs one and CI cannot. Copy the store with its WAL before opening it, because a reader holding it open blocks the extract that writes it, and assert on counts and field paths only: a failing assertion prints its operands, and a `raw_records` row is transcript content (`tests/extract/test_records__census.py`).
+A test that reads the canonical trace store goes behind `HYPHAE_LIVE_STORE`, which names the store file, and skips when it is unset — the store is private session data, so `mise run check` never runs one and CI cannot. Copy the store with its WAL before opening it, because a reader holding it open blocks the extract that writes it, and assert on counts and field paths only: a failing assertion prints its operands, and a `raw_records` row is transcript content (`tests/extract/claude_code/test_records__census.py`).
 
 # Mutation testing
 

@@ -13,7 +13,12 @@ from hyphae import settings
 from hyphae.extract.discover import ProjectDir, discover
 from hyphae.projects import encode_project_path
 from tests.conftest import FIXTURES, MYCELIA, SPINE
-from tests.extract.test_layout import BENT_FIELD, REFUSED_SESSION, copy_fixture, refused_transcript
+from tests.extract.claude_code.test_layout import (
+    BENT_FIELD,
+    REFUSED_SESSION,
+    copy_fixture,
+    refused_transcript,
+)
 
 # A pinned clock, so "within seven days" is a fact about the fixture's mtime and not the run's.
 NOW = datetime(2026, 9, 15, 12, tzinfo=UTC)

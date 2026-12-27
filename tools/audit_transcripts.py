@@ -22,9 +22,9 @@ from collections.abc import Iterator, Sequence, Set
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from hyphae.extract.claude_code import ClaudeCodeExtractor
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
+from hyphae.extract.claude_code.layout import DEFAULT_PROJECTS_ROOT, SessionFiles, find_project_dirs
 from hyphae.extract.drift import DriftLog
-from hyphae.extract.layout import DEFAULT_PROJECTS_ROOT, SessionFiles, find_project_dirs
 from hyphae.models.trace import MAIN_SOURCE, SessionTrace
 from hyphae.pipeline import ExtractionError
 

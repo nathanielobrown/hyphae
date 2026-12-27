@@ -91,7 +91,7 @@ data/                    Gitignored: analysis scratch, and any store `--db` poin
 
 ## Schema verification
 
-Claude Code controls transcript and span schemas and can change them without notice. Inspect a real recorded session before writing a parser, query, or schema doc—never rely on memory. Follow `.claude/rules/python.md` when a parser hits an unexpected shape. Confirmed facts live on record models in `src/hyphae/extract/records/` (with the proving session and Claude Code version) and render to `docs/schema.md`; anything absent from `docs/schema.md` is unestablished.
+Claude Code controls transcript and span schemas and can change them without notice. Inspect a real recorded session before writing a parser, query, or schema doc—never rely on memory. Follow `.claude/rules/python.md` when a parser hits an unexpected shape. Confirmed facts live on record models in `src/hyphae/extract/claude_code/records/` (with the proving session and Claude Code version) and render to `docs/schema.md`; anything absent from `docs/schema.md` is unestablished.
 
 ## Design and code
 

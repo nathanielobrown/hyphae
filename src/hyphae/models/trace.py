@@ -453,7 +453,7 @@ class SessionTrace:
     offload_files: list[OffloadFile]
     raw_records: list[RawRecord]
     # What the caller stamped on this extraction rather than anything the session recorded,
-    # which is why the extractor is handed them (`extract/claude_code.py`).
+    # which is why the extractor is handed them (`extract/claude_code/extractor.py`).
     session_tags: list[SessionTag]
 
     def live(self) -> LiveRows:

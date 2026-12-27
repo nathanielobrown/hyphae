@@ -21,8 +21,8 @@ from typing import Any
 import duckdb
 import pytest
 
-from hyphae.extract.claude_code import ClaudeCodeExtractor, ClaudeCodeSource
-from hyphae.extract.layout import SessionFiles
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor, ClaudeCodeSource
+from hyphae.extract.claude_code.layout import SessionFiles
 from hyphae.models.enrichment import ROWS, Level
 from hyphae.models.trace import SessionTrace
 from hyphae.store import macros

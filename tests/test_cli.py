@@ -19,11 +19,11 @@ from hyphae.digest.options import Format, InputHandler, OutputHandler, Outputs
 from hyphae.enrich.client import DEFAULT_CONCURRENCY, DEFAULT_MODEL
 from hyphae.export.otlp import DEFAULT_MAX_CHARS
 from hyphae.export.otlp_delivery import DEFAULT_RATE, GENERIC
-from hyphae.extract.layout import DEFAULT_PROJECTS_ROOT
+from hyphae.extract.claude_code.layout import DEFAULT_PROJECTS_ROOT
 from hyphae.projects import encode_project_path
 from hyphae.view.app import PORT
 from tests.conftest import BASH_TOOL, PINNED_DB, SPINE
-from tests.extract.test_layout import make_projects_root
+from tests.extract.claude_code.test_layout import make_projects_root
 
 PROJECT = Path("repos/mycelia")
 

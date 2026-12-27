@@ -26,7 +26,7 @@ What one session recorded. Entities: `src/hyphae/models/trace.py`; relationships
 - **Interjection** — a message delivered while a turn is running (from the person, a coordinator, a peer, or a background task); one that woke an idle thread opens a turn instead; belongs to the open turn where it landed, or to none if before the thread's first prompt
 - **Sender** — who sent an interjection: a person, an agent, or a task (`src/hyphae/models/trace.py:Sender`)
 - **Record** — one verbatim transcript line; the flat archive every normalized row derives from
-- **Record model** — the pydantic class in `src/hyphae/extract/records/` that parses one record kind; declared fields may be read, undeclared fields are *drift*
+- **Record model** — the pydantic class in `src/hyphae/extract/claude_code/records/` that parses one record kind; declared fields may be read, undeclared fields are *drift*
 - **Offload file** — tool output Claude Code wrote to a file instead of the transcript
 - **Replay** — rows a fork or resume copied from another transcript; kept in the store, excluded from the corpus
 

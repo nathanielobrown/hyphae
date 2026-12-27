@@ -7,8 +7,8 @@ them as well as the extractor.
 
 from pathlib import Path
 
-from hyphae.extract.claude_code import ClaudeCodeSource
-from hyphae.extract.layout import SessionFiles
+from hyphae.extract.claude_code.extractor import ClaudeCodeSource
+from hyphae.extract.claude_code.layout import SessionFiles
 
 FRAGMENTS = Path(__file__).parent / "extract" / "fixtures"
 

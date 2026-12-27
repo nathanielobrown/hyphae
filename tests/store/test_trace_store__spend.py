@@ -11,7 +11,7 @@ import pytest
 
 from hyphae.store.trace_store import StoreExporter
 from tests.conftest import NO_WAIT, TraceFactory, stored_rows
-from tests.extract.test_claude_code__compactions import BILLED
+from tests.extract.claude_code.test_extractor__compactions import BILLED
 
 
 @pytest.fixture

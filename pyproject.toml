@@ -30,7 +30,7 @@ dependencies = [
   # Highlights the JSON a tool wrote and the SQL behind a page (`view/text/highlight.py`). Class
   # names only, never inline styles: the viewer's CSP allows no `style` attribute.
   "pygments>=2.19",
-  # Describes Claude Code's raw record shapes in `extract/records/` — field descriptions and
+  # Describes Claude Code's raw record shapes in `extract/claude_code/records/` — field descriptions and
   # the evidence behind them, which `tools/gen_schema.py` renders as `docs/schema.md`'s tables.
   # Describing only: the extractor still reads records as dicts.
   "pydantic>=2.13.4",
@@ -190,8 +190,8 @@ unfixable = ["F401"]
 "src/hyphae/digest/command.py" = ["T201"]
 "tools/*" = ["T201"]
 # The record models spell Claude Code's field names exactly, camelCase and all, because that
-# is what a transcript holds (`src/hyphae/extract/records/`).
-"src/hyphae/extract/records/*" = ["N815"]
+# is what a transcript holds (`src/hyphae/extract/claude_code/records/`).
+"src/hyphae/extract/claude_code/records/*" = ["N815"]
 # Tests are not an attack surface: `assert` is the point, a subprocess is the fixture, and a
 # `/tmp` path is a value a test invents. Everything else bandit checks stays on in `src/`.
 "tests/**" = ["S"]

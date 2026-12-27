@@ -11,7 +11,7 @@ from dataclasses import replace
 import pytest
 
 from hyphae.export.otlp import SpanKey, TimelessRunError, UnparentedCallError, session_spans
-from hyphae.extract.claude_code import ClaudeCodeExtractor
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
 from hyphae.models.trace import SessionTrace
 from tests.conftest import (
     BYREF_FORK,
@@ -32,7 +32,7 @@ from tests.conftest import (
     TraceFactory,
 )
 from tests.export.conftest import any_value, attributes, digest, nanos, one
-from tests.extract.test_claude_code__compactions import BILLED
+from tests.extract.claude_code.test_extractor__compactions import BILLED
 from tests.fragments import INTERRUPTED, fragment
 
 # `spine/`'s `Agent` call that spawned `SPINE_RUN`, and the model call that issued it.

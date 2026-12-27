@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 
 from hyphae import cli
-from hyphae.extract import claude_code
-from hyphae.extract.claude_code import ClaudeCodeExtractor, ClaudeCodeSource
+from hyphae.extract.claude_code import extractor as claude_code
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor, ClaudeCodeSource
 from hyphae.models.trace import SessionTrace
 from hyphae.pipeline import Exporter, ExtractionError, Failure, RefreshResult, refresh
 from hyphae.projects import encode_project_path
@@ -344,7 +344,7 @@ def test_a_session_directory_the_extractor_cannot_read_costs_only_that_session(
     It used to end the pass, so one file Claude Code had added stopped every project.
     """
     # If one session holds half of an agent run — the shape
-    # `tests/extract/test_claude_code__archive.py` plants — beside one that is whole...
+    # `tests/extract/claude_code/test_extractor__archive.py` plants — beside one that is whole...
     corpus.add("spine", SPINE)
     corpus.add("model_only", MODEL_ONLY)
     (corpus.session_dir / SPINE / "subagents" / "agent-orphan.meta.json").write_text("{}")

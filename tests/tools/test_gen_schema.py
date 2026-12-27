@@ -15,8 +15,8 @@ from typing import Annotated, Any, ClassVar
 import pytest
 from pydantic import Field
 
-from hyphae.extract.records import base, field_tables
-from hyphae.extract.records.registry import RecordType
+from hyphae.extract.claude_code.records import base, field_tables
+from hyphae.extract.claude_code.records.registry import RecordType
 from tests.tools.conftest import cells
 from tools import gen_schema
 

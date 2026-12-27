@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from hyphae.extract.claude_code import ClaudeCodeExtractor
-from hyphae.extract.layout import SessionFiles
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
+from hyphae.extract.claude_code.layout import SessionFiles
 from hyphae.models.trace import SessionTrace
 from tests.conftest import (
     COMPACTED,

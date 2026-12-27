@@ -20,9 +20,8 @@ from typing import Any, NamedTuple
 
 from pydantic import ValidationError
 
+from hyphae.extract.described import Described, Kinded
 from hyphae.extract.errors import SessionLayoutError, TranscriptSchemaError, invalid_record
-from hyphae.extract.records.blocks import Kinded
-from hyphae.extract.records.evidence import Described
 
 
 class Drift(StrEnum):

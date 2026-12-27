@@ -37,9 +37,13 @@ from hyphae.export.otlp_delivery import (
     named_backend,
 )
 from hyphae.extract import picker
-from hyphae.extract.claude_code import ClaudeCodeExtractor
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
+from hyphae.extract.claude_code.layout import (
+    DEFAULT_PROJECTS_ROOT,
+    find_project_dirs,
+    find_sessions,
+)
 from hyphae.extract.discover import discover
-from hyphae.extract.layout import DEFAULT_PROJECTS_ROOT, find_project_dirs, find_sessions
 from hyphae.models.analysis import Answered
 from hyphae.models.enrichment import Versions
 from hyphae.pipeline import Failure, refresh

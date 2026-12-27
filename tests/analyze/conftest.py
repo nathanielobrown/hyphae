@@ -18,8 +18,8 @@ import duckdb
 import pytest
 
 from hyphae import cli
-from hyphae.extract.claude_code import ClaudeCodeExtractor, ClaudeCodeSource
-from hyphae.extract.layout import SessionFiles
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor, ClaudeCodeSource
+from hyphae.extract.claude_code.layout import SessionFiles
 from hyphae.store.trace_store import StoreExporter
 from tests.conftest import (
     FIXTURES,

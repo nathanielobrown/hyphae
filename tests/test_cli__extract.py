@@ -15,7 +15,7 @@ from hyphae.extract import picker
 from hyphae.extract.discover import ProjectDir, discover
 from hyphae.projects import encode_project_path
 from tests.conftest import MYCELIA, SPINE, stored_rows
-from tests.extract.test_layout import copy_fixture, refused_transcript
+from tests.extract.claude_code.test_layout import copy_fixture, refused_transcript
 from tests.test_cli import PROJECT
 
 
