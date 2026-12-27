@@ -59,8 +59,8 @@ LEFT JOIN live_turns st
 LEFT JOIN (
     SELECT n.session_id, n.source,
         count(*) FILTER (n.cost_usd IS NULL) AS unpriced_api_calls,
-        max_by(context_fill(n), n."index") FILTER (NOT n.synthetic) AS tip,
-        max_by(context_window(n.model), n."index") FILTER (NOT n.synthetic) AS window
+        max_by(context_fill(n), n."index") FILTER (fills_window(n)) AS tip,
+        max_by(context_window(n.model), n."index") FILTER (fills_window(n)) AS window
     FROM live_api_calls n GROUP BY n.session_id, n.source) calls
     ON calls.session_id = a.session_id AND calls.source = a.id
 -- Dollars come from every request the run paid for, its compactions' included.

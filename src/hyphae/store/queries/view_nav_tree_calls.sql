@@ -43,7 +43,7 @@ SELECT
     -- and the window it was answering in (`store/macros.py`). A synthetic reply is Claude
     -- Code's own and reports no tokens at all, so it says nothing about the window rather
     -- than saying the window was empty.
-    CASE WHEN NOT c.synthetic THEN {
+    CASE WHEN fills_window(c) THEN {
         'fill': context_fill(c),
         'added': context_added(c),
         'window': context_window(c.model)

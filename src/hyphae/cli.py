@@ -45,7 +45,7 @@ from hyphae.extract.targets import (
 from hyphae.models.analysis import Answered
 from hyphae.models.enrichment import Versions
 from hyphae.pipeline import Failure, refresh
-from hyphae.pricing import MODELS, SYNTHETIC_MODEL
+from hyphae.pricing import MODELS
 from hyphae.projects import resolve_project
 from hyphae.store.delivery import DeliveryLedger
 from hyphae.store.handle import open_store
@@ -331,9 +331,9 @@ def _enrich_arguments(subcommand: argparse.ArgumentParser) -> None:
         "--model",
         default=DEFAULT_MODEL,
         # A model the price table lacks would quote nothing and then burn the breaker cycle
-        # on every item, so the accepted names are the priced ones — minus the placeholder,
-        # which is in the table only to price Claude Code's own zero-token records.
-        choices=[model for model in MODELS if model != SYNTHETIC_MODEL],
+        # on every item, so the accepted names are the priced ones — of Claude,
+        # since a pass runs on `claude -p` and the other rows only price recorded sessions.
+        choices=[model for model in MODELS if model.startswith("claude-")],
         # Without this argparse prints the whole table in every usage line.
         metavar="MODEL",
         help=f"The model to describe with (default: {DEFAULT_MODEL})",

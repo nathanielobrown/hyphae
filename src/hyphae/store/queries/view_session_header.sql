@@ -21,7 +21,7 @@ WITH skill AS (
         max_by(context_fill(c), c."index") AS fill,
         max_by(context_window(c.model), c."index") AS window_tokens
     FROM live_api_calls c
-    WHERE c.session_id = $session_id AND c.source = 'main' AND NOT c.synthetic
+    WHERE c.session_id = $session_id AND c.source = 'main' AND fills_window(c)
 ), pr AS (
     SELECT coalesce(list_sort(list(DISTINCT p.pr_url)), []) AS urls
     FROM pr_links p

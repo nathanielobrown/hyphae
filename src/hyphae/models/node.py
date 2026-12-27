@@ -348,6 +348,8 @@ class SpentGroup(TypedDict):
     # to one call: a call that reported no split puts its whole write on the 5-minute rate.
     cache_5m_tokens: int
     cache_1h_tokens: int
+    # What the store holds those requests cost, or None when none of them could be priced.
+    cost_usd: float | None
 
 
 @dataclass(frozen=True, config=ROW)

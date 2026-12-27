@@ -124,7 +124,8 @@ def column_types(path: Path) -> dict[str, dict[str, str]]:
 
 def old_store(path: Path, *traces: SessionTrace) -> dict[str, list[str]]:
     """A store as schema 7 left it: `agent_runs.description`, no `replayed`, no `session_tags`,
-    no `interjections`, none of `ADDED_AT_12`, and no `sessions.harness`.
+    no `interjections`, none of `ADDED_AT_12`, and neither `sessions.harness` nor
+    `api_calls.requests`.
 
     Built by inverting every step rather than by checking out the old code. They are the whole
     difference between that version and this one, so the file this leaves is what a version-7
@@ -147,6 +148,7 @@ def old_store(path: Path, *traces: SessionTrace) -> dict[str, list[str]]:
         aged.execute("ALTER TABLE sessions ALTER COLUMN active_ms SET NOT NULL")
         # Only Claude Code was read, and every compaction said its size.
         aged.execute("ALTER TABLE sessions DROP COLUMN harness")
+        aged.execute("ALTER TABLE api_calls DROP COLUMN requests")
         for column in ("pre_tokens", "post_tokens", "duration_ms"):
             aged.execute(f"ALTER TABLE compactions ALTER COLUMN {column} SET NOT NULL")
         aged.execute("UPDATE meta SET schema_version = ?", [OLDEST_MIGRATABLE])
@@ -256,6 +258,8 @@ def test_an_older_store_is_migrated_and_keeps_its_rows(db: Path, fixture_trace: 
     assert sorted(str(brief) for (brief,) in stored) == briefs
     # ...every session named as the one harness an extract read back then...
     assert stored_rows(db, "SELECT DISTINCT harness FROM sessions") == [("claude_code",)]
+    # ...every api call as one reply, which is how that harness writes them...
+    assert stored_rows(db, "SELECT DISTINCT requests FROM api_calls") == [(1,)]
     # ...and the copies flagged, which the migration has to derive from the rows alone: the
     # transcript line numbers the extractor reads are not in a store on disk. Against the
     # canonical store the rule it uses instead flags 4 of 1,367 compactions, the same 4 a

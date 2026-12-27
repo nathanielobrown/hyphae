@@ -141,6 +141,17 @@ HAIKU = TokenUsage(
             HAIKU._replace(input=1_001),
             1_001 * 0.5 + 100 * 2.5 + 90_000 * 0.05 + 9_000 * 0.625,
         ),
+        # OpenAI's long prompt doubles the input and cache rates and adds half to the output.
+        (
+            "gpt-6-sol",
+            HAIKU._replace(cache_read=270_000),
+            1_000 * 4 + 100 * 15 + 270_000 * 0.4 + 9_000 * 5,
+        ),
+        (
+            "grok-4.7",
+            HAIKU._replace(cache_creation=0, cache_5m=0),
+            1_000 * 2 + 100 * 6 + 90_000 * 0.5,
+        ),
     ],
 )
 def test_a_model_is_priced_by_its_own_cache_and_long_prompt_rates(
@@ -148,3 +159,13 @@ def test_a_model_is_priced_by_its_own_cache_and_long_prompt_rates(
 ):
     """The two ways a model's price differs beyond its input and output rates."""
     assert compute_cost(model, tokens) == pytest.approx(usd_per_million / 1_000_000)
+
+
+def test_tokens_summed_over_several_replies_are_priced_by_the_average_prompt():
+    """A turn of short prompts is not charged as one long one."""
+    short = TokenUsage(150_000, 100, 0, 0, None, None)
+    turn = TokenUsage(300_000, 200, 0, 0, None, None)
+    one_reply = compute_cost("grok-4.7", short)
+    assert one_reply is not None
+    assert compute_cost("grok-4.7", turn, requests=2) == pytest.approx(2 * one_reply)
+    assert compute_cost("grok-4.7", turn) == pytest.approx(4 * one_reply)

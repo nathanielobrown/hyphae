@@ -10,11 +10,11 @@ model name with no cost — a queryable absence the extract reports and a test r
 (`hyphae.extract.drift`). Crashing here would kill a backfill the day a new model ships. A
 quote has no backfill to protect, so it crashes instead.
 
-Prices are USD per million tokens, read from
-<https://platform.claude.com/docs/en/about-claude/pricing> on **2026-12-22**, the date the whole
-table was last checked against that page — a row added from another source may carry its own
-later dated comment. Nothing in the test suite can check them against that page; re-read it and
-update this date when you check the table as a whole.
+Prices are USD per million tokens. Claude's were read from
+<https://platform.claude.com/docs/en/about-claude/pricing> on **2026-12-22**, the date those
+rows were last checked against that page; the other vendors' rows name their own page and date.
+Nothing in the test suite can check a row against its page; re-read it and update its date when
+you check.
 
 Two published modifiers are deliberately absent, because no recorded call uses them: fast
 mode and US-only inference. Across the 78,622 assistant records on this machine (scanned
@@ -80,7 +80,30 @@ class TokenUsage(NamedTuple):
     cache_1h: int | None
 
 
-# Every model the mycelia corpus records, plus the placeholder and any model an enrichment
+def _openai(*, sent: float, answered: float, cache_read: float) -> ModelSpec:
+    """One OpenAI model, by its rates in and out: they share a window and the long-prompt rule.
+
+    The window is the API's. Codex compacts well before it, at a limit each rollout records.
+    """
+    return ModelSpec(
+        input=sent,
+        output=answered,
+        context_window=1_050_000,
+        cache_read=cache_read,
+        long_prompt=LongPrompt(over_tokens=272_000, input=sent * 2, output=answered * 1.5),
+    )
+
+
+_GROK_4 = ModelSpec(
+    input=2.0,
+    output=6.0,
+    context_window=500_000,
+    cache_read=0.25,
+    long_prompt=LongPrompt(over_tokens=199_999, input=4.0, output=12.0),
+)
+
+
+# Every Claude model the mycelia corpus records, plus the placeholder and any model an enrichment
 # pass may name. Keyed by the exact `message.model` string, since that is what the transcript
 # carries — and `--model` names the same strings. A model absent here shows no cost and draws
 # no context bar.
@@ -136,6 +159,24 @@ MODELS: dict[str, ModelSpec] = {
         long_prompt=LongPrompt(over_tokens=100_000, input=0.5, output=2.5),
     ),
     "claude-haiku-4-5-20251001": ModelSpec(input=1.0, output=5.0, context_window=200_000),
+    # OpenAI, from <https://developers.openai.com/api/docs/pricing> on 2026-12-27. Codex on a
+    # ChatGPT plan is not billed by the token, so these say what the same tokens cost on the API.
+    "gpt-6.3-astra": _openai(sent=8.0, answered=40.0, cache_read=0.05),
+    "gpt-6.2-sol": _openai(sent=2.0, answered=10.0, cache_read=0.05),
+    "gpt-6.1-sol": _openai(sent=2.0, answered=10.0, cache_read=0.05),
+    "gpt-6-astra": _openai(sent=10.0, answered=50.0, cache_read=0.1),
+    "gpt-6-sol": _openai(sent=2.0, answered=10.0, cache_read=0.1),
+    "gpt-6-luna": _openai(sent=0.1, answered=0.5, cache_read=0.1),
+    "gpt-5.6-sol": _openai(sent=5.0, answered=30.0, cache_read=0.1),
+    "gpt-5.6-terra": _openai(sent=2.0, answered=12.0, cache_read=0.1),
+    "gpt-5.6-luna": _openai(sent=0.2, answered=1.2, cache_read=0.1),
+    # xAI, from <https://docs.grok.com/docs/models> on 2026-12-27. The page prices a prompt of
+    # 200,000 tokens or more at the higher rates, so the threshold is one below it.
+    "grok-4.7": _GROK_4,
+    "grok-4.6": _GROK_4,
+    # Google, from <https://aistudio.google.com/docs/pricing> on 2026-12-27. The page starts
+    # charging for cache writes on 2027-01-12, at the rate `_CACHE_WRITE_5M` already applies.
+    "gemini-4-neon": ModelSpec(input=3.0, output=15.0, context_window=1_000_000, cache_read=0.05),
 }
 
 
@@ -158,7 +199,7 @@ class CostSplit(NamedTuple):
         return self.input + self.output + self.cache_read + self.cache_write
 
 
-def _charges(model: str, tokens: TokenUsage) -> CostSplit | None:
+def _charges(model: str, tokens: TokenUsage, requests: int) -> CostSplit | None:
     """The four charges in USD per million tokens, or None for a model the table lacks.
 
     The one place the rates are applied. Both callers below divide it down to dollars; what
@@ -167,7 +208,7 @@ def _charges(model: str, tokens: TokenUsage) -> CostSplit | None:
     price = MODELS.get(model)
     if price is None:
         return None
-    prompt = tokens.input + tokens.cache_read + tokens.cache_creation
+    prompt = (tokens.input + tokens.cache_read + tokens.cache_creation) / requests
     rates = price
     if price.long_prompt is not None and prompt > price.long_prompt.over_tokens:
         rates = price.long_prompt
@@ -185,15 +226,18 @@ def _charges(model: str, tokens: TokenUsage) -> CostSplit | None:
 
 def split_cost(model: str, tokens: TokenUsage) -> CostSplit | None:
     """What one reply cost by category, or None when the table does not price its model."""
-    charges = _charges(model, tokens)
+    charges = _charges(model, tokens, requests=1)
     return None if charges is None else CostSplit(*(charge / PER_MILLION for charge in charges))
 
 
-def compute_cost(model: str, tokens: TokenUsage) -> float | None:
-    """What one reply cost in USD, or None when the table does not price its model.
+def compute_cost(model: str, tokens: TokenUsage, requests: int = 1) -> float | None:
+    """What some tokens cost in USD, or None when the table does not price their model.
+
+    `requests` is how many replies the tokens are summed over. A long prompt's rates turn on one
+    request, so a sum is judged by its average, the closest reading a sum allows.
 
     Summed before the division rather than after, which is what keeps every stored cost the
     number it was: four divisions rounded and then added is not always the same float.
     """
-    charges = _charges(model, tokens)
+    charges = _charges(model, tokens, requests)
     return None if charges is None else sum(charges) / PER_MILLION

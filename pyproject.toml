@@ -43,6 +43,8 @@ dependencies = [
   # Counts a digest's tokens (`digest/tokens.py`), from a vocabulary file kept in the package:
   # its own loader downloads one, and neither a test nor a digest may need the network.
   "tiktoken>=0.12",
+  # Codex compresses a finished rollout; the standard library reads zstd from 3.14.
+  "backports-zstd>=1.0 ; python_full_version < '3.14'",
 ]
 
 [project.scripts]
@@ -190,9 +192,10 @@ unfixable = ["F401"]
 "src/hyphae/extract/targets.py" = ["T201"]
 "src/hyphae/digest/command.py" = ["T201"]
 "tools/*" = ["T201"]
-# The record models spell Claude Code's field names exactly, camelCase and all, because that
-# is what a transcript holds (`src/hyphae/extract/claude_code/records/`).
-"src/hyphae/extract/claude_code/records/*" = ["N815"]
+# The record models spell each harness's field names exactly, camelCase and all, because that
+# is what a recording holds.
+"src/hyphae/extract/*/records/*" = ["N815"]
+"src/hyphae/extract/*/records.py" = ["N815"]
 # Tests are not an attack surface: `assert` is the point, a subprocess is the fixture, and a
 # `/tmp` path is a value a test invents. Everything else bandit checks stays on in `src/`.
 "tests/**" = ["S"]

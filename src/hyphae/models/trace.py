@@ -161,10 +161,14 @@ class ApiCall:
     # total, never an addition to it. None when the reply did not say.
     thinking_tokens: int | None
     thinking_ms: int | None
-    # USD, from our own price table (`pricing.py`) — the transcript records no cost per call,
-    # only a total per session (`Session.reported_cost_usd`). None when the table does not
-    # price `model`, which is a gap in our list to fill, not a schema change.
+    # USD: the harness's own figure where it records one per call (Pi), and our price table's
+    # (`pricing.py`) everywhere else. None when the table does not price `model`, which is a
+    # gap in our list to fill, not a schema change.
     cost_usd: float | None
+    # How many model replies this row covers. 1 for every harness but Grok, which records usage
+    # once per turn, summed over every reply the turn took: the tokens are then a total billed
+    # and not where any one reply left the context window.
+    requests: int
     # A placeholder reply Claude Code wrote itself rather than a model response. It reports
     # zero tokens and costs nothing, so counting it as a call inflates call counts.
     synthetic: bool

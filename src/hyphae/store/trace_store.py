@@ -112,6 +112,8 @@ CREATE TABLE IF NOT EXISTS api_calls (
     thinking_ms BIGINT,
     -- NULL means our price table lacks the model, not that the call was free.
     cost_usd DOUBLE,
+    -- Replies this row covers: above 1, the tokens are a sum and say nothing about the window.
+    requests INTEGER NOT NULL,
     synthetic BOOLEAN NOT NULL,
     replayed BOOLEAN NOT NULL,
     PRIMARY KEY (session_id, source, id)

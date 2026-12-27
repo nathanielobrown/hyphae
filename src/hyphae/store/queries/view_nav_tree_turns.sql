@@ -24,7 +24,7 @@ WITH spend AS (
         max_by(context_fill(c), c."index") AS fill,
         max_by(context_window(c.model), c."index") AS window_tokens
     FROM live_api_calls c
-    WHERE c.session_id = $session_id AND c.source = $source AND NOT c.synthetic
+    WHERE c.session_id = $session_id AND c.source = $source AND fills_window(c)
     GROUP BY c.turn_id
 ), opening AS (
     -- The context the session opened on: what the first call of its main thread sent before a
@@ -35,7 +35,7 @@ WITH spend AS (
     SELECT min_by(
         c.cache_read_tokens + c.cache_creation_tokens + c.input_tokens, c."index") AS base
     FROM live_api_calls c
-    WHERE c.session_id = $session_id AND c.source = 'main' AND NOT c.synthetic
+    WHERE c.session_id = $session_id AND c.source = 'main' AND fills_window(c)
 )
 SELECT
     t."index" AS turn_index,

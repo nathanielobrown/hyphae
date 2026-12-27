@@ -212,6 +212,7 @@ def _api_calls(
                 thinking_tokens=details.thinking_tokens if details else None,
                 thinking_ms=sum(thought) if thought else None,
                 cost_usd=cost,
+                requests=1,
                 synthetic=model == SYNTHETIC_MODEL,
                 text=_blocks(group, TextBlock, lambda block: block.text),
                 thinking=_blocks(group, ThinkingBlock, lambda block: block.thinking),
