@@ -114,7 +114,7 @@ class ClaudeCodeExtractor(HarnessExtractor[ClaudeCodeSource]):
         return None
 
     @override
-    def extract(self, source: ClaudeCodeSource) -> SessionTrace:
+    def read(self, source: ClaudeCodeSource) -> SessionTrace:
         """Parse every file of one session into a trace.
 
         Every transcript the session wrote — its own and each subagent's — runs through the

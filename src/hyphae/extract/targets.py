@@ -5,7 +5,7 @@
 
 import argparse
 import datetime as dt
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
@@ -79,7 +79,7 @@ class Target(NamedTuple):
     extractor: AnyExtractor
     # What its summary line calls it.
     label: str
-    sources: list[Any]
+    sources: Iterable[Any]
 
 
 def chosen_targets(args: argparse.Namespace, extractors: list[AnyExtractor]) -> list[Target]:
@@ -137,7 +137,13 @@ def typed_targets(projects: Sequence[Path], extractors: list[AnyExtractor]) -> l
 
 
 def _every(extractor: AnyExtractor) -> list[Target]:
-    return [Target(extractor, key, extractor.sessions_in(key)) for key in extractor.projects()]
+    return [Target(extractor, key, _found(extractor, key)) for key in extractor.projects()]
+
+
+def _found(extractor: AnyExtractor, key: str) -> Iterator[Any]:
+    """One project's sessions, listed when the extract gets there: a pass over everything takes
+    minutes, and a session pruned meanwhile would be listed and then missing."""
+    yield from extractor.sessions_in(key)
 
 
 def _on_disk(extractor: AnyExtractor, key: str) -> list[Any] | None:

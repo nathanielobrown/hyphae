@@ -5,6 +5,9 @@ from pathlib import Path
 
 import pytest
 
+from hyphae.extract.drift import DriftLog
+from hyphae.extract.errors import SessionLayoutError
+from hyphae.extract.pi.extractor import PiExtractor
 from tests.extract.pi.cases import (
     ASYNC,
     ASYNC_RUN,
@@ -151,6 +154,21 @@ def test_a_run_nothing_accounts_for_goes_by_its_own_name(tmp_path: Path):
     edit(file.transcript, "7d24310b", lambda entry: entry.update(name=None))
     (run,) = extract(WAITED, root).agent_runs
     assert run.agent_type == "unrecorded"
+
+
+def test_a_run_with_no_number_is_reported(tmp_path: Path):
+    """A run directory named some other way costs its session nothing an extract can keep.
+
+    Planted: every recorded one is numbered.
+    """
+    root = copied(ASYNC, tmp_path)
+    (run,) = source(ASYNC, root).main.with_suffix("").glob("*/run-*")
+    run.rename(run.with_name("run-abc"))
+    extractor = PiExtractor(root=root)
+    with pytest.raises(SessionLayoutError, match="no known place"):
+        extractor.extract(source(ASYNC, root))
+    extractor.drift = DriftLog(strict=False)
+    assert extractor.extract(source(ASYNC, root)).agent_runs == []
 
 
 def test_a_run_a_person_started_by_command_names_no_call(tmp_path: Path):

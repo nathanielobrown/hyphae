@@ -13,11 +13,13 @@ import pytest
 
 from hyphae import cli, settings, user_settings
 from hyphae.extract import picker
-from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor, ClaudeCodeSource
 from hyphae.extract.discover import RecordedProject, discover
+from hyphae.models.trace import SessionTrace
 from hyphae.projects import encode_project_path
 from tests.conftest import MYCELIA, SPINE, stored_rows
 from tests.extract.claude_code.test_layout import copy_fixture, refused_transcript
+from tests.extract.codex.cases import CASES, SHOP
 from tests.test_cli import PROJECT
 
 
@@ -127,6 +129,41 @@ def test_two_typed_paths_extract_both_directories(
     ]
     # ...and nothing was remembered: a typed path is a one-off, not a choice.
     assert not settings_file(tmp_path).exists()
+
+
+def test_a_typed_path_is_read_under_every_harness_that_ran_there(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One project worked on with two harnesses is one path to type."""
+    plant(tmp_path, {Path(SHOP): [INVENTED]})
+    printed = run_extract(tmp_path, capsys, True, SHOP, "--root", f"codex={CASES / 'fork'}")
+    assert printed == [
+        f"Claude Code  {SHOP}: 1 session(s) extracted, 0 unchanged",
+        f"Codex  {SHOP}: 2 session(s) extracted, 0 unchanged",
+    ]
+
+
+def test_a_project_pruned_during_the_run_is_not_listed_beforehand(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pass over everything lists each project as it gets there, so what a harness deletes
+    while an earlier project is read is not looked for."""
+    root = plant(tmp_path, TWO_PROJECTS)
+    read = ClaudeCodeExtractor.read
+
+    def prune(extractor: ClaudeCodeExtractor, source: ClaudeCodeSource) -> SessionTrace:
+        """Read the first project's session, the second's going meanwhile."""
+        for transcript in (root / INVENTED_DIR).glob("*.jsonl"):
+            transcript.unlink()
+        return read(extractor, source)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(ClaudeCodeExtractor, "read", prune)
+        printed = run_extract(tmp_path, capsys, True, "--all-projects")
+    assert printed == [
+        f"Claude Code  {MYCELIA_DIR}: 1 session(s) extracted, 0 unchanged",
+        f"Claude Code  {INVENTED_DIR}: 0 session(s) extracted, 0 unchanged",
+    ]
 
 
 def test_all_projects_extracts_every_directory_under_the_root(

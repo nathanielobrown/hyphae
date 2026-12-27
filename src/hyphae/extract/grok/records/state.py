@@ -55,8 +55,8 @@ class FileState(Message):
     versions: FileVersions | None = Field(None, alias="2", description="Its contents")
 
 
-class Workspace(Message):
-    """The repository the session ran in."""
+class Repository(Message):
+    """One repository the session ran in."""
 
     path: str | None = Field(None, alias="1", description="Its absolute path")
     branch: str | None = Field(None, alias="2", description="The branch checked out")
@@ -111,7 +111,9 @@ class State(Message):
     )
     context: ContextUsage | None = Field(None, alias="5", description="The context window")
     turns: list[Ref] | None = Field(None, alias="8", description="Every turn, in order")
-    workspace_uri: str | None = Field(None, alias="9", description="Where it ran, as a `file:` URI")
+    workspace_uris: list[str] | None = Field(
+        None, alias="9", description="The directories it was opened on, as `file:` URIs"
+    )
     field_10: int | None = Field(None, alias="10", description=_UNKNOWN)
     compactions: list[Ref] | None = Field(
         None, alias="13", description="What each compaction took out of `messages`"
@@ -123,8 +125,8 @@ class State(Message):
         None, alias="17", description=f"{_UNKNOWN}. 1 in the one session that has it"
     )
     paths_read: list[str] | None = Field(None, alias="18", description="The files it read")
-    workspace: Workspace | None = Field(
-        None, alias="21", description="The repository; absent outside one"
+    repositories: list[Repository] | None = Field(
+        None, alias="21", description="The repository around each directory of `9` that is in one"
     )
     client: str | None = Field(
         None, alias="22", description="`ide` in every session, the headless ones too"
@@ -158,12 +160,27 @@ class CompactionArchive(Message):
     )
 
 
+class AttachedSkill(Message):
+    """One skill the person invoked in the prompt."""
+
+    path: str | None = Field(None, alias="1", description="Its file")
+    text: str | None = Field(None, alias="2", description="The file's text")
+    summary: str | None = Field(None, alias="3", description="The file's own `description`")
+    field_8: int | None = Field(None, alias="8", description=_UNKNOWN)
+
+
+class Attached(Message):
+    """What a prompt carried besides its text. Empty in nearly every one."""
+
+    skills: list[AttachedSkill] | None = Field(None, alias="26", description="Skills")
+
+
 class Prompt(Message):
     """What opened a turn."""
 
     text: str | None = Field(None, alias="1", description="The prompt as it was sent")
     request_id: str | None = Field(None, alias="2", description="The turn's `request_id`")
-    field_3: str | None = Field(None, alias="3", description=f"{_UNKNOWN}; always empty")
+    attached: Attached | None = Field(None, alias="3", description="What came with it")
     field_4: int | None = Field(None, alias="4", description=_UNKNOWN)
     state_before: Ref | None = Field(
         None, alias="10", description="The session's state as the prompt was sent"

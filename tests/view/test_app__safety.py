@@ -6,6 +6,8 @@ fixture carries a `<script>`, and the content security policy is what would catc
 """
 
 import json
+from html import unescape
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +16,7 @@ from hyphae.view import nodes
 from hyphae.view.app import CSP, build_app
 from tests.conftest import (
     ANCESTOR,
+    BASH_TOOL,
     DENSE_CALL,
     DENSE_CALL_TURN,
     DENSE_TOOL,
@@ -30,6 +33,7 @@ from tests.view.conftest import (
     MISSING,
     Planter,
     inside,
+    values,
 )
 
 
@@ -165,3 +169,25 @@ def test_a_pr_link_is_a_link_only_when_a_browser_should_follow_it(plant: Planter
     # ...and the other reaches no href at all, while still being shown for what it is.
     assert inside(page, "data-pr", unfollowable, "href") == []
     assert "javascript:alert(&#39;planted&#39;)" in page
+
+
+@pytest.mark.parametrize("odd", ["call_1|fc_2", "call#1?a=b"])
+def test_an_id_with_odd_letters_in_it_still_has_a_page(plant: Planter, odd: str) -> None:
+    """A harness picks its own ids, and every link to one has to survive being a URL.
+
+    Pi and Grok join two ids with a bar; the other id is invented. Both are planted on the
+    recorded `Bash` call.
+    """
+    path = plant(("UPDATE tool_calls SET id = ? WHERE id = ?", [odd, BASH_TOOL]))
+    with TestClient(build_app(path)) as planted:
+        page = planted.get(f"/session/{SPINE}/thread/{MAIN}/tool/{quote(odd, safe='')}")
+        assert page.status_code == 200
+        # Every address the page gives for the call: its row, its values, its expansion.
+        links = [
+            unescape(url)
+            for name in ("href", "hx-get")
+            for url in values(page.text, name)
+            if f"/tool/{odd[:4]}" in url
+        ]
+        assert links
+        assert {url: planted.get(url).status_code for url in links} == dict.fromkeys(links, 200)

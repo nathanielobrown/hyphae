@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from hyphae.digest import picker
 from hyphae.digest.elide import lines_of
-from hyphae.digest.handlers import input_text, resolve_output
+from hyphae.digest.handlers import input_text, resolve_output, show_command
 from hyphae.digest.options import (
     DigestOptions,
     Format,
@@ -75,7 +75,8 @@ def run_digest(args: argparse.Namespace) -> None:
     with _reading(args.db) as store:
         target = _target(store, node_id)
         if target.kind is RefKind.TOOL_CALL:
-            raise SystemExit(f"{target.id} is a tool call. Print it with `hp show {target.id}`")
+            command = show_command(target.id)
+            raise SystemExit(f"{target.id} is a tool call. Print it with `{command}`")
         trace = store.threads.trace(session_id=target.session_id)
     # The store is closed by here, so an extract never waits for a summarizer.
     thread = MAIN_SOURCE if target.kind is RefKind.SESSION else target.id

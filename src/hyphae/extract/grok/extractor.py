@@ -98,7 +98,7 @@ class GrokExtractor(HarnessExtractor[GrokSource]):
         return _workspace(source.directory, DriftLog(strict=settings.UNIT_TESTING))
 
     @override
-    def extract(self, source: GrokSource) -> SessionTrace:
+    def read(self, source: GrokSource) -> SessionTrace:
         """Read one session's database and the files beside it into a trace."""
         recording = read(source.directory, source.id, self.drift)
         # Every client writes the same name into the session, so only this file tells them apart.
@@ -138,6 +138,23 @@ def _workspace(directory: Path, drift: DriftLog) -> Path | None:
     return Path(meta.workspacePaths[0]) if meta.workspacePaths else None
 
 
+def _branch(recording: Recording) -> str | None:
+    """The branch checked out where the session ran. None outside a repository.
+
+    A session opened on several directories names a repository for each that is in one.
+    """
+    opened = recording.meta.record.workspacePaths
+    if recording.state is None or not opened:
+        return None
+    around = [
+        repository
+        for repository in recording.state.record.repositories or []
+        if repository.path is not None and Path(opened[0]).is_relative_to(repository.path)
+    ]
+    # The innermost, where one repository sits inside another.
+    return max(around, key=lambda held: len(held.path or "")).branch if around else None
+
+
 def _session(
     recording: Recording, turns: list[Turn], source: GrokSource, entrypoint: str
 ) -> Session:
@@ -148,7 +165,6 @@ def _session(
     """
     meta = recording.meta.record
     created_ms = present(meta.createdAtMs, source.id, recording.meta.line_no, "meta", "createdAtMs")
-    workspace = recording.state.record.workspace if recording.state is not None else None
     results = [lines.record.result for lines in recording.turns]
     worked = [one.duration_ms for one in results if one is not None and one.duration_ms is not None]
     return Session(
@@ -157,7 +173,7 @@ def _session(
         project_dir=str(resolve_project(Path(meta.workspacePaths[0])))
         if meta.workspacePaths
         else None,
-        git_branch=workspace.branch if workspace is not None else None,
+        git_branch=_branch(recording),
         version=None,
         entrypoint=entrypoint,
         started_at=moment(created_ms),

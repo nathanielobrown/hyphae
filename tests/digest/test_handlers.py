@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from hyphae.digest import tokens
+from hyphae.digest.handlers import show_command
 from tests.conftest import BASH_TOOL, MARKDOWN_TOOL, SEARCH_BASH_TOOL, SPINE, SPINE_RUN
 from tests.digest.conftest import Hp
 from tests.digest.planted import (
@@ -154,3 +155,9 @@ def test_a_run_shown_is_its_digest(planted_db: Path, hp: Hp) -> None:
     """A run's marker names the run, so `hp show` answers with the thread's digest."""
     db = ("--db", str(planted_db))
     assert hp("show", SPINE_RUN, *db) == hp("digest", SPINE_RUN, *db)
+
+
+def test_an_id_a_shell_would_break_up_is_quoted() -> None:
+    """Pi and Grok join two ids with a bar, and a pasted marker has to reach `hp` whole."""
+    assert show_command(BASH_TOOL) == f"hp show {BASH_TOOL}"
+    assert show_command("call_1|fc_2") == "hp show 'call_1|fc_2'"

@@ -591,6 +591,35 @@ def test_a_file_with_no_opening_line_costs_its_own_session_only(opening: str, tm
     assert extractor.drift.names(Drift.FILE) == [rollout(root, FORK).name]
 
 
+@pytest.mark.parametrize("stamp", ["yesterday", "2026-08-05T15:43:34"], ids=["words", "no zone"])
+def test_a_time_nobody_can_read_refuses_the_session(stamp: str, tmp_path: Path):
+    """A timestamp is one instant or the row it dates cannot be built. Planted."""
+    root = copied(SPAWNER, tmp_path)
+    path = rollout(root, SPAWNER)
+    path.write_text(path.read_text().replace("2026-08-05T15:43:34.682Z", stamp))
+    with pytest.raises(TranscriptSchemaError, match="timestamp nobody can read"):
+        extract(SPAWNER, root)
+
+
+@pytest.mark.parametrize("arguments", ['{"task_name":"rea', '{"task_name":7}'])
+def test_a_spawn_nobody_can_read_refuses_the_session(arguments: str, tmp_path: Path):
+    """What a call asked an agent for is part of the run's row. Planted: a cut and a retyping."""
+    root = copied(SPAWNER, tmp_path)
+    edit(rollout(root, SPAWNER), 20, lambda payload: payload.update(arguments=arguments))
+    with pytest.raises(TranscriptSchemaError, match="SpawnArguments"):
+        extract(SPAWNER, root)
+
+
+def test_a_row_codex_gave_no_id_is_named_for_its_thread(tmp_path: Path):
+    """Every session has a line 9, so the line alone would file two sessions' replies as one.
+
+    Planted: the ids are taken off a recorded reply.
+    """
+    root = copied(SPAWNER, tmp_path)
+    edit(rollout(root, SPAWNER), 9, lambda payload: payload.pop("id"))
+    assert extract(SPAWNER, root).api_calls[0].id == f"{SPAWNER}:line-9"
+
+
 def test_a_line_still_being_written_is_left_for_the_next_extract(tmp_path: Path):
     """A running session extracts as far as its last whole line, and is then found changed."""
     root = copied(SPAWNER, tmp_path)

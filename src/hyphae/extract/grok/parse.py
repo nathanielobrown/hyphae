@@ -189,6 +189,12 @@ def _asked(
     return None
 
 
+def _tool_id(recorded: str) -> str:
+    """A tool call's id on one line. grok-4.7 writes two ids with a line break between them,
+    which neither a URL nor a command can carry; Pi writes the same pair with this bar."""
+    return recorded.replace("\n", "|")
+
+
 def _calls(
     line_no: int, message: AssistantMessage, turn_id: str | None, session_id: str
 ) -> Iterator[tuple[str, _Asked]]:
@@ -198,7 +204,7 @@ def _calls(
     for part in message.content or []:
         if isinstance(part, ToolCallPart):
             yield (
-                present(part.toolCallId, session_id, line_no, "tool-call", "toolCallId"),
+                _tool_id(present(part.toolCallId, session_id, line_no, "tool-call", "toolCallId")),
                 _Asked(part, line_no, turn_id, started_ms),
             )
 
@@ -211,7 +217,9 @@ def _answers(
     ended = options.highLevelToolCallResult if options is not None else None
     for part in message.content or []:
         yield (
-            present(part.toolCallId, session_id, line.line_no, "tool-result", "toolCallId"),
+            _tool_id(
+                present(part.toolCallId, session_id, line.line_no, "tool-result", "toolCallId")
+            ),
             _Answer(
                 result=_flattened(part, session_id, line.line_no),
                 ended=present(
@@ -319,7 +327,7 @@ class _Builder(NamedTuple):
         """The tools a turn's steps timed."""
         for line in lines.steps:
             if (call := line.record.called) is not None:
-                call_id = self._need(line, call.id, "step", "id")
+                call_id = _tool_id(self._need(line, call.id, "step", "id"))
                 if call_id not in self.said.calls:
                     raise TranscriptSchemaError(
                         f"Session {self.session_id}, line {line.line_no}: a step for a tool call "
@@ -334,7 +342,11 @@ class _Builder(NamedTuple):
         They were running at the last save, or Grok answered them and never wrote the step. One
         recorded `Shell` is of the second kind: it outlasted its wait and went to the background.
         """
-        stepped = {step.record.called.id for step in lines.steps if step.record.called is not None}
+        stepped = {
+            _tool_id(called.id)
+            for step in lines.steps
+            if (called := step.record.called) is not None and called.id is not None
+        }
         for call_id, asked in self.said.calls.items():
             if asked.turn_id != lines.record.id or call_id in stepped:
                 continue

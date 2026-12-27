@@ -68,10 +68,10 @@ def test_a_session_becomes_a_whole_trace(tmp_path: Path):
     trace = session.trace()
     # The two replies that asked for tools. Grok's ids for a Grok model hold a newline.
     first = (
-        "call-b7eb447c-8d82-45fd-bae3-0314f41902ec-{0}\nfc_1ad1cc19-139b-95d8-87c0-3d045e765105_{0}"
+        "call-b7eb447c-8d82-45fd-bae3-0314f41902ec-{0}|fc_1ad1cc19-139b-95d8-87c0-3d045e765105_{0}"
     )
     second = (
-        "call-5b9447ac-2ee4-426f-801e-88dc38dc219b-{}\nfc_84a3be1c-e94e-9cbe-a31c-d98041c7594a_{}"
+        "call-5b9447ac-2ee4-426f-801e-88dc38dc219b-{}|fc_84a3be1c-e94e-9cbe-a31c-d98041c7594a_{}"
     )
     assert trace == SessionTrace(
         extractor=Harness.GROK,
@@ -213,6 +213,23 @@ def test_a_session_becomes_a_whole_trace(tmp_path: Path):
         raw_records=trace.raw_records,
         session_tags=[],
     )
+
+
+def test_a_session_opened_on_two_directories_belongs_to_the_first(tmp_path: Path):
+    """Its project is the first and its branch that directory's own, whatever the other holds.
+
+    Planted on `denied`, in the shape of a recorded session whose words cannot be shown. That
+    session's prompt also carried a skill the person invoked.
+    """
+    recording = recorded("denied")
+    recording.meta["workspacePaths"].append("/work/notes/plans")
+    blobs = recording.session["blobs"]
+    blobs["state"]["pb"]["9"] = ["file:///work/demo", "file:///work/notes/plans"]
+    blobs["state"]["pb"]["21"] = [{"1": "/work/notes", "2": "main"}, {"1": "/work", "2": "retry"}]
+    skill = {"1": "/home/ada/skills/fix/SKILL.md", "2": "Find the cause.", "3": "Fix it", "8": 1}
+    blobs["turn-1-prompt"]["pb"]["3"] = {"26": skill}
+    session = found(recording, tmp_path).trace().session
+    assert (session.project_dir, session.git_branch) == ("/work/demo", "retry")
 
 
 def test_a_stopped_turn_is_interrupted_and_has_no_call_the_model_never_answered(tmp_path: Path):
@@ -458,6 +475,6 @@ def test_a_protobuf_blob_is_archived_as_json(tmp_path: Path):
     (prompt,) = (json.loads(record.raw) for record in trace.raw_records if record.type == "prompt")
     spelled = recorded("denied").session["blobs"]["turn-1-prompt"]["pb"]
     # The one field that differs names a blob by its hash, in place of the fixture's name for it.
-    (reference,) = (number for number, value in spelled.items() if isinstance(value, dict))
+    (reference,) = (number for number, value in spelled.items() if "$ref" in str(value))
     assert len(bytes.fromhex(prompt.pop(reference))) == 32
     assert prompt == {number: value for number, value in spelled.items() if number != reference}

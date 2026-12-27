@@ -44,7 +44,7 @@ No recorded session ran a subagent, so where Grok would keep one is unknown and 
 | `createdAtMs` | Unix milliseconds |
 | `updatedAtMs` | Unix milliseconds; absent for a session nothing was sent to |
 | `title` | The title Grok gave it |
-| `workspacePaths` | Where it ran. One path in every session |
+| `workspacePaths` | The directories it was opened on. The first is where it ran |
 | `isArchived` | The person put it away |
 | `latestRootBlobIdHex` | The blob of the current `State`; empty before the first prompt |
 | `origin` | `host-native` in every session |
@@ -162,13 +162,13 @@ The session as its last save left it: the blob every other one is reached from.
 | `4` |  | A reply whose tool calls are still running, as a JSON message. None of its calls is a step yet |
 | `5` | `ContextUsage` | The context window |
 | `8` |  | Every turn, in order |
-| `9` |  | Where it ran, as a `file:` URI |
+| `9` |  | The directories it was opened on, as `file:` URIs |
 | `10` |  | Unestablished |
 | `13` |  | What each compaction took out of `messages` |
 | `15` | `FileState` | The files the session wrote |
 | `17` |  | Unestablished. 1 in the one session that has it |
 | `18` |  | The files it read |
-| `21` | `Workspace` | The repository; absent outside one |
+| `21` | `Repository` | The repository around each directory of `9` that is in one |
 | `22` |  | `ide` in every session, the headless ones too |
 | `26` |  | Unix milliseconds |
 | `27` |  | The person's time zone |
@@ -229,9 +229,9 @@ The contents a file had before and after the session changed it.
 | `1` | The blob of the older contents |
 | `2` | The blob of the newer contents |
 
-### Workspace
+### Repository
 
-The repository the session ran in.
+One repository the session ran in.
 
 | Field | Meaning |
 | --- | --- |
@@ -389,20 +389,39 @@ One choice made for the model, e.g. its reasoning effort.
 
 What opened a turn.
 
+| Field | Holds | Meaning |
+| --- | --- | --- |
+| `1` |  | The prompt as it was sent |
+| `2` |  | The turn's `request_id` |
+| `3` | `Attached` | What came with it |
+| `4` |  | Unestablished |
+| `10` |  | The session's state as the prompt was sent |
+| `11` |  | A note that the session was closed and reopened before this |
+| `25` |  | Unix milliseconds |
+| `26` |  | The same time as `25` |
+| `1000` |  | A reminder Grok put in front of the prompt |
+| `1001` |  | Unestablished |
+| `1003` |  | `25` in microseconds |
+| `1004` |  | `26` in microseconds |
+
+### Attached
+
+What a prompt carried besides its text.
+
+| Field | Holds | Meaning |
+| --- | --- | --- |
+| `26` | `AttachedSkill` | Skills |
+
+### AttachedSkill
+
+One skill the person invoked in the prompt.
+
 | Field | Meaning |
 | --- | --- |
-| `1` | The prompt as it was sent |
-| `2` | The turn's `request_id` |
-| `3` | Unestablished; always empty |
-| `4` | Unestablished |
-| `10` | The session's state as the prompt was sent |
-| `11` | A note that the session was closed and reopened before this |
-| `25` | Unix milliseconds |
-| `26` | The same time as `25` |
-| `1000` | A reminder Grok put in front of the prompt |
-| `1001` | Unestablished |
-| `1003` | `25` in microseconds |
-| `1004` | `26` in microseconds |
+| `1` | Its file |
+| `2` | The file's text |
+| `3` | The file's own `description` |
+| `8` | Unestablished |
 
 ### Step
 

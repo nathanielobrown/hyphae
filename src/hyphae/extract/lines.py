@@ -3,6 +3,7 @@
 import json
 import logging
 from collections.abc import Iterator
+from datetime import datetime
 from typing import Any, NamedTuple
 
 from hyphae.extract.errors import TranscriptSchemaError
@@ -62,3 +63,17 @@ def present[V](value: V | None, session_id: str, line_no: int, kind: str, field:
             f"Session {session_id}, line {line_no}: a {kind} record with no {field}"
         )
     return value
+
+
+def instant(text: str, record: str) -> datetime:
+    """A recorded timestamp, or a refusal when it is none or names no zone to compare it in.
+
+    `record` says whose it is, as the refusal words it.
+    """
+    try:
+        at = datetime.fromisoformat(text)
+    except ValueError:
+        at = None
+    if at is None or at.tzinfo is None:
+        raise TranscriptSchemaError(f"{record} with a timestamp nobody can read")
+    return at

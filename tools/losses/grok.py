@@ -88,10 +88,10 @@ def _conversation_losses(
     yield from unlisted(
         "prompt", {one.said["requestId"] for one in messages if "requestId" in one.said}, turns
     )
-    asked = {part["toolCallId"] for one in messages for part in _parts(one, "tool-call")}
+    asked = {_tool_id(part["toolCallId"]) for one in messages for part in _parts(one, "tool-call")}
     yield from unlisted("tool call", asked, tools.keys())
     answers = {
-        part["toolCallId"]: (part, one.said.get("highLevelToolCallResult", {}))
+        _tool_id(part["toolCallId"]): (part, one.said.get("highLevelToolCallResult", {}))
         for one in messages
         for part in _parts(one, "tool-result")
     }
@@ -117,6 +117,11 @@ def _conversation_losses(
     yield from unlisted("offloaded result", offloaded, {file.name for file in trace.offload_files})
     summaries = sum(bool(one.said.get("isSummary")) for one in messages)
     yield from short("compaction", summaries, len(trace.compactions))
+
+
+def _tool_id(recorded: str) -> str:
+    """The id a call is stored under: grok-4.7 joins two with a newline, a row with a bar."""
+    return recorded.replace("\n", "|")
 
 
 def _parts(message: Message, kind: str) -> Iterator[dict[str, Any]]:
@@ -151,7 +156,7 @@ def _copy_losses(source: GrokSource, trace: SessionTrace) -> Iterator[str]:
             record = json.loads(line)
             for part in record["message"]["content"]:
                 if part["type"] == "tool_use":
-                    used.add(part["id"])
+                    used.add(_tool_id(part["id"]))
                 elif part["type"] == "text" and record["role"] == "assistant":
                     # The copy runs a reply and its thinking together.
                     for place, words in enumerate(part["text"].split("\n\n"), 1):

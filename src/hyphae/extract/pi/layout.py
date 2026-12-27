@@ -57,5 +57,8 @@ class RunFile(NamedTuple):
 def run_files(caller: Path, depth: int = 1) -> Iterator[RunFile]:
     """Every subagent file under one transcript, a run before the runs it made."""
     for transcript in sorted(caller.with_suffix("").glob("*/run-*/session.jsonl")):
+        # A name with no position in it is left over, and the extractor reports it as a stray.
+        if not transcript.parent.name.removeprefix("run-").isdecimal():
+            continue
         yield RunFile(transcript=transcript, caller=caller, depth=depth)
         yield from run_files(transcript, depth + 1)

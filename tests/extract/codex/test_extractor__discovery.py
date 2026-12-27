@@ -8,6 +8,8 @@ import pytest
 from backports import zstd
 
 from hyphae.extract.codex.extractor import CodexExtractor
+from hyphae.extract.drift import Drift, DriftLog
+from hyphae.extract.errors import TranscriptSchemaError
 from tests.extract.codex.cases import (
     EDITED,
     FORK,
@@ -68,6 +70,29 @@ def test_a_compressed_rollout_is_the_same_session(keep: bool, tmp_path: Path):
     assert trace == replace(
         recorded, session=replace(recorded.session, transcript_path=trace.session.transcript_path)
     )
+
+
+def test_a_damaged_rollout_costs_its_own_session_only(tmp_path: Path):
+    """A compressed file cut short is refused as the session's, and an extract lists it.
+
+    Damaged here: no recorded file is.
+    """
+    root = copied(FORK, tmp_path)
+    plain = rollout(root, FORK)
+    whole = zstd.compress(plain.read_bytes())
+    damaged = plain.with_name(f"{plain.name}.zst")
+    damaged.write_bytes(whole)
+    plain.unlink()
+    found = source(FORK, root)
+    damaged.write_bytes(whole[: len(whole) // 2])
+    with pytest.raises(TranscriptSchemaError, match="damaged"):
+        CodexExtractor(root=root).extract(found)
+    # Not even an opening line to say whose it is.
+    damaged.write_bytes(b"not zstd")
+    extractor = CodexExtractor(root=root)
+    extractor.drift = DriftLog(strict=False)
+    assert [one.id for one in extractor.sessions_in(SHOP)] == [FORKED]
+    assert extractor.drift.names(Drift.FILE) == [damaged.name]
 
 
 def test_a_session_goes_by_the_last_name_it_was_given(tmp_path: Path):

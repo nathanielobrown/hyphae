@@ -5,6 +5,7 @@ api calls alone comes out short of the bill. `tests/fixtures/model_calls/` is th
 whose summary request is on disk.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -19,15 +20,20 @@ def db(tmp_path: Path) -> Path:
     return tmp_path / "traces.duckdb"
 
 
+@pytest.mark.parametrize("named", [True, False], ids=["model named", "no model"])
 @pytest.mark.parametrize("scope", ["session", "corpus"])
 def test_a_rollup_adds_what_the_compactions_spent(
-    db: Path, fixture_trace: TraceFactory, scope: str
+    db: Path, fixture_trace: TraceFactory, scope: str, named: bool
 ) -> None:
     """A session's tokens and dollars cover its summaries; its count of api calls does not."""
     # If a session whose compaction recorded the request behind it is stored...
     trace = fixture_trace("model_calls", BILLED)
     [compaction] = trace.compactions
     assert compaction.cost_usd, "this fixture no longer records what its summary cost"
+    # ...or one like it in the way Pi bills a summary, which names no model...
+    if not named:
+        compaction = replace(compaction, model=None)
+        trace = replace(trace, compactions=[compaction])
     exporter = StoreExporter(db, wait=NO_WAIT)
     exporter.export(trace, "fingerprint-1")
     # ...then the rollup's tokens and dollars are the calls' and the summary's together...

@@ -177,7 +177,7 @@
       "pb": {
         "1": "Add a retry to the upload script.",
         "2": "f634b3ba-1532-4de1-958c-9d17ca49cf50",
-        "3": "",
+        "3": {},
         "4": 1,
         "10": {
           "$ref": "earlier-state"
@@ -325,7 +325,7 @@
       "pb": {
         "1": "Stop, wrong file.",
         "2": "1307a4e6-ca4e-4990-99a0-d1817e701a68",
-        "3": "",
+        "3": {},
         "4": 1,
         "10": {
           "$ref": "earlier-state"
@@ -378,7 +378,7 @@
       "pb": {
         "1": "Carry on.",
         "2": "83eb20a9-f778-46ef-b495-e554fdc3d1de",
-        "3": "",
+        "3": {},
         "4": 1,
         "10": {
           "$ref": "earlier-state"

@@ -91,7 +91,7 @@ class PiExtractor(HarnessExtractor[PiSource]):
         return Path(header.cwd) if header and header.cwd else None
 
     @override
-    def extract(self, source: PiSource) -> SessionTrace:
+    def read(self, source: PiSource) -> SessionTrace:
         """Parse every file of one session into a trace."""
         for stray in source.strays:
             self.drift.note(Drift.FILE, stray.name, source.id, None)

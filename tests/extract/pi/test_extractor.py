@@ -617,6 +617,28 @@ def test_a_file_with_no_header_is_refused(opening: str, tmp_path: Path):
         extract(ASYNC, root)
 
 
+@pytest.mark.parametrize("stamp", ["yesterday", "2026-06-27T19:19:32"], ids=["words", "no zone"])
+def test_a_time_nobody_can_read_refuses_the_session(stamp: str, tmp_path: Path):
+    """A timestamp is one instant or the row it dates cannot be built. Planted."""
+    root = copied(COMPACTED, tmp_path)
+    edit(source(COMPACTED, root).main, "930b3d00", lambda entry: entry.update(timestamp=stamp))
+    with pytest.raises(TranscriptSchemaError, match="timestamp"):
+        extract(COMPACTED, root)
+
+
+def test_an_id_used_twice_refuses_the_session(tmp_path: Path):
+    """Two tool calls under one id cannot both be stored, which costs this session alone.
+
+    Planted: no recorded session repeats one.
+    """
+    root = copied(ASYNC, tmp_path)
+    transcript = source(ASYNC, root).main
+    first, second = [call.id for call in extract(ASYNC).tool_calls if call.source == "main"][:2]
+    transcript.write_text(transcript.read_text().replace(second, first))
+    with pytest.raises(TranscriptSchemaError, match="share an id"):
+        extract(ASYNC, root)
+
+
 # --- discovery --------------------------------------------------------------------------------
 
 

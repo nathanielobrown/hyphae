@@ -19,7 +19,7 @@ class Meta(Described):
     )
     title: str | None = Field(default=None, description="The title Grok gave it")
     workspacePaths: list[str] | None = Field(
-        default=None, description="Where it ran. One path in every session"
+        default=None, description="The directories it was opened on. The first is where it ran"
     )
     isArchived: bool | None = Field(default=None, description="The person put it away")
     latestRootBlobIdHex: str | None = Field(

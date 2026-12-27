@@ -122,6 +122,16 @@ def column_types(path: Path) -> dict[str, dict[str, str]]:
     return tables
 
 
+def nullable(path: Path) -> set[tuple[str, str]]:
+    """Every column of the store that may hold nothing."""
+    rows = stored_rows(
+        path,
+        "SELECT table_name, column_name FROM information_schema.columns"
+        " WHERE is_nullable = 'YES' AND table_schema = 'main'",
+    )
+    return {(table, column) for table, column in rows}
+
+
 def old_store(path: Path, *traces: SessionTrace) -> dict[str, list[str]]:
     """A store as schema 7 left it: `agent_runs.description`, no `replayed`, no `session_tags`,
     no `interjections`, none of `ADDED_AT_12`, and neither `sessions.harness` nor
@@ -288,6 +298,8 @@ def test_an_older_store_is_migrated_and_keeps_its_rows(db: Path, fixture_trace: 
     fresh = db.with_name("fresh.duckdb")
     StoreExporter(fresh, wait=NO_WAIT)
     assert column_types(db) == column_types(fresh)
+    # ...and none refusing the nothing a fresh one takes: only some harnesses time a summary...
+    assert nullable(db) >= nullable(fresh)
     # ...where a run stored before a stop was recorded reads as not stopped, and one whose
     # caller may or may not have waited reads as neither...
     assert stored_rows(db, "SELECT DISTINCT background, stopped_by_user FROM agent_runs") == [

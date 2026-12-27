@@ -282,7 +282,8 @@ def _spend_view(name: str, prefix: str, view: str) -> str:
     """Every request a model was paid for, one row each, whichever table recorded it.
 
     A compaction's summary is billed like an api call and is not one, so a total over
-    `api_calls` alone leaves it out. Sum tokens and dollars here; count calls there.
+    `api_calls` alone leaves it out. Sum tokens and dollars here; count calls there. Its tokens
+    say a summary was recorded, since Pi bills one without naming the model.
     """
     columns = (
         "session_id, source, model, input_tokens, output_tokens, cache_read_tokens, "
@@ -292,7 +293,7 @@ def _spend_view(name: str, prefix: str, view: str) -> str:
 CREATE OR REPLACE {view} {name} AS
 SELECT {columns} FROM {prefix}_api_calls
 UNION ALL
-SELECT {columns} FROM {prefix}_compactions WHERE model IS NOT NULL;
+SELECT {columns} FROM {prefix}_compactions WHERE input_tokens IS NOT NULL;
 """
 
 

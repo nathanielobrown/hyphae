@@ -6,6 +6,7 @@ one to answer wins, in registry order, and the default handler takes whatever is
 
 import difflib
 import json
+import shlex
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, NamedTuple
@@ -80,7 +81,7 @@ Handler = Callable[[Exchange], Pieces | None]
 
 
 def show_command(node_id: str) -> str:
-    return f"hp show {node_id}"
+    return f"hp show {shlex.quote(node_id)}"
 
 
 def resolve_output(call: ToolCall, offload: OffloadFile | None) -> Output:

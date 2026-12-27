@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 
-from pydantic_core import from_json
+from pydantic import ValidationError
 
 from hyphae.extract.codex.layout import SessionFiles, ThreadFiles
 from hyphae.extract.codex.reading import Entry
@@ -10,6 +10,7 @@ from hyphae.extract.codex.records.context import ThreadSource
 from hyphae.extract.codex.records.items import SubAgentActivityItem
 from hyphae.extract.codex.records.responses import FunctionCall, SpawnArguments
 from hyphae.extract.codex.thread import own_from
+from hyphae.extract.errors import invalid_record
 from hyphae.models.trace import AgentRun
 
 # What Codex calls the agent a `spawn_agent` call gets when it names none.
@@ -38,11 +39,7 @@ def _agent_run(
     meta = child.meta
     parent = meta.parent_thread_id
     call = _spawning_call(child.id, threads.get(parent or "", ()))
-    asked = (
-        SpawnArguments.model_validate(from_json(call.arguments))
-        if call and call.arguments
-        else SpawnArguments()
-    )
+    asked = _asked(call, session_id)
     origin = meta.source.subagent if isinstance(meta.source, ThreadSource) else None
     entries = threads[child.id]
     begins = own_from(entries, child.id)
@@ -69,6 +66,16 @@ def _agent_run(
         started_at=next((entry.at for entry in entries if entry.line_no == begins), entries[0].at),
         ended_at=max(entry.at for entry in entries),
     )
+
+
+def _asked(call: FunctionCall | None, session_id: str) -> SpawnArguments:
+    """What the spawning call asked for: nothing when no call did, or when it gave no arguments."""
+    if call is None or not call.arguments:
+        return SpawnArguments()
+    try:
+        return SpawnArguments.model_validate_json(call.arguments)
+    except ValidationError as error:
+        raise invalid_record(error, SpawnArguments, session_id, None) from error
 
 
 def _spawning_call(thread_id: str, parent: Sequence[Entry]) -> FunctionCall | None:

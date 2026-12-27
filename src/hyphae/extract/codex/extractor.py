@@ -72,7 +72,7 @@ class CodexExtractor(HarnessExtractor[CodexSource]):
         return Path(cwd) if cwd else None
 
     @override
-    def extract(self, source: CodexSource) -> SessionTrace:
+    def read(self, source: CodexSource) -> SessionTrace:
         """Parse every file of one session into a trace."""
         files = source.files
         threads = {

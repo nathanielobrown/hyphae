@@ -15,6 +15,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, NamedTuple
+from urllib.parse import quote
 
 from markupsafe import Markup
 
@@ -287,6 +288,11 @@ def _asked(run: Row) -> Iterator[Ref]:
 # Every path the viewer serves is built from the three below, and they obey one rule: an id is
 # never written next to another id — a word saying what kind of id it is always comes first
 # (`docs/viewer.md`). `tests/view/test_app.py` holds every route to it.
+def path_id(recorded: str) -> str:
+    """An id as one segment of a URL's path. The harness chose it, so it can hold a `|`."""
+    return quote(recorded, safe=":")
+
+
 def session_url(session_id: str) -> str:
     """Where a session reads, and the head of every path about something inside it."""
     return f"/session/{session_id}"
@@ -558,7 +564,7 @@ class Node:
         # and the URL says it once.
         if self.kind is Kind.RUN:
             return run_url(self.session_id, self.node_id)
-        return f"{self.thread}/{self.kind}/{self.node_id}"
+        return f"{self.thread}/{self.kind}/{path_id(self.node_id)}"
 
     @property
     def expansion(self) -> str:
@@ -594,8 +600,8 @@ class Node:
         session, either bucket — still names itself and its id here.
         """
         if self.source is None:
-            return f"{KIN_URL}{session_url(self.session_id)}/{self.kind}/{self.node_id}"
-        return f"{KIN_URL}{self.thread}/{self.kind}/{self.node_id}"
+            return f"{KIN_URL}{session_url(self.session_id)}/{self.kind}/{path_id(self.node_id)}"
+        return f"{KIN_URL}{self.thread}/{self.kind}/{path_id(self.node_id)}"
 
     @property
     def cost_usd(self) -> float | None:

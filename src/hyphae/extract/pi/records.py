@@ -6,11 +6,10 @@ was read off recorded format-3 sessions (June to December 2026) and checked agai
 documents Pi 1.11 ships. A field only those documents describe says so.
 """
 
-from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from hyphae.extract.described import Described, Kinded
 
@@ -200,7 +199,7 @@ class SystemMessage(Described):
     toolsRemoved: list[dict[str, Any]] | None = Field(
         default=None, description=f"Tools withdrawn from here on. {_DOCUMENTED}"
     )
-    timestamp: datetime | None = Field(default=None, description=_MESSAGE_TIME)
+    timestamp: AwareDatetime | None = Field(default=None, description=_MESSAGE_TIME)
 
 
 class UserMessage(Described):
@@ -212,7 +211,7 @@ class UserMessage(Described):
         description="The prompt. A `/skill:<name>` command arrives as a `<skill>` element holding "
         "the skill's text, then what was typed after the command",
     )
-    timestamp: datetime | None = Field(
+    timestamp: AwareDatetime | None = Field(
         default=None,
         description="When it was sent, in Unix milliseconds. Earlier than the entry's own "
         "timestamp when the message waited for a tool to finish",
@@ -225,7 +224,7 @@ class Diagnostic(Described):
     type: str | None = Field(
         default=None, description="What it was; `provider_transport_failure` in every recording"
     )
-    timestamp: datetime | None = Field(default=None, description="When, in Unix milliseconds")
+    timestamp: AwareDatetime | None = Field(default=None, description="When, in Unix milliseconds")
     error: dict[str, Any] | None = Field(
         default=None, description="The JavaScript error: `name`, `message`, `stack`"
     )
@@ -277,7 +276,7 @@ class AssistantMessage(Described):
     endTurn: bool | None = Field(
         default=None, description=f"Whether the model said it was done. {_DOCUMENTED}"
     )
-    timestamp: datetime | None = Field(
+    timestamp: AwareDatetime | None = Field(
         default=None, description="When the request was sent, in Unix milliseconds"
     )
     durationMs: int | None = Field(
@@ -301,7 +300,7 @@ class ToolResultMessage(Described):
         default=None, description=f"Tokens the tool itself spent on a model. {_DOCUMENTED}"
     )
     isError: bool | None = Field(default=None, description="Whether the tool failed")
-    timestamp: datetime | None = Field(
+    timestamp: AwareDatetime | None = Field(
         default=None, description="When the tool finished, in Unix milliseconds"
     )
     durationMs: int | None = Field(
@@ -327,7 +326,7 @@ class BashExecutionMessage(Described):
     excludeFromContext: bool | None = Field(
         default=None, description="The model never saw it (`!!`); true in every recording"
     )
-    timestamp: datetime | None = Field(default=None, description=_MESSAGE_TIME)
+    timestamp: AwareDatetime | None = Field(default=None, description=_MESSAGE_TIME)
 
 
 type Message = Annotated[
@@ -349,7 +348,9 @@ class SessionHeader(Described):
         default=None, description="The version of the file format, not of Pi, which nothing records"
     )
     id: str | None = Field(default=None, description="The session's id, also in its file's name")
-    timestamp: datetime | None = Field(default=None, description="When the session was created")
+    timestamp: AwareDatetime | None = Field(
+        default=None, description="When the session was created"
+    )
     cwd: str | None = Field(default=None, description="The working directory, absolute")
     parentSession: str | None = Field(
         default=None,
@@ -371,7 +372,7 @@ class Entry(Described):
     parentId: str | None = Field(
         default=None, description="The entry this one follows; null on the first of a tree"
     )
-    timestamp: datetime | None = Field(default=None, description="When the entry was written")
+    timestamp: AwareDatetime | None = Field(default=None, description="When the entry was written")
 
 
 class MessageEntry(Entry):

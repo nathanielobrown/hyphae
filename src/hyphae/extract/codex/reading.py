@@ -1,9 +1,10 @@
 """A rollout file as lines, each with its payload read by the model for its kind."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, TextIO
 
 from backports import zstd
 
@@ -14,7 +15,8 @@ from hyphae.extract.codex.records.kinds import LineKind
 from hyphae.extract.codex.records.responses import Item
 from hyphae.extract.described import Described
 from hyphae.extract.drift import Drift, DriftLog, validated
-from hyphae.extract.lines import RawLine, present, raw_lines
+from hyphae.extract.errors import TranscriptSchemaError
+from hyphae.extract.lines import RawLine, instant, present, raw_lines
 from hyphae.models.trace import RawRecord
 
 COMPRESSED = ".zst"
@@ -46,11 +48,8 @@ def read_thread(files: Sequence[Path], session_id: str, drift: DriftLog) -> list
     entries: list[Entry] = []
     for path in files:
         before = entries[-1].line_no if entries else 0
-        text = (
-            zstd.decompress(path.read_bytes()).decode()
-            if path.suffix == COMPRESSED
-            else path.read_text(encoding="utf-8")
-        )
+        with _opened(path) as file:
+            text = file.read()
         entries += (
             read_line(line._replace(line_no=before + line.line_no), session_id, drift)
             for line in raw_lines(text, session_id)
@@ -60,20 +59,27 @@ def read_thread(files: Sequence[Path], session_id: str, drift: DriftLog) -> list
 
 def first_line(path: Path) -> str:
     """A rollout's opening line, without decompressing the rest."""
-    if path.suffix == COMPRESSED:
-        with zstd.open(path, "rt", encoding="utf-8") as file:
-            return file.readline()
-    with path.open(encoding="utf-8") as file:
+    with _opened(path) as file:
         return file.readline()
+
+
+@contextmanager
+def _opened(path: Path) -> Generator[TextIO]:
+    """A rollout as text in either form, refusing one whose bytes are damaged."""
+    opener = zstd.open if path.suffix == COMPRESSED else open
+    try:
+        with opener(path, "rt", encoding="utf-8", newline="\n") as file:
+            yield file
+    except (zstd.ZstdError, EOFError, UnicodeDecodeError) as error:
+        raise TranscriptSchemaError(f"{path.name} is damaged and cannot be read") from error
 
 
 def read_line(line: RawLine, session_id: str, drift: DriftLog) -> Entry:
     """One line, with everything the models do not cover noted."""
     parsed = validated(Line, line.record, "line", session_id, line.line_no, drift)
     kind = present(parsed.type, session_id, line.line_no, "rollout", "type")
-    at = datetime.fromisoformat(
-        present(parsed.timestamp, session_id, line.line_no, kind, "timestamp")
-    )
+    stamp = present(parsed.timestamp, session_id, line.line_no, kind, "timestamp")
+    at = instant(stamp, f"Session {session_id}, line {line.line_no}: a {kind} record")
     raw = present(parsed.payload, session_id, line.line_no, kind, "payload")
     models: Mapping[str, type[Described]] = LINES
     named = kind

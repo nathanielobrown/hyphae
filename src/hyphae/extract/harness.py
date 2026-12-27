@@ -15,6 +15,7 @@ from typing import ClassVar
 
 from hyphae import settings
 from hyphae.extract.drift import DriftLog
+from hyphae.extract.errors import TranscriptSchemaError
 from hyphae.models.harness import Harness
 from hyphae.models.trace import SessionTrace
 from hyphae.pipeline import SessionSource
@@ -92,12 +93,37 @@ class HarnessExtractor[SourceT: HarnessSource](ABC):
         """Where a session ran, read from as little of it as says so; None when nothing does."""
 
     @abstractmethod
+    def read(self, source: SourceT) -> SessionTrace:
+        """Build one session's trace. Called through `extract`, which checks what comes back."""
+
     def extract(self, source: SourceT) -> SessionTrace:
-        """Read one session and build its trace."""
+        """Read one session and build its trace, refusing one that names two rows alike."""
+        trace = self.read(source)
+        _refuse_repeats(trace)
+        return trace
 
     def sessions(self, project: Path) -> list[SourceT]:
         """Every session recorded for a typed path."""
         return self.sessions_in(self.project_key(project))
+
+
+def _refuse_repeats(trace: SessionTrace) -> None:
+    """The store keys a row by its id within its thread, so a repeat could not be written."""
+    for rows in (
+        trace.turns,
+        trace.api_calls,
+        trace.tool_calls,
+        trace.compactions,
+        trace.interjections,
+    ):
+        held: set[tuple[str, str]] = set()
+        for row in rows:
+            key = (row.source, row.id)
+            if key in held:
+                raise TranscriptSchemaError(
+                    f"Session {trace.session.id}: two {type(row).__name__} rows share an id"
+                )
+            held.add(key)
 
 
 def fingerprint(files: Iterable[Path], *, relative_to: Path, version: str) -> str:

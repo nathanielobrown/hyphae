@@ -180,6 +180,7 @@ class _Reader:
         self.session_id = session_id
         self.source = source
         self.drift = drift
+        self.thread_id = thread_id
         self.own_from = own_from(entries, thread_id)
         self.counts = counted_turns(entries)
         self.first_model = _first_model(entries)
@@ -337,7 +338,7 @@ class _Reader:
             held = None
         if held is None:
             held = self.open_replies[key] = _Reply(
-                id=item.id or f"line-{entry.line_no}",
+                id=item.id or self._unnamed(entry),
                 turn=turn,
                 model=self.model,
                 effort=self.effort,
@@ -410,8 +411,12 @@ class _Reader:
         else:
             self.adrift.append((said, self._replayed(entry.line_no)))
 
+    def _unnamed(self, entry: Entry) -> str:
+        """The id of a row Codex gave none: the thread's keeps two sessions' lines apart."""
+        return f"{self.thread_id}:line-{entry.line_no}"
+
     def _said(self, item_id: str | None, sender: Sender, text: str, entry: Entry) -> Said:
-        return Said(item_id or f"line-{entry.line_no}", entry.line_no, entry.at, sender, text)
+        return Said(item_id or self._unnamed(entry), entry.line_no, entry.at, sender, text)
 
     def _step(self, step: ItemCompleted, entry: Entry) -> None:
         match entry.item:
@@ -480,7 +485,7 @@ class _Reader:
     def _empty_reply(self, turn: OpenTurn | None, entry: Entry) -> _Reply:
         """A reply that was billed and said nothing."""
         return _Reply(
-            id=f"line-{entry.line_no}",
+            id=self._unnamed(entry),
             turn=turn,
             model=self.model,
             effort=self.effort,
@@ -545,7 +550,7 @@ class _Reader:
         self.compactions.append(
             _Compaction(
                 # A copy leaves out the event that names it.
-                id=compacted.window_id or f"line-{entry.line_no}",
+                id=compacted.window_id or self._unnamed(entry),
                 at=entry.at,
                 line_no=entry.line_no,
                 model=self.model,

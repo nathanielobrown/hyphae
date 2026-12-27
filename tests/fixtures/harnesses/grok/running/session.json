@@ -321,7 +321,7 @@
       "pb": {
         "1": "Add a retry to the upload script.",
         "2": "d3e50de9-c0ed-42c1-8050-65b1f058845c",
-        "3": "",
+        "3": {},
         "4": 1,
         "10": {
           "$ref": "earlier-state"
@@ -507,7 +507,7 @@
       "pb": {
         "1": "Stop, wrong file.",
         "2": "06391421-c6f1-4568-8137-058b2c5bcbd9",
-        "3": "",
+        "3": {},
         "4": 1,
         "10": {
           "$ref": "earlier-state"

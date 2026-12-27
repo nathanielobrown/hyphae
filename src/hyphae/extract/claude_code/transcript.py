@@ -41,7 +41,7 @@ from hyphae.extract.claude_code.records.system import TurnDurationRecord
 from hyphae.extract.claude_code.records.user import UserRecord
 from hyphae.extract.drift import Drift, DriftLog, validated
 from hyphae.extract.errors import TranscriptSchemaError
-from hyphae.extract.lines import present, raw_lines
+from hyphae.extract.lines import instant, present, raw_lines
 from hyphae.models.harness import Harness
 from hyphae.models.trace import PrLink, RawRecord, Session
 
@@ -144,7 +144,7 @@ def timestamp_of(record: Record) -> datetime | None:
     """A record's timestamp. Absent on the bookkeeping types, which carry no time at all."""
     if not isinstance(record, Timestamped) or record.timestamp is None:
         return None
-    return datetime.fromisoformat(record.timestamp)
+    return instant(record.timestamp, f"A {record.type} record")
 
 
 def session_of(lines: list[Line], session_id: str, transcript: Path) -> Session:

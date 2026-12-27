@@ -128,7 +128,7 @@
       "pb": {
         "1": "Add a retry to the upload script.",
         "2": "6a920486-0c8b-470b-9630-da1b4a9cadce",
-        "3": "",
+        "3": {},
         "4": 1,
         "10": {
           "$ref": "earlier-state"
