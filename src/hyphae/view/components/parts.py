@@ -256,23 +256,40 @@ def enrichment_line(*, item: Detail | None) -> Html | None:
     return htpy.span(".enrichment-line", data_enrichment_line=item.name)[
         [
             htpy.span(data_field=item.name)[inline_markdown.render(item.head, links=True)],
-            [" ", _whole(item=item, target="closest .enrichment-line", classes=".more")]
+            [
+                " ",
+                whole_link(
+                    name=item.name,
+                    url=item.url,
+                    cut=item.cut,
+                    target="closest .enrichment-line",
+                    classes=".more",
+                ),
+            ]
             if item.cut
             else None,
         ]
     ]
 
 
-def _whole(*, item: Detail, target: str, classes: str) -> Html:
-    """The link that fetches the rest of a cut value into the block its head stood in."""
+def whole_link(*, name: str, url: str, cut: int, target: str, classes: str) -> Html:
+    """The link that fetches the rest of a cut value into the block its head stood in.
+
+    A `cut` of zero is a value with nothing stopped short and something left out whole: a call
+    that passed more arguments than a pane lays out.
+    """
     return htpy.a(
         classes,
-        data_whole=item.name,
-        href=item.url,
-        hx_get=item.url,
+        data_whole=name,
+        href=url,
+        hx_get=url,
         hx_target=target,
         hx_swap="outerHTML",
-    )[["+", htpy.span(data_field="cut")[fmt.count(item.cut)], " more character(s)"]]
+    )[
+        ["+", htpy.span(data_field="cut")[fmt.count(cut)], " more character(s)"]
+        if cut
+        else "every argument"
+    ]
 
 
 def prose(*, field: str, value: str | None) -> Html:
@@ -358,7 +375,15 @@ def detail(*, item: Detail) -> Html:
         [
             htpy.h3[label(item.name)],
             shown,
-            htpy.p(".more")[_whole(item=item, target="closest .detail", classes="")]
+            htpy.p(".more")[
+                whole_link(
+                    name=item.name,
+                    url=item.url,
+                    cut=item.cut,
+                    target="closest .detail",
+                    classes="",
+                )
+            ]
             if item.cut
             else None,
         ]

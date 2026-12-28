@@ -29,11 +29,9 @@ from tests.view.budgets import (
 )
 from tests.view.conftest import (
     Planter,
-    block,
     fields,
     inside,
     one,
-    plain,
     suggestions,
 )
 
@@ -264,4 +262,10 @@ def test_a_long_value_is_cut_before_it_reaches_a_page_or_a_fragment(
     # assertion here reaches: the mark lands inside the highlighted block, where it is one
     # more character for the lexer to make of what it will. Read back through the markup,
     # because a value that came back marked up is only cut if a reader still sees the cut.
-    assert plain(block(ran, "command")) == "x" * bounds.DETAIL.default + ELLIPSIS
+    # A tool's arguments are one detail between them, so a description that spends the width
+    # leaves the command none, and the count of what is missing holds the whole of it.
+    assert inside(ran, "data-detail", "input", "data-argument") == ["description"]
+    shown = fields(ran, "data-detail", "input")
+    described = "for " + long
+    assert shown["argument"] == described[: bounds.DETAIL.default] + ELLIPSIS
+    assert shown["cut"] == f"{len(described) + len(long) - bounds.DETAIL.default:,}"

@@ -1,10 +1,11 @@
 """What the shared macros answer, run against a real DuckDB rather than read as text.
 
-The bounding macros are weighed in `tests/view/test_bounds.py`, which owns the cut protocol.
+The bounding macros are weighed in `tests/view/test_bounds__widths.py`, which owns the cut protocol.
 This module holds the ones whose contract is a value: what they answer for a key the table has,
 for one it does not, and for NULL.
 """
 
+import json
 from collections.abc import Generator
 from pathlib import Path
 
@@ -130,6 +131,50 @@ def test_notice_summary_answers_the_sentence_inside_a_tasks_notice(
     for prompt, expected in cases.items():
         answer = installed.execute("SELECT notice_summary($p)", {"p": prompt}).fetchone()
         assert answer == (expected,), prompt
+
+
+def test_tool_arguments_answers_each_argument_with_its_type_and_length(
+    installed: duckdb.DuckDBPyConnection,
+) -> None:
+    """A tool's input comes apart into its arguments, in the order the agent passed them.
+
+    Invented input: the names carry the characters a JSON pointer gives a meaning of its own,
+    which no recorded tool does and an MCP server is free to.
+    """
+    passed = {
+        "a/b": "slash",
+        "a~b": "tilde",
+        "a.b": "dot",
+        "none": None,
+        "many": [1, "two"],
+        "text": "x" * 30,
+        "beyond": True,
+    }
+    asked = "SELECT tool_arguments($input, 5, 20, 8)"
+    row = installed.execute(asked, {"input": json.dumps(passed)}).fetchone()
+    assert row is not None
+    # Six of the seven: one past the five asked for, which is how a page learns there are more...
+    assert row[0] == [
+        {"name": "a/b", "kind": "VARCHAR", "value": "slash", "value_chars": 5},
+        {"name": "a~b", "kind": "VARCHAR", "value": "tilde", "value_chars": 5},
+        {"name": "a.b", "kind": "VARCHAR", "value": "dot", "value_chars": 3},
+        # ...a null argument is one the agent passed, and is not left out...
+        {"name": "none", "kind": "NULL", "value": None, "value_chars": None},
+        # ...a list arrives as JSON, cut one character past the width, beside its whole length.
+        {"name": "many", "kind": "ARRAY", "value": '[1,"two"]', "value_chars": 9},
+        {"name": "text", "kind": "VARCHAR", "value": "x" * 9, "value_chars": 30},
+    ]
+
+
+@pytest.mark.parametrize(
+    "stored", ["*** Begin Patch", "[1, 2]", '"a string"', None], ids=["text", "list", "str", "null"]
+)
+def test_tool_arguments_answers_null_for_an_input_that_is_not_an_object(
+    installed: duckdb.DuckDBPyConnection, stored: str | None
+) -> None:
+    """Codex passes some tools bare text, which has no arguments to take apart."""
+    answered = installed.execute("SELECT tool_arguments($input, 5, 20, 8)", {"input": stored})
+    assert answered.fetchone() == (None,)
 
 
 @pytest.mark.parametrize(

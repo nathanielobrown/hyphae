@@ -67,6 +67,7 @@ def _shaped(given: str | None, project: str | None, chars: int) -> str:
 # without a recorded call is a rule this sweep never sees rather than one it silently blesses.
 _MARKS = {
     "Read": "📖",
+    "Edit": "📝",
     "Bash": "⚡",
     "Agent": "👉",
     "SendMessage": "📬",
@@ -92,7 +93,7 @@ def _named(
 
     match name:
         # A path, read against the project the way the shape rule reads one.
-        case "Read":
+        case "Read" | "Edit":
             words = _shaped(given, project, chars) if head("file_path") else ""
         # What the caller named it, else the first line of what ran: a description is the one
         # line a row can hold, and a heredoc is a screenful. No command is no Bash title — the

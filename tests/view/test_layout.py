@@ -121,6 +121,7 @@ LAYERED = {
     "links": SHARED,
     "failures": SHARED,
     "builders": SHARED,
+    "arguments": SHARED,
     "detail": SHARED,
     "bounds": LEAF,
 }

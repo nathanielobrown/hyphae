@@ -261,7 +261,7 @@ def test_the_projects_the_filter_box_suggests(repository: SessionRepository) -> 
     """Every project the corpus names, busiest first."""
     assert repository.projects(widths=LIST).rows == [
         Project(MYCELIA, 16),
-        Project("/Users/nob/repos/aiobserve", 1),
+        Project("/Users/nob/repos/aiobserve", 2),
         Project("/Users/nob/repos/factory", 1),
         Project("/Users/nob/repos/mac_settings", 1),
         Project("/Users/nob/repos/writer", 1),

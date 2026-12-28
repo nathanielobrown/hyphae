@@ -17,6 +17,7 @@ from typing import NamedTuple
 
 from hyphae.models.harness import Harness
 from hyphae.models.trace import Sender
+from hyphae.view.arguments import Passed
 from hyphae.view.citation import Cited
 from hyphae.view.detail import Detail
 from hyphae.view.enrichment import Enrichment, EnrichmentLines
@@ -462,7 +463,9 @@ class Body(NamedTuple):
 
     facts: Facts
     said: Said | None
-    details: Sequence[Detail]
+    # Cut to the pane's width, in the order they are read: a tool call's arguments are the one
+    # value that is several, so they arrive laid out rather than as a head.
+    details: Sequence[Detail | Passed]
     archived: Archived
     # None for every kind but a turn, the one node a message is delivered into.
     heard: Heard | None
@@ -579,3 +582,6 @@ class Detailed(NamedTuple):
 
     whole: Whole
     syntax: highlight.Syntax | None
+    # A tool call's arguments laid out, on the one value that is several; None on the rest, and
+    # on an input the harness recorded as something other than a JSON object.
+    passed: Passed | None

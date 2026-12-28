@@ -134,6 +134,11 @@ WASH = 0.12
 BADGE = 0.60
 
 
+# How much of `--bad` and of `--good` the ground under a changed line carries
+# (`view/static/pygments.css`). A line keeps its syntax's own colours, so every one lands on both.
+DIFF = 0.10
+
+
 def _channel(value: int) -> float:
     """One sRGB channel, linearised — the relative-luminance formula's own step."""
     scaled = value / 255
@@ -168,7 +173,8 @@ def test_both_schemes_print_every_color_of_text_readably(client: TestClient) -> 
     Read off the served stylesheet rather than written down, so a token retuned for one scheme
     cannot quietly darken the other. The surfaces are the page itself and the one wash the
     sheet composes rather than names — 12% of the accent, which a targeted record and a
-    hovered node are both painted with, and which is where `--dim` comes closest to failing.
+    hovered node are both painted with — and the two grounds a changed line stands on, which is
+    where `--dim` comes closest to failing.
     A chip's outline is its own text color (`currentColor`), so it clears whatever this does.
 
     The cost badge is read apart from the rest: it is a surface only the dollar value is
@@ -187,7 +193,7 @@ def test_both_schemes_print_every_color_of_text_readably(client: TestClient) -> 
     # badge's warm ground and the context bar's palette (`view/static/nav-tree.css` spends it).
     # A surface carries no text of its own, so what holds it is the eye on the gallery
     # (`.claude/rules/viewer-ui.md`) and the ramp below, not a contrast ratio.
-    assert set(light) == {"ink", "dim", "line", "paper", "mark", "bad"} | {
+    assert set(light) == {"ink", "dim", "line", "paper", "mark", "bad", "good"} | {
         "hot",
         "ctx-base",
         "ctx-past",
@@ -200,8 +206,12 @@ def test_both_schemes_print_every_color_of_text_readably(client: TestClient) -> 
             "the page": tokens["paper"],
             "the wash": _over(tokens["mark"], tokens["paper"], WASH),
         }
-        for role in ("ink", "dim", "mark", "bad"):
-            for where, surface in surfaces.items():
+        changed = {
+            "a removed line": _over(tokens["bad"], tokens["paper"], DIFF),
+            "an added line": _over(tokens["good"], tokens["paper"], DIFF),
+        }
+        for role in ("ink", "dim", "mark", "bad", "good"):
+            for where, surface in (surfaces | changed).items():
                 ratio = _contrast(tokens[role], surface)
                 assert ratio >= READABLE, f"{scheme} --{role} on {where}: {ratio:.2f}:1"
         # The badge composes over both of them, because the row under it may be the hovered one.

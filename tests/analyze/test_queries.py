@@ -72,6 +72,8 @@ VIEW_SIZES = {
     "detail_chars": "40",
     "interjection_chars": "40",
     "chunk_chars": "500",
+    # Arguments a tool's pane lays out, which is members of one value and not rows.
+    "head_arguments": "10",
     # Rows and members a page shows. Above one, so a level with several children answers with
     # more than the single row this tier's own assertion would accept.
     "page_records": "10",
@@ -197,13 +199,6 @@ FIXTURE_BINDINGS: dict[str, dict[str, str]] = {
     "view_call_text": {"session_id": ANCESTOR, "source": MAIN, "api_call_id": DENSE_TURN_CALL},
     "view_call_thinking": {"session_id": ANCESTOR, "source": MAIN, "api_call_id": DENSE_TURN_CALL},
     "view_tool_input": {
-        "session_id": FORK_ORIGIN,
-        "source": FORK_ORIGIN_RUN,
-        "tool_call_id": DENSE_TOOL,
-    },
-    # The command arm answers NULL off a call that is not a `Bash` call, which is a row and
-    # not a failure — the smoke run asks whether the query runs.
-    "view_tool_command": {
         "session_id": FORK_ORIGIN,
         "source": FORK_ORIGIN_RUN,
         "tool_call_id": DENSE_TOOL,
@@ -386,20 +381,24 @@ def test_a_detail_spec_fetches_the_one_column_its_statement_answers(
     reads the statement's columns off a real run, because the model's own default would let a
     statement that dropped `result_type` come back as the `None` a suffix-less file reads as.
 
-    That column is the one allowed beside `value`, and only where `Written.NAMED_FILE` says
-    the row is what decides the markup — `detail.syntax_of` subscripts it there, on the fetched
-    row as well as the previewed one. Derived from the spec rather than listed, so the
-    exception stays tied to the arm that needs it.
+    Two ways of writing a value need more of the row than the value, and are allowed exactly
+    that: `Written.NAMED_FILE` the suffix `detail.syntax_of` places, `Written.ARGUMENTS` the
+    tool and what it was passed. Keyed by the arm rather than by the query, so each exception
+    stays tied to what needs it.
     """
     statement = FETCHED[spec.route]
-    marks_itself = {"result_type"} if spec.written is Written.NAMED_FILE else set()
-    assert set(answered(statement, run_query, enriched_query)) == {"value"} | marks_itself
+    beside = {
+        Written.NAMED_FILE: {"result_type"},
+        Written.ARGUMENTS: {"tool_name", "arguments"},
+    }.get(spec.written, set())
+    assert set(answered(statement, run_query, enriched_query)) == {"value"} | beside
     with open_store(enriched_db, read_only=True, wait=PAGE_WAIT) as store:
         whole = spec.whole(store, FIXTURE_BINDINGS[statement])
     # Keyed at a row the corpus holds, so the model is built; whether the row holds a value is
     # the scenario sweep's claim (`tests/view/pages/node/test_node__registry.py`), not this one's.
     assert whole is not None, statement
     assert (whole.result_type is not None) == (spec.written is Written.NAMED_FILE)
+    assert (whole.arguments is not None) == (spec.written is Written.ARGUMENTS)
     # And it cites the statement it ran, at the keys it was given: the footer's line.
     assert whole.citation.name == statement
     assert dict(whole.citation.bindings).items() >= FIXTURE_BINDINGS[statement].items()

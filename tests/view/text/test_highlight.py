@@ -12,7 +12,7 @@ import json
 
 from hyphae.store import library
 from hyphae.view import bounds
-from hyphae.view.text.highlight import Syntax, by_suffix, lit
+from hyphae.view.text.highlight import Syntax, by_suffix, difference, lit
 from tests.view.conftest import classed, plain
 
 # One tool argument in the shape a recorded one has — a path and a pattern — with markup put
@@ -272,3 +272,94 @@ def test_a_file_name_is_what_says_which_syntax_a_read_returned() -> None:
     # And a name this map does place is one the marker can read: a suffix with no lexer
     # behind it would raise on the first file that carried it.
     assert lit("# Title", markdown).syntax is Syntax.MARKDOWN
+
+
+def test_a_script_fed_to_a_command_is_marked_up_as_the_script() -> None:
+    """A heredoc's opening line names what the lines under it are written in, and they are read so.
+
+    Invented commands, in the shapes the canonical store holds 14,267 of.
+    """
+    # Python fed to `python -` reads as Python: the shell's lexer has no keyword class for `def`...
+    fed = lit("cd /tmp && python3 - <<'EOF'\ndef f():\n    return 1\nEOF\necho done", Syntax.BASH)
+    assert '<span class="k">def</span>' in fed.html
+    # ...and the shell takes over again on the line that closes it.
+    assert '<span class="nb">echo</span>' in fed.html
+    assert plain(fed.html).endswith("EOF\necho done")
+    # A file's suffix says the same of a script on its way to disk...
+    written = lit("cat > run.sql <<EOF\nSELECT 1\nEOF", Syntax.BASH)
+    assert '<span class="k">SELECT</span>' in written.html
+    # ...a command cut before its heredoc closed is still read as what it had begun...
+    cut = lit("python3 <<EOF\ndef f():\n    ret…", Syntax.BASH)
+    assert '<span class="k">def</span>' in cut.html
+    # ...and one whose opener names nothing stays the shell's.
+    message = lit("git commit -m \"$(cat <<'EOF'\ndef is a word\nEOF\n)\"", Syntax.BASH)
+    assert '<span class="k">def</span>' not in message.html
+
+
+def test_a_diff_a_command_printed_is_marked_up_as_one() -> None:
+    """No result says it is a diff, so the line git opens each file with is what says it."""
+    printed = "diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n@@ -1 +1 @@\n-old\n+new\n"
+    shown = lit(printed, Syntax.JSON)
+    assert shown.syntax is Syntax.DIFF
+    assert '<span class="gd">-old</span>' in shown.html
+    assert '<span class="gi">+new</span>' in shown.html
+    assert plain(shown.html) == printed
+    # Prose that mentions one mid-line is still prose.
+    assert lit("ran diff --git a/x b/x", Syntax.JSON).syntax is None
+
+
+def test_an_edit_reads_as_the_lines_it_changed() -> None:
+    """The two sides of an edit come back as one block: what went, what came, and what stood near.
+
+    Invented, so that each line's part in it can be read off its text.
+    """
+    kept = [f"keep_{number} = {number}" for number in range(20)]
+    old = "\n".join([*kept[:10], "gone = '<b>'", *kept[10:]])
+    new = "\n".join([*kept[:10], "came = 1", "also = 2", *kept[10:]])
+    shown = difference(old, new, Syntax.PYTHON)
+    # Three lines either side of the change are kept, and a gap stands for the rest at each end...
+    assert plain(shown.html).split("\n") == [
+        "⋯",
+        *(f"  {line}" for line in kept[7:10]),
+        "- gone = '<b>'",
+        "+ came = 1",
+        "+ also = 2",
+        *(f"  {line}" for line in kept[10:13]),
+        "⋯",
+        "",
+    ]
+    # ...the counts are of lines, one side against the other...
+    assert (shown.removed, shown.added) == (1, 2)
+    # ...and what the agent wrote is marked up as its file is, and still arrives as text.
+    assert shown.html.count("<del>") == 1
+    assert shown.html.count("<ins>") == 2
+    assert '<span class="mi">2</span>' in shown.html
+    assert "<b>" not in shown.html
+
+
+def test_a_string_over_several_lines_is_still_a_string_on_each() -> None:
+    """A side is lexed whole and then cut, so a docstring's second line is not read as code."""
+    old = 'def f():\n    """One.\n\n    import nothing.\n    """'
+    shown = difference(old, old.replace("One", "Two"), Syntax.PYTHON)
+    assert '<span class="kn">import</span>' not in shown.html
+
+
+def test_an_edit_with_one_side_empty_counts_no_line_for_it() -> None:
+    """An edit that only adds, or only removes, does not claim a blank line on the other side."""
+    added = difference("", "one\ntwo", None)
+    assert (added.removed, added.added) == (0, 2)
+    removed = difference("one\ntwo", "", None)
+    assert (removed.removed, removed.added) == (2, 0)
+
+
+def test_an_edit_too_long_to_compare_is_shown_as_one_side_then_the_other() -> None:
+    """Comparing costs the product of the two lengths, so past a limit nothing is compared.
+
+    Invented: the longest side the canonical store holds is 372 lines.
+    """
+    old = "\n".join(f"line {number}" for number in range(bounds.DIFF_LINES + 1))
+    shown = difference(old, old + "\nlast", None)
+    assert (shown.removed, shown.added) == (bounds.DIFF_LINES + 1, bounds.DIFF_LINES + 2)
+    # The same two sides one line under the limit compare to the single line that differs.
+    under = "\n".join(old.split("\n")[: bounds.DIFF_LINES - 1])
+    assert difference(under, under + "\nlast", None)[1:] == (0, 1)

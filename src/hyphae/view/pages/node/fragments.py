@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from hyphae.store import library
 from hyphae.store.handle import Store
 from hyphae.view import bounds
+from hyphae.view.arguments import passed
 from hyphae.view.detail import Spec, Written, syntax_of
 from hyphae.view.enrichment import enriched
 from hyphae.view.nodes import Kind, Ref
@@ -119,7 +120,7 @@ def detailed(store: Store, spec: Spec, keys: Mapping[str, str]) -> Detailed:
         # otherwise fail on the missing table rather than on the missing line.
         raise Missing("No enrichment pass has written to this store.")
     whole = spec.whole(store, keys)
-    # A row can exist with nothing under it — a `Read` has no command, a turn no prompt — and
+    # A row can exist with nothing under it — a tool that returned nothing, a turn no prompt — and
     # that is a 404 and not an empty page: nothing on a pane links here unless there is a
     # value to fetch, so a request for one that is not there is a URL somebody typed or a
     # link somebody kept.
@@ -128,6 +129,9 @@ def detailed(store: Store, spec: Spec, keys: Mapping[str, str]) -> Detailed:
     return Detailed(
         whole=Whole(whole.value, spec.name, library.citation(*whole.citation)),
         syntax=syntax_of(spec.written, vars(whole)),
+        passed=passed(whole.tool_name or "", whole.arguments, size=None, url=None)
+        if whole.arguments is not None
+        else None,
     )
 
 

@@ -53,9 +53,8 @@ HEADERS: dict[type[NodeHeader], str] = {
 }
 
 # The statement that answers one of a header's fat fields whole, by the header and the field
-# it cut: the ten values a node's pane previews out of its header and fetches the rest of.
-# A `Bash` call's command is a value of its own because a shell command is read as shell, not
-# as a string inside JSON; a run's prompt and result are read off the call that spawned it.
+# it cut: what a node's pane previews out of its header and fetches the rest of. A run's prompt
+# and result are read off the call that spawned it.
 VALUES: dict[tuple[type[NodeHeader], str], str] = {
     (TurnHeader, "prompt"): "view_turn_prompt",
     (TurnHeader, "command_args"): "view_turn_command_args",
@@ -66,7 +65,6 @@ VALUES: dict[tuple[type[NodeHeader], str], str] = {
     (CallHeader, "thinking"): "view_call_thinking",
     (ToolHeader, "input"): "view_tool_input",
     (ToolHeader, "result"): "view_tool_result",
-    (ToolHeader, "command"): "view_tool_command",
 }
 
 # The statement that pages one shape of children log, by the row model it lists, and what
@@ -129,8 +127,8 @@ class NodeRepository:
     ) -> WholeValue | None:
         """The whole of one field the header cut, or None where the store holds no such node.
 
-        A node the store holds with nothing under the field — a `Read` has no command, a turn
-        no prompt — is a `WholeValue` whose `value` is None: the row, without the value.
+        A node the store holds with nothing under the field — a tool that returned nothing,
+        a turn no prompt — is a `WholeValue` whose `value` is None: the row, without the value.
         """
         statement = VALUES[model, field]
         bindings = library.bind(statement, widths, {}, **keys)

@@ -241,6 +241,14 @@ RELAYED_NESTED = "a0621f9014147e13c"
 PARALLEL = "5f4b59fb-a9a8-4ca1-af62-a64b9d0ce515"
 PARALLEL_RUNS = ("a43bfe9fc86734ff1", "aa52d3fe48cec7f58")
 
+# The session whose calls keep the code they were passed, and the turn they all hang off.
+EDITS = "6589c43c-4dfb-4479-b1ca-2ecf59c2a13a"
+EDITED_DOC = "toolu_01W6ASeoKTb2JFe8eWWhCFnu"
+EDITED_PYTHON = "toolu_018AEw4FfMDiKttBxkfstTt5"
+EDIT_REFUSED = "toolu_01QNvtxLjCSaWvJtdZfFPgSa"
+HEREDOC = "toolu_015Yk6moZgJPDfFo3j7Pus3p"
+GIT_DIFF = "toolu_01TRsuiTEqRLUVgadbXgP5Mr"
+
 SourceFactory = Callable[[str, str], ClaudeCodeSource]
 TraceFactory = Callable[[str, str], SessionTrace]
 PlantedFactory = Callable[[str, str, dict[str, str]], ClaudeCodeSource]

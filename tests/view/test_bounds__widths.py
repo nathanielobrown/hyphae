@@ -25,9 +25,13 @@ VIEW = Path(hyphae.view.__file__).parent
 # numbers they are about — what is repeated here is the number and not the reason for it.
 PROFILES: dict[str, bounds.Widths] = {
     "NAV_TREE_WIDTHS": bounds.NavTree(nav_chars=110, chip_chars=110, log_chars=110),
-    "HEADER_WIDTHS": bounds.Header(head_chars=100, item_chars=60, head_items=5, chip_chars=100),
+    "HEADER_WIDTHS": bounds.Header(
+        head_chars=100, item_chars=60, head_items=5, chip_chars=100, head_arguments=12
+    ),
     "LOG_WIDTHS": bounds.Log(log_chars=300, chip_chars=300),
-    "EXPANSION_WIDTHS": bounds.Expansion(head_chars=100, detail_chars=100),
+    "EXPANSION_WIDTHS": bounds.Expansion(
+        head_chars=100, detail_chars=100, item_chars=60, head_arguments=12
+    ),
     "POPOVER_WIDTHS": bounds.Popover(model_chars=60, chip_chars=60, item_chars=60, head_items=5),
     "LIST_WIDTHS": bounds.SessionList(
         head_chars=100,

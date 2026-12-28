@@ -35,7 +35,7 @@ class Detail(NamedTuple):
     cut: int
     url: str
     # What the head is marked up as, where the record says what the value is written in — the
-    # shell a `Bash` call ran, the file a `Read` returned.
+    # file a `Read` returned.
     syntax: highlight.Syntax | None
     # And whether what is left is the markdown someone wrote it in. A person and a model write
     # markdown; a program writes what it writes, so a tool's arguments and its output are
@@ -49,12 +49,12 @@ class Written(StrEnum):
     # A person or a model wrote it, so it is prose and rendered as the markdown it was
     # written in. Every other member is something a program wrote, printed as it was stored.
     MARKDOWN = "markdown"
-    # The two a record names outright: a `Bash` call ran shell, and a tool's arguments are an
-    # object, so neither has to ask the row what it is holding.
-    BASH = "bash"
-    JSON = "json"
-    # And the one that does ask: the suffix of the file a `Read` returned, else JSON. It is
-    # the one arm whose fetch binds `head_chars`, because that suffix is cut in SQL.
+    # A tool's arguments, which are several values rather than one: laid out an argument at a
+    # time (`view/arguments.py`), and as JSON where the harness recorded no object to take apart.
+    ARGUMENTS = "arguments"
+    # And the one that asks the row what it is holding: the suffix of the file a `Read`
+    # returned, else JSON. It is the one arm whose fetch binds `head_chars`, because that suffix
+    # is cut in SQL.
     NAMED_FILE = "file"
     # A line an enrichment pass wrote: a span rather than a block, and the only kind whose
     # fetch is gated — a store no pass has touched holds no table to read it from.
@@ -136,19 +136,12 @@ CALL_THINKING = Spec(
     valued(CallHeader, "thinking"),
     Written.MARKDOWN,
 )
-# And what a tool call's pane previews. The command first, where the call ran one: it is what
-# the input is about, and the input below it is the record it was read out of.
-TOOL_COMMAND = Spec(
-    "command",
-    "/fragment/command/session/{session_id}/thread/{source}/tool/{tool_call_id}",
-    valued(ToolHeader, "command"),
-    Written.BASH,
-)
+# And what a tool call's pane previews: what it was asked, and what it answered.
 TOOL_INPUT = Spec(
     "input",
     "/fragment/input/session/{session_id}/thread/{source}/tool/{tool_call_id}",
     valued(ToolHeader, "input"),
-    Written.JSON,
+    Written.ARGUMENTS,
 )
 TOOL_RESULT = Spec(
     "result",
@@ -168,7 +161,6 @@ DETAILS: tuple[Spec, ...] = (
     RUN_RESULT,
     CALL_TEXT,
     CALL_THINKING,
-    TOOL_COMMAND,
     TOOL_INPUT,
     TOOL_RESULT,
 )
@@ -185,9 +177,7 @@ def syntax_of(written: Written, row: Mapping[str, Any]) -> highlight.Syntax | No
     match written:
         case Written.MARKDOWN | Written.LINE:
             return None
-        case Written.BASH:
-            return highlight.Syntax.BASH
-        case Written.JSON:
+        case Written.ARGUMENTS:
             return highlight.Syntax.JSON
         case Written.NAMED_FILE:
             return highlight.by_suffix(row["result_type"]) or highlight.Syntax.JSON

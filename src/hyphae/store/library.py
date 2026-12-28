@@ -150,6 +150,7 @@ PARAM_TYPES: dict[str, ParamType] = {
             "after",
             "errors",
             "first_line",
+            "head_arguments",
             "head_items",
             "head_kinds",
             "head_projects",
@@ -242,7 +243,7 @@ DRAW_SEED = "hyphae"
 UNATTRIBUTED = "(unattributed)"
 
 # The prefix that marks a query as the viewer's. The viewer's payload bound is a property of
-# its queries, so its tier scans them as a set (`tests/view/test_bounds.py`).
+# its queries, so its tier scans them as a set (`tests/view/test_bounds__queries.py`).
 VIEW_PREFIX = "view_"
 
 

@@ -141,6 +141,15 @@ INDENT_CHARS = 20_000
 # neither of those is counted in bytes. So a multibyte value under this ceiling is marked up
 # even where its bytes run past it, which is deliberate: the cost follows the tokens.
 HIGHLIGHT_CHARS = 256_000
+# How an edit's two sides are compared (`view/text/highlight.py:difference`): the unchanged lines
+# kept around a change, and how many lines a side may hold before the comparison, which is
+# cubic in lines that repeat, gives way to printing one side after the other.
+DIFF_CONTEXT = 3
+DIFF_LINES = 500
+# How a tool's arguments are placed (`view/arguments.py`): the longest value that reads on a line
+# beside others, and how much text two arguments share before one is called a repeat of the other.
+CAPTION_CHARS = 120
+REPEAT_CHARS = 20
 # What one row of the NavTree may weigh, whole: its markup, a title of
 # `NAV_TREE_WIDTHS.nav_chars` characters that each escape to five bytes, and the knobs every
 # link repeats. The NavTree is what multiplies — `1 + DEPTH * (KIN + 1)` rows spend this 3,217
@@ -214,6 +223,8 @@ class Header(NamedTuple):
     head_chars: int
     item_chars: int
     head_items: int
+    # How many of a tool call's arguments the pane lays out.
+    head_arguments: int
     # A compaction's trigger, when the compaction is the node.
     chip_chars: int
 
@@ -229,6 +240,8 @@ class Expansion(NamedTuple):
     """A child's body opened in place, from a log row's View button."""
 
     head_chars: int
+    item_chars: int
+    head_arguments: int
     # A body renders facts and no fat value, so the columns a pane would preview are read at
     # the width the title is cut from rather than at the reader's `?detail=`.
     detail_chars: int
@@ -328,14 +341,22 @@ NAV_TREE_WIDTHS = NavTree(nav_chars=_NAV_CHARS, chip_chars=_NAV_CHARS, log_chars
 _HEADER_CHARS = 100
 _HEADER_ITEM_CHARS = 60
 _HEADER_ITEMS = 5
+# The widest call any harness recorded passed nine arguments (live store, 2026-12-28).
+_HEADER_ARGUMENTS = 12
 HEADER_WIDTHS = Header(
     head_chars=_HEADER_CHARS,
     item_chars=_HEADER_ITEM_CHARS,
     head_items=_HEADER_ITEMS,
+    head_arguments=_HEADER_ARGUMENTS,
     chip_chars=_HEADER_CHARS,
 )
 LOG_WIDTHS = Log(log_chars=library.LOG_CHARS, chip_chars=library.LOG_CHARS)
-EXPANSION_WIDTHS = Expansion(head_chars=_HEADER_CHARS, detail_chars=_HEADER_CHARS)
+EXPANSION_WIDTHS = Expansion(
+    head_chars=_HEADER_CHARS,
+    item_chars=_HEADER_ITEM_CHARS,
+    head_arguments=_HEADER_ARGUMENTS,
+    detail_chars=_HEADER_CHARS,
+)
 POPOVER_WIDTHS = Popover(
     # How much of a model name the popover prints, and the width its per-model token groups are
     # keyed at. Wide enough that nothing our price table names is cut — the longest key is 24

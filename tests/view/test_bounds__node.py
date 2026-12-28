@@ -18,8 +18,10 @@ from fastapi.testclient import TestClient
 from hyphae.pricing import MODELS
 from hyphae.view import bounds, nodes
 from hyphae.view.app import build_app
+from hyphae.view.arguments import passed
+from hyphae.view.pages.node.markup import arguments
 from hyphae.view.text.format import ELLIPSIS
-from tests.conftest import SENDERS
+from tests.conftest import SENDERS, macro_connection
 from tests.view.budgets import (
     DEAR_PANE_DETAILS,
     DESCRIBED_AT_EVERY_CAP,
@@ -62,6 +64,9 @@ PRICED_ROWS = {
     # The class carries the wall a quoted value wears as well as the name of the part, so the
     # match reads the whole attribute: a pattern pinned to `detail"` would stop pricing a prose
     # preview the moment one was walled.
+    # What a tool was passed, before the previews beside it because it is a section like theirs:
+    # many values under names of their own, so it is priced by what the pane has left for it.
+    "arguments": r'<section class="detail arguments".*?</section>',
     "detail": r'<section class="detail[^"]*".*?</section>',
     # The messages a turn heard, once a page: the section is the row, since what it holds is
     # capped rather than paged.
@@ -424,6 +429,68 @@ def test_a_node_page_at_the_widest_knobs_costs_what_the_ceiling_budgets(
     widest = max((chrome for chrome, _ in split), key=lambda page: len(page.encode()))
     assert len(widest.encode()) <= MEASURED_NODE_CHROME, len(widest.encode())
     reached_the_caps(split)
+
+
+# The dearest things a call can be passed, one per way the layout prints a value. Invented, each
+# to spend the preview on the construct that costs the most markup for its characters.
+_WIDE = "&" * (bounds.HEADER_WIDTHS.item_chars + 1)
+DEAR_ARGUMENTS: dict[str, tuple[str, dict[str, object]]] = {
+    "more captions than a pane lays out, each under a name as long as one gets": (
+        "Custom",
+        {f"{i}{_WIDE}": "&" * bounds.CAPTION_CHARS for i in range(99)},
+    ),
+    "as many blocks of a type the page marks up": (
+        "Custom",
+        {f"{i}{_WIDE}": ["&"] * bounds.CAPTION_CHARS for i in range(99)},
+    ),
+    "a fenced block of tokens": ("Agent", {"prompt": "```sql\n" + "&;" * bounds.DETAIL.ceiling}),
+    "an edit whose every token changed": (
+        "Edit",
+        {
+            "file_path": "a.sql",
+            "old_string": "&;" * bounds.DETAIL.ceiling,
+            "new_string": ";&" * bounds.DETAIL.ceiling,
+        },
+    ),
+    "an edit whose every character is a line": (
+        "Edit",
+        {"file_path": "a.sql", "old_string": "\n" * bounds.DETAIL.ceiling, "new_string": ""},
+    ),
+    "an edit of as many lines as one is compared at": (
+        "Edit",
+        {
+            "file_path": "a.sql",
+            "old_string": "\n" * (bounds.DIFF_LINES // 2 - 1),
+            "new_string": "&;&;&;\n" * (bounds.DIFF_LINES // 2 - 1),
+        },
+    ),
+    "as many edits as a list that short holds": (
+        "edit",
+        {"path": "a.sql", "edits": [{"oldText": "", "newText": "&"}] * 130},
+    ),
+}
+
+
+@pytest.mark.parametrize("dear", DEAR_ARGUMENTS)
+def test_what_a_call_was_passed_costs_no_more_than_one_marked_up_preview(dear: str) -> None:
+    """However a call's arguments are laid out, the section weighs what one preview is allowed."""
+    tool, asked = DEAR_ARGUMENTS[dear]
+    widths = bounds.HEADER_WIDTHS
+    # Read out of the input the way a page reads it...
+    ((listed,),) = (
+        macro_connection()
+        .execute(
+            "SELECT tool_arguments(?, ?, ?, ?)",
+            [json.dumps(asked), widths.head_arguments, widths.item_chars, bounds.DETAIL.ceiling],
+        )
+        .fetchall()
+    )
+    laid_out = passed(tool, listed, size=bounds.DETAIL.ceiling, url="/fragment/input/" + "x" * 200)
+    section = str(arguments.section(passed=laid_out))
+    # ...and past what a pane shows of it wherever the shape has more, so the cap is what is
+    # being weighed.
+    assert laid_out.cut or laid_out.dropped or "edit" in dear
+    assert len(section.encode()) <= worst_rendered_detail_bytes()
 
 
 def test_a_second_page_of_a_level_costs_what_the_ceiling_budgets(

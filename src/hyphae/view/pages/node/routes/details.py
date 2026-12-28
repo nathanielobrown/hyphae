@@ -1,7 +1,7 @@
 """The rest of one cut value: what a pane previewed at its width, fetched whole.
 
 Every fat value on a node page is printed to its cut and marked, and the mark links here
-(`docs/viewer-bounds.md`). One handler serves all sixteen, because a Detail declares
+(`docs/viewer-bounds.md`). One handler serves them all, because a Detail declares
 everything the fetch needs (`view/detail.py:DETAILS` for a node's own values,
 `view/enrichment.py:LINES` for what a pass wrote): the fetch behind it, how it was written,
 and the keys its route carries.
@@ -27,7 +27,7 @@ from hyphae.view.detail import DETAILS, Spec, Written
 from hyphae.view.enrichment import LINES
 from hyphae.view.pages.node import fragments
 from hyphae.view.pages.node.browser import Missing
-from hyphae.view.pages.node.markup import values
+from hyphae.view.pages.node.markup import arguments, values
 
 router = APIRouter()
 
@@ -35,7 +35,7 @@ router = APIRouter()
 def fetch(spec: Spec, keys: Mapping[str, str], store: Db) -> Html:
     """One Detail whole, in the block its head was previewed in.
 
-    `Written` decides which of the three blocks the value comes back in; the read decides
+    `Written` decides which of the blocks the value comes back in; the read decides
     what a value that is not there means, and says the same nothing a missing row does.
     """
     try:
@@ -47,7 +47,9 @@ def fetch(spec: Spec, keys: Mapping[str, str], store: Db) -> Html:
             return values.enrichment_line(node=read.whole)
         case Written.MARKDOWN:
             return values.prose(node=read.whole)
-        case Written.BASH | Written.JSON | Written.NAMED_FILE:
+        case Written.ARGUMENTS if read.passed is not None:
+            return arguments.whole(node=read.whole, passed=read.passed)
+        case Written.ARGUMENTS | Written.NAMED_FILE:
             assert read.syntax is not None  # noqa: S101  # only the two prose arms answer None
             return values.code(node=read.whole, syntax=read.syntax)
         case _:
@@ -57,7 +59,7 @@ def fetch(spec: Spec, keys: Mapping[str, str], store: Db) -> Html:
 def serving(spec: Spec) -> Callable[..., Response]:
     """One spec bound into an endpoint FastAPI can read a signature off.
 
-    A closure rather than sixteen stubs: what changes between the routes is the spec, and what
+    A closure rather than a stub per route: what changes between the routes is the spec, and what
     stays is the fetch behind it and the viewer that answers with what came back. The keys come
     off the request rather than a signature per route: the path named them, and the spec's own
     route template is what minted the URL.

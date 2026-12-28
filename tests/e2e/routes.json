@@ -88,6 +88,38 @@
     "fragment": false
   },
   {
+    "route": "/session/{session_id}/thread/main/tool/{edit}",
+    "url": "/session/6589c43c-4dfb-4479-b1ca-2ecf59c2a13a/thread/main/tool/toolu_01W6ASeoKTb2JFe8eWWhCFnu",
+    "title": "Tool call, an edit shown as a diff",
+    "group": "Node kinds",
+    "note": "One line added between two the edit had to repeat to find its place.",
+    "fragment": false
+  },
+  {
+    "route": "/session/{session_id}/thread/main/tool/{refused_edit}",
+    "url": "/session/6589c43c-4dfb-4479-b1ca-2ecf59c2a13a/thread/main/tool/toolu_01QNvtxLjCSaWvJtdZfFPgSa",
+    "title": "Tool call, failed",
+    "group": "Node kinds",
+    "note": "The error comes before what was asked, and carries the alarm colour.",
+    "fragment": false
+  },
+  {
+    "route": "/session/{session_id}/thread/main/tool/{heredoc}",
+    "url": "/session/6589c43c-4dfb-4479-b1ca-2ecf59c2a13a/thread/main/tool/toolu_015Yk6moZgJPDfFo3j7Pus3p",
+    "title": "Tool call, a script inside a command",
+    "group": "Node kinds",
+    "note": "The shell is marked up as shell and the Python inside it as Python.",
+    "fragment": false
+  },
+  {
+    "route": "/session/{session_id}/thread/main/tool/{git_diff}",
+    "url": "/session/6589c43c-4dfb-4479-b1ca-2ecf59c2a13a/thread/main/tool/toolu_01TRsuiTEqRLUVgadbXgP5Mr",
+    "title": "Tool call, answered with a diff",
+    "group": "Node kinds",
+    "note": "",
+    "fragment": false
+  },
+  {
     "route": "/session/{session_id}/thread/{source}/compaction/{compaction_id}",
     "url": "/session/1de7cf38-b28a-4c7d-9a6d-66ebe002cfa9/thread/main/compaction/459d0d29-cb67-477a-9cf1-f9bb19417c49",
     "title": "Compaction",
@@ -139,14 +171,6 @@
     "route": "/fragment/result/session/{session_id}/thread/{source}/tool/{tool_call_id}",
     "url": "/fragment/result/session/5a88789c-1da7-4f32-b631-40a7e243334b/thread/acbc29008a04b9702/tool/toolu_015wiqbosE2nUYZBYdd9urjA",
     "title": "What a tool call gave back",
-    "group": "Value fetches",
-    "note": "",
-    "fragment": true
-  },
-  {
-    "route": "/fragment/command/session/{session_id}/thread/{source}/tool/{tool_call_id}",
-    "url": "/fragment/command/session/4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b/thread/main/tool/toolu_012pdUKAdn6qh1dYSBug3rr9",
-    "title": "The command a Bash call ran",
     "group": "Value fetches",
     "note": "",
     "fragment": true

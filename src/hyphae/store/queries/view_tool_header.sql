@@ -40,17 +40,9 @@ SELECT
     -- NULL where the tool returned nothing at all, which is not the same as returning "".
     cut(t.result, $detail_chars) AS result,
     length(t.result) AS result_chars,
-    -- What a `Bash` call ran, as a value of its own: the input holds it escaped onto one line
-    -- among the call's other arguments, and a shell command is the thing a reader opened the
-    -- call to read. `Bash` and not every input carrying the word — a value marked up as shell
-    -- claims to be shell — and guarded like every other read of `input`, which is whatever
-    -- the transcript held and raises `json_extract_string` when it is not JSON.
-    CASE WHEN t.name = 'Bash' AND json_valid(t.input)
-         THEN cut(json_extract_string(t.input, '$.command'), $detail_chars)
-         END AS command,
-    CASE WHEN t.name = 'Bash' AND json_valid(t.input)
-         THEN length(json_extract_string(t.input, '$.command'))
-         END AS command_chars,
+    -- The input again, an argument at a time and each cut on its own, which is how the pane
+    -- prints it. The input above is what it prints instead where the harness recorded no object.
+    tool_arguments(t.input, $head_arguments, $item_chars, $detail_chars) AS arguments,
     -- And the suffix of the file a `Read` returned, lowercased, which is the only evidence in
     -- the record of what its result holds (`view/text/highlight.py:by_suffix` places it). `Read`
     -- alone: an `Edit` names a file too, but what it returns is a confirmation, not the file.
