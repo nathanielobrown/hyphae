@@ -1,4 +1,4 @@
-/* The tokens every other sheet spends — five surface colors and an alarm, four type steps,
+/* The tokens every other sheet spends — five surface colors and an alarm, five type steps,
    four space steps. A page that needs a size or a gap takes the nearest step rather than a
    new number, which is what keeps a viewer with no build step coherent.
 
@@ -31,6 +31,7 @@
   --type-label: 0.75rem;
   --type-body: 0.875rem;
   --type-head: 1rem;
+  --type-stat: 1.15rem;
   --type-title: 1.3rem;
   --space-1: 0.25rem;
   --space-2: 0.5rem;

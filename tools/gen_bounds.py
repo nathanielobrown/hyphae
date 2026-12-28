@@ -90,6 +90,7 @@ UNCITED = {
     "EXPANSION_WIDTHS": "what a child's body opened in place from a log row cuts to",
     "POPOVER_WIDTHS": "what the numbers behind a NavTree row cut their model names to",
     "ENRICHMENT_WIDTHS": "what the block a node page fetches cuts a pass's words to",
+    "LEDE_CHARS": "how much of a pass's description a pane's heading may take",
 }
 
 

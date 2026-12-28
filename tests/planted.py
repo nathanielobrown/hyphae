@@ -52,11 +52,23 @@ def planted_seed(item: Item) -> int:
     return zlib.crc32(item.key.encode()) % 1_000_000
 
 
+# What follows the sentence naming the row, in the three lengths a pass answers in: nothing, a
+# second sentence, and a paragraph past the width a pane shows. Invented, like every word a
+# fixture's pass wrote; the shape is what the live store holds, where half the descriptions of
+# a session are one sentence and half the runs' run past 500 characters.
+PLANTED_REST = (
+    "",
+    " It read `src/planted.py` and changed nothing.",
+    " It read `src/planted.py`, found the failing case, and rewrote the branch that caused it."
+    + " Then it re-ran the **whole** suite and recorded what each test said." * 8,
+)
+
+
 def planted_enrichment(item: Item) -> Enrichment:
     """What the planted row says, cycling so a distribution has something to distribute."""
     seed = planted_seed(item)
     return Enrichment(
-        description=f"Planted description {seed}.",
+        description=f"Planted description {seed}.{PLANTED_REST[seed % len(PLANTED_REST)]}",
         category=PLANTED_CATEGORIES[seed % len(PLANTED_CATEGORIES)],
         outcome=PLANTED_OUTCOMES[(seed // PLANTED_OUTCOME_RUN) % len(PLANTED_OUTCOMES)],
         # Every fourth seed, which is coprime with both cycles above: friction that tracked a

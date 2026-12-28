@@ -54,6 +54,7 @@ def expanding(selects: Callable[..., Ref]) -> Callable[..., Html]:
         return node_body.expansion(
             node=read.node,
             facts=read.facts,
+            said=read.said,
             suffix=knobs.suffix,
             shape=read.shape,
             children=read.children,

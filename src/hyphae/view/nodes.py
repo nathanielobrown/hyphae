@@ -21,7 +21,7 @@ from markupsafe import Markup
 
 from hyphae.view import bounds
 from hyphae.view.text import inline_markdown
-from hyphae.view.text.format import cut
+from hyphae.view.text.format import cut, lede
 
 # What a builder still reads a node from: a raw row, which a page makes out of a store model with
 # `asdict`. One builder serves rows of two to four models that differ by a column or two, so it
@@ -493,7 +493,10 @@ class Node:
         that column with it too (`lead`).
         """
         return self._at(
-            bounds.LOG_WIDTHS.log_chars,
+            # A description arrives at the pane's width, which is a paragraph in a table cell.
+            min(bounds.LOG_WIDTHS.log_chars, bounds.LEDE_CHARS)
+            if self.enriched
+            else bounds.LOG_WIDTHS.log_chars,
             self.words,
             links=False,
             source_cap=self._cut_at(bounds.LOG_WIDTHS.log_chars),
@@ -503,7 +506,8 @@ class Node:
     def pane_title(self) -> Markup:
         """The title at the head of the node's own pane, where nothing repeats it.
 
-        The widest of the five, because a pane heads one node. A header query returns its
+        The widest of the five for a node a pass described, because a pane heads one node: it
+        runs to the end of the first sentence, up to `bounds.LEDE_CHARS`. A header query returns its
         strings at this width or wider — a tool header's input comes back at a preview's,
         because the same pane previews it — so a title is cut here and marked where the query
         left more behind. A pane names its node from the header it read rather than from the
@@ -513,6 +517,16 @@ class Node:
         The one surface a link in a title becomes an `<a>` on: every other one prints its
         title inside a link already, and an `<a>` inside an `<a>` is markup a browser undoes.
         """
+        # A described node is headed by the first sentence a pass wrote, and the block under the
+        # heading reads on from there (`components/parts.py:summary`).
+        if self.enriched:
+            head = lede(self.words, bounds.LEDE_CHARS)
+            return inline_markdown.cut(
+                self._joined(self.lead, head.head),
+                bounds.LEDE_CHARS + len(self.lead) + len(self.separator),
+                links=True,
+                source_cap=len(self._joined(self.lead, head.head)) - head.stopped,
+            ) + (self.tail)
         # The cap is a preview's rather than this width, because a header query returns its
         # strings at this width *or wider*: the pane cannot tell where such a string was cut,
         # so its own budget is the only cut it may mark. The ceiling and not the size a reader
@@ -523,7 +537,7 @@ class Node:
             self.lead,
             self.words,
             links=True,
-            source_cap=self._cut_at(bounds.DETAIL.ceiling),
+            source_cap=bounds.DETAIL.ceiling,
         )
 
     @property

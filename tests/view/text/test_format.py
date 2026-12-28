@@ -19,11 +19,13 @@ import pytest
 from hyphae.view.text.format import (
     ABSENT,
     ELLIPSIS,
+    Lede,
     ago,
     clock,
     count,
     cut,
     duration,
+    lede,
     money,
     path,
     share,
@@ -61,8 +63,8 @@ def test_a_column_the_store_left_null_reads_as_one_dash(render: Callable[[Any], 
         # A cost below half a cent still prints as a cost, since the cell is money either way.
         (0.004, "$0.00"),
         (1.5, "$1.50"),
-        # Dollars carry no thousands separator, unlike a count.
-        (1234.5, "$1234.50"),
+        # Dollars separate thousands the way a count does.
+        (1234.5, "$1,234.50"),
     ],
 )
 def test_a_cost_prints_in_dollars_at_cent_precision(value: float, printed: str) -> None:
@@ -226,3 +228,35 @@ def test_a_value_wider_than_its_column_prints_cut_with_an_ellipsis(
 ) -> None:
     """A cut string carries the mark that says it was cut, and an uncut one carries nothing."""
     assert cut(value, CUT_AT) == printed
+
+
+@pytest.mark.parametrize(
+    ("text", "split"),
+    [
+        # One sentence that fits is all heading, with nothing left to read on from.
+        ("Fixed the parser.", Lede("Fixed the parser.", "", stopped=False)),
+        # Two sentences part at the first stop...
+        ("Fixed it. Then tests.", Lede("Fixed it.", "Then tests.", stopped=False)),
+        # ...which is a stop with a space after it, so a file name does not end a sentence.
+        ("Edited a.py twice.", Lede("Edited a.py twice.", "", stopped=False)),
+        # A sentence past the width stops at the last word that fits, and says it stopped.
+        (
+            "Rewrote the whole extractor module.",
+            Lede("Rewrote the whole", "extractor module.", stopped=True),
+        ),
+        # Never inside a code span: the delimiter left behind would open one in the rest.
+        ("Renamed the `old name of it` twice", Lede("Renamed the", "`old name of it` twice", True)),
+        # Nor inside a bold run, for the same reason...
+        (
+            "Renamed the **old name of it** twice",
+            Lede("Renamed the", "**old name of it** twice", True),
+        ),
+        # ...and a full stop inside either ends no sentence.
+        ("Ran `cp . /b` twice. Done.", Lede("Ran `cp . /b` twice.", "Done.", stopped=False)),
+        # A run with no word to stop at stops at the width.
+        ("w" * 30, Lede("w" * 20, "w" * 10, stopped=True)),
+    ],
+)
+def test_a_paragraph_splits_after_its_first_sentence(text: str, split: Lede) -> None:
+    """A heading and the text under it share one paragraph, and no word is lost between them."""
+    assert lede(text, 20) == split

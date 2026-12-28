@@ -9,6 +9,7 @@ What a Detail *looks* like on either surface is next door in `test_node__details
 """
 
 import inspect
+import re
 from collections.abc import Callable
 
 import duckdb
@@ -133,7 +134,7 @@ def test_every_value_a_pane_previews_is_fetchable_whole_from_its_own_url(
     # The pane previews it under the spec's own name...
     page = enriched_client.get(node)
     assert page.status_code == 200, node
-    assert fields(page.text, marker, spec.name)[spec.name], spec.name
+    assert _previewed(page.text, spec), spec.name
     # ...and the URL it minted answers, filed under that same name: what a value is styled as —
     # the rail that tells an ask from an answer — hangs off it, and a fragment that dropped the
     # name would open unstyled.
@@ -154,7 +155,7 @@ def test_every_value_a_pane_previews_is_fetchable_whole_from_its_own_url(
     for candidate in pages(enriched_store):
         if not matches(candidate):
             continue
-        shown = fields(rendered(candidate), marker, spec.name).get(spec.name)
+        shown = _previewed(rendered(candidate), spec)
         answer = enriched_client.get(f"{fragment}{candidate}")
         assert answer.status_code in (200, 404), (candidate, answer.status_code)
         if not shown:
@@ -172,6 +173,22 @@ def test_every_value_a_pane_previews_is_fetchable_whole_from_its_own_url(
     # And the sweep read something: a spec whose column this corpus holds nowhere would
     # otherwise pass on absences alone.
     assert previewed, spec.name
+
+
+def _previewed(html: str, spec: Spec) -> str:
+    """What a pane shows of one value, or nothing where it previews none.
+
+    A description is the one value a pane splits: its first sentence is the heading, after the
+    bracket a run's title leads with, and the block under it reads on from there.
+    """
+    marker = "data-enrichment-line" if spec.written is Written.LINE else "data-detail"
+    block_text = fields(html, marker, spec.name).get(spec.name, "")
+    if spec.name != "description" or not values(html, "data-enrichment"):
+        return block_text
+    heading = re.sub(
+        r"^\[[^\]]*\] ", "", fields(html, "data-body", values(html, "data-body")[0])["title"]
+    )
+    return f"{heading} {block_text}".rstrip()
 
 
 def _served(html: str, spec: Spec) -> str:

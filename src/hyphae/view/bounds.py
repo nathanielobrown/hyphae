@@ -405,10 +405,14 @@ RECORDS_WIDTHS = Records(
     # a page rather than a transcript.
     preview_chars=160
 )
+# How much of a description heads the pane. Its first sentence where that fits, so this is what
+# stops one that runs on: two lines of heading at the pane's usual width.
+LEDE_CHARS = 200
 ENRICHMENT_WIDTHS = Enrichment(
     # How much of a model-written description or friction line a page shows. A description is
-    # only as short as the schema the model answered under asked for.
-    description_chars=200,
+    # only as short as the schema the model answered under asked for: on 2026-12-28 the median
+    # in the canonical store ran 273 characters for a session, 281 for a turn and 579 for a run.
+    description_chars=500,
     tag_chars=_TAG_CHARS,
     head_chars=_HEADER_CHARS,
 )

@@ -25,7 +25,7 @@ from hyphae.view.detail import Detail
 from hyphae.view.enrichment import GLYPH, Enrichment, EnrichmentLines
 from hyphae.view.text.highlight import Syntax
 from tests.conftest import SPINE
-from tests.view.conftest import block, classed, plain, prose, values, walled
+from tests.view.conftest import block, classed, fields, plain, prose, values, walled
 
 
 @pytest.fixture
@@ -34,8 +34,8 @@ def described() -> Enrichment:
     return Enrichment(
         level=Level.turn,
         item_id="turn-7",
-        description="Read the extractor and fixed the offload path.",
-        description_chars=46,
+        description="Read the extractor and fixed the offload path. The suite passes.",
+        description_chars=64,
         category="implementation",
         outcome="completed",
         friction=None,
@@ -245,7 +245,7 @@ def test_a_stored_value_that_reads_as_markup_is_printed_rather_than_obeyed() -> 
 def test_a_summary_stands_the_provenance_on_the_glyph_and_the_words_beside_it(
     described: Enrichment,
 ) -> None:
-    """What a pass wrote, under the mark that says a model wrote it and who.
+    """What a pass wrote past the pane's heading, under the mark saying a model wrote it and who.
 
     The glyph carries the provenance because the pane is the one surface with room for it; a
     NavTree row carries the mark alone.
@@ -254,9 +254,12 @@ def test_a_summary_stands_the_provenance_on_the_glyph_and_the_words_beside_it(
     lines = EnrichmentLines(description=written, friction=None)
     served = str(parts.summary(enrichment=described, lines=lines))
     assert described.provenance in values(served, "title")
-    # The words follow the glyph with a space between, and the closed vocabularies follow them.
-    assert f"{GLYPH} {described.description}" in plain(served)
-    assert 'data-field="category">implementation' in served
+    # The closed vocabularies follow the glyph with a space between...
+    assert f"{GLYPH} implementation" in plain(served)
+    # ...and the words read on from the first sentence, which the pane's own heading printed.
+    assert (
+        fields(served, "data-enrichment", described.item_id)["description"] == "The suite passes."
+    )
     # Nothing said the row was stale, so no tag claims it was.
     assert "stale" not in served
 

@@ -11,7 +11,7 @@ import htpy
 from hyphae.view.components import Html, parts
 from hyphae.view.pages.node.models import Record, Whole
 from hyphae.view.text import format as fmt
-from hyphae.view.text import highlight
+from hyphae.view.text import highlight, inline_markdown
 
 
 def enrichment_line(*, node: Whole) -> Html:
@@ -25,7 +25,7 @@ def enrichment_line(*, node: Whole) -> Html:
         data_enrichment_line=node.detail,
         data_value=len(node.value or ""),
         data_query=node.citation,
-    )[htpy.span(data_field=node.detail)[node.value]]
+    )[htpy.span(data_field=node.detail)[inline_markdown.render(node.value, links=True)]]
 
 
 def prose(*, node: Whole) -> Html:

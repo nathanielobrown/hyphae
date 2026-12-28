@@ -79,18 +79,14 @@ def page(*, read: NodePage, dev: bool) -> Html:
                             suffix=read.suffix,
                         ),
                         node_body.body(
-                            node=read.selection, facts=read.body.facts, suffix=read.suffix
+                            node=read.selection,
+                            facts=read.body.facts,
+                            suffix=read.suffix,
+                            said=read.body.said,
                         ),
-                        # What an enrichment pass said about this node, where a pass reached it.
-                        parts.summary(
-                            enrichment=read.body.said.enrichment, lines=read.body.said.lines
-                        )
-                        if read.body.said
-                        else None,
                         # The node's own values, cut to the pane's width, each with the way to
                         # the whole of it.
                         [parts.detail(item=item) for item in read.body.details],
-                        _raw(archived=read.body.archived),
                         _heard(heard=read.body.heard, thread_url=read.body.archived.thread_url),
                         logs.log(
                             shape=read.children.shape,
@@ -111,6 +107,7 @@ def page(*, read: NodePage, dev: bool) -> Html:
                             failures=read.bearings.failures,
                             suffix=read.suffix,
                         ),
+                        _raw(archived=read.body.archived),
                         # What produced the page, last in the pane rather than under the
                         # document. This page fills the viewport and the pane is what scrolls, so
                         # a footer outside it would sit below a fold nobody can reach — and the
