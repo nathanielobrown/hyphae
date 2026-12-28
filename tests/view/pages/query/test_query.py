@@ -25,7 +25,7 @@ from hyphae.view import bounds
 from hyphae.view.citation import QUERY_URL
 from hyphae.view.nodes import BODY_URL
 from hyphae.view.text.highlight import Syntax, lit
-from tests.conftest import SPINE
+from tests.conftest import PI_SESSION, SPINE
 from tests.view.conftest import block, classed, fields, inside, plain, values
 from tests.view.scenarios import SCENARIOS
 
@@ -51,6 +51,8 @@ CITING = sorted(
     if not route.startswith(QUERY_URL)
     and (not route.startswith("/fragment/") or route.startswith(BODY_URL))
 )
+# The same, over the pages the bare corpus holds: Pi's session is in the described store alone.
+BARE = [(path, mount) for path, mount in CITING if PI_SESSION not in path]
 
 # The page whose citations name a library macro, off the same map.
 TOOL_PAGE = SCENARIOS["/session/{session_id}/thread/{source}/tool/{tool_call_id}"].url
@@ -113,7 +115,7 @@ def test_every_citation_a_page_carries_links_to_the_query_it_names(
         assert enriched_client.get(href).status_code == 200, href
 
 
-@pytest.mark.parametrize(("path", "mount"), CITING)
+@pytest.mark.parametrize(("path", "mount"), BARE)
 def test_a_citation_quotes_every_binding_its_query_takes(
     path: str, mount: tuple[str, str], client: TestClient
 ) -> None:

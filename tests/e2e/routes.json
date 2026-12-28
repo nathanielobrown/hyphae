@@ -152,6 +152,14 @@
     "fragment": false
   },
   {
+    "route": "/session/{session_id}/thread/main/tool/{pi_edit}",
+    "url": "/session/019fdc72-db37-7623-b5fe-93d112fe087f/thread/main/tool/call_5cde2c5eab",
+    "title": "Tool call, recorded by Pi",
+    "group": "Node kinds",
+    "note": "Pi names its tools and their arguments its own way, and the page reads the same.",
+    "fragment": false
+  },
+  {
     "route": "/session/{session_id}/thread/{source}/compaction/{compaction_id}",
     "url": "/session/1de7cf38-b28a-4c7d-9a6d-66ebe002cfa9/thread/main/compaction/459d0d29-cb67-477a-9cf1-f9bb19417c49",
     "title": "Compaction",

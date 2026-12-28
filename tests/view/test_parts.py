@@ -220,8 +220,8 @@ def test_a_cut_value_offers_the_rest_of_itself_where_the_head_stood() -> None:
     assert values(detail, "hx-target") == ["closest .detail"]
     assert values(written, "hx-target") == ["closest .enrichment-line"]
     # Each says how much is behind the head, and each opens with the space that follows it.
-    assert "+900 more character(s)" in plain(detail)
-    assert " +40 more character(s)" in plain(written)
+    assert "+900 more characters" in plain(detail)
+    assert " +40 more characters" in plain(written)
     # A value the query did not cut offers nothing.
     assert "hx-get" not in str(parts.detail(item=line("result", "head", 0)))
 
@@ -271,7 +271,7 @@ def test_an_unpriced_mark_appears_only_where_our_table_priced_nothing() -> None:
     """
     marked = str(parts.unpriced(calls=3))
     assert marked.startswith("<sup ") and plain(marked) == "*"
-    assert "3 call(s)" in values(marked, "title")[0]
+    assert "3 api calls" in values(marked, "title")[0]
     # A cost our table priced whole carries no mark at all.
     assert parts.unpriced(calls=0) is None
 

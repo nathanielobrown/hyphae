@@ -29,6 +29,7 @@ every other value on a page spells it `&#34;`, and a NavTree row is measured in 
 from typing import NamedTuple
 
 from markdown_it import MarkdownIt
+from markdown_it.token import Token
 from markupsafe import Markup, escape
 
 from hyphae.view.text.format import ELLIPSIS
@@ -57,7 +58,7 @@ def render(text: str | None, *, links: bool) -> Markup:
     return _line(text, links=links, size=None).markup
 
 
-def cut(text: str | None, size: int, *, links: bool, source_cap: int) -> Markup:
+def cut(text: str | None, size: int, *, links: bool, source_cap: int, literal: bool) -> Markup:
     """One line as markup, at `size` visible characters, marked where the rest was left.
 
     Two cuts can stop a line and the mark stands for either. `size` is the surface's, spent on
@@ -67,8 +68,10 @@ def cut(text: str | None, size: int, *, links: bool, source_cap: int) -> Markup:
     at (`view/text/format.py:cut`), so a raw string longer than the cap is one the store stopped,
     however short it renders. The run that cut broke goes with it: half a `**` is delimiters
     the page would print as typing, and nothing here can recover the half the query kept.
+
+    A `literal` line is no Markdown — a path, a command — so it is escaped and cut as typed.
     """
-    return _line(text, links=links, size=size, source_cap=source_cap).markup
+    return _line(text, links=links, size=size, source_cap=source_cap, literal=literal).markup
 
 
 def plain(text: str, size: int, *, source_cap: int) -> str:
@@ -97,7 +100,12 @@ def _anchor(url: str, *, links: bool) -> str:
 
 
 def _line(
-    text: str | None, *, links: bool, size: int | None, source_cap: int | None = None
+    text: str | None,
+    *,
+    links: bool,
+    size: int | None,
+    source_cap: int | None = None,
+    literal: bool = False,
 ) -> _Line:
     """The walk every entry point above shares: one pass over the line's inline tokens.
 
@@ -106,12 +114,16 @@ def _line(
     """
     if not text:
         return _Line(Markup(), "")
-    tokens = list(_INLINE.parseInline(text, {})[0].children or ())
+    tokens = (
+        [Token("text", "", 0, content=text)]
+        if literal
+        else list(_INLINE.parseInline(text, {})[0].children or ())
+    )
     # A raw string past the cap is one the query cut, and its cut landed wherever it landed:
     # the run it broke has no closing delimiter, so markdown-it hands it back as the characters
     # it was typed as. Only the last token can hold that run — everything before it closed.
     source_cut = source_cap is not None and len(text) > source_cap
-    if source_cut and tokens and tokens[-1].type == "text":
+    if source_cut and not literal and tokens and tokens[-1].type == "text":
         tokens[-1].content = _unbroken(tokens[-1].content)
     written: list[str] = []
     seen: list[str] = []

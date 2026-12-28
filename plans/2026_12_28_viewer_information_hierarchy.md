@@ -1,4 +1,4 @@
-**Status:** active
+**Status:** implemented (2026-12-28)
 
 # Viewer: say what matters first, and lead a reader to why
 
@@ -30,9 +30,11 @@ Each layer passes `mise run check` alone and carries its own tests, docs and sce
 
 1. **Node pane.** Facts ranked as above; a description printed once; crumbs on one line; pull requests by name.
 2. **Tool calls.** An edit as a diff, a written file in its own language, other arguments as a labelled list, and a failure's own words above what was asked.
-3. **Where it went.** A session and a run list their costliest children, their tools by count and failures, and their models by cost. The api-call log leads with what was said or called.
-4. **Errors page.** Each failure's own words, the thread it happened on by title, and a filter by tool.
+3. **Errors page.** Each failure's own words, the thread it happened on by title, and a filter by tool.
+4. **Where it went.** A session, a run and a turn list their costliest children, their tools by count and failures, and their models by cost. The api-call log leads with what was said or called.
 5. **Lists.** The session list and projects page drop their empty cells and fit their width; the masthead links both.
+6. **Expansions.** A log row opened in place shows the head of each value its page previews, and an api call lists its tools.
+7. **Tool names.** Pi's and Grok's tools, the task tools and an MCP server's search are named by what they were asked rather than by raw JSON, and a path or command prints as typed.
 
 ## Choices worth reversing cheaply
 

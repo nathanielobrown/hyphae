@@ -363,6 +363,9 @@ class Node:
     # title need something saying which is which, and a lead already closed by a bracket does
     # not.
     separator: str = LEAD_SEPARATOR
+    # Whether the title is what a tool ran on, printed as typed: a path, a pattern or a command
+    # is not Markdown, however much of it Markdown would read (`view/text/tool_names.py`).
+    literal: bool = False
     # Whether any of the words are the model's rather than the session's, which is what the
     # glyph beside the title marks. Three kinds can be: a session, a turn and a run.
     enriched: bool = False
@@ -426,6 +429,7 @@ class Node:
             chars - len(self.tail),
             links=links,
             source_cap=source_cap + len(joined) - len(self.words),
+            literal=self.literal,
         ) + (self.tail)
 
     def _cut_at(self, chars: int) -> int:
@@ -440,7 +444,9 @@ class Node:
 
     def _plain(self, chars: int, *parts: str) -> str:
         """The same cut, as the text under it: for the surfaces that cannot carry markup."""
-        return cut(inline_markdown.strip(self._joined(*parts)), chars - len(self.tail)) + self.tail
+        joined = self._joined(*parts)
+        shown = joined if self.literal else inline_markdown.strip(joined)
+        return cut(shown, chars - len(self.tail)) + self.tail
 
     @property
     def nav_tree_title(self) -> Markup:
@@ -528,6 +534,7 @@ class Node:
                 bounds.LEDE_CHARS + len(self.lead) + len(self.separator),
                 links=True,
                 source_cap=len(self._joined(self.lead, head.head)) - head.stopped,
+                literal=False,
             ) + (self.tail)
         # The cap is a preview's rather than this width, because a header query returns its
         # strings at this width *or wider*: the pane cannot tell where such a string was cut,

@@ -15,6 +15,8 @@ takes the shape rule below, which names a tool nobody here has heard of.
 from collections.abc import Callable, Mapping
 from typing import NamedTuple
 
+from hyphae.view.text import format as fmt
+
 # What the store extracts from a tool call's input for the formatters below
 # (`store/macros.py:tool_fields`): every member present on every row, NULL where the call
 # carried nothing under that name.
@@ -26,6 +28,9 @@ class Formatted(NamedTuple):
 
     mark: str  # Basically icon
     words: str
+    # Whether the words are what the tool ran on, printed as typed, rather than prose a model
+    # wrote as Markdown: `src/__init__.py` holds no bold, and `**/*` no emphasis.
+    literal: bool
 
 
 # One tool's rule for naming its calls, or None where this call carried nothing to name it by.
@@ -38,12 +43,16 @@ def _field(fields: Fields, key: str) -> str:
     return str(value) if value else ""
 
 
+# The fields a tool runs on. Every other one a title is read off is prose.
+_LITERAL = frozenset({"path", "command", "pattern", "url", "query", "input_head"})
+
+
 def _one(mark: str, key: str) -> Formatter:
     """The common rule: a glyph for the tool, and the one field the design names for it."""
 
     def formatter(fields: Fields) -> Formatted | None:
         words = _field(fields, key)
-        return Formatted(mark, words) if words else None
+        return Formatted(mark, words, key in _LITERAL) if words else None
 
     return formatter
 
@@ -51,7 +60,11 @@ def _one(mark: str, key: str) -> Formatter:
 def _bash(fields: Fields) -> Formatted | None:
     command = _field(fields, "command")
     description = _field(fields, "description")
-    return Formatted("⚡", description or command.split("\n", 1)[0]) if command else None
+    if not command:
+        return None
+    if description:
+        return Formatted("⚡", description, literal=False)
+    return Formatted("⚡", command.split("\n", 1)[0], literal=True)
 
 
 def _agent(fields: Fields) -> Formatted | None:
@@ -59,14 +72,14 @@ def _agent(fields: Fields) -> Formatted | None:
     kind = _field(fields, "subagent_type")
     said = _field(fields, "description")
     words = f"[{kind}] {said}".strip() if kind else said
-    return Formatted("👉", words) if words else None
+    return Formatted("👉", words, literal=False) if words else None
 
 
 def _skill(fields: Fields) -> Formatted | None:
     """The skill invoked, and what it was invoked with where the caller passed anything."""
     skill = _field(fields, "skill")
     args = _field(fields, "args")
-    return Formatted("📕", f"{skill} {args}".strip()) if skill else None
+    return Formatted("📕", f"{skill} {args}".strip(), literal=False) if skill else None
 
 
 def _send_message(fields: Fields) -> Formatted | None:
@@ -78,7 +91,16 @@ def _send_message(fields: Fields) -> Formatted | None:
     """
     who = _field(fields, "addressed") or _field(fields, "to")
     summary = _field(fields, "summary")
-    return Formatted("📬", f"to {who}: {summary}" if summary else f"to {who}") if who else None
+    said = f"to {who}: {summary}" if summary else f"to {who}"
+    return Formatted("📬", said, literal=False) if who else None
+
+
+def _task_update(fields: Fields) -> Formatted | None:
+    """Which task and what became of it. The id is all the call says about the task: its subject
+    is the `TaskCreate` that opened it."""
+    task = _field(fields, "task")
+    said = f"#{task} {_field(fields, 'status')}".strip()
+    return Formatted("☑️", said, literal=True) if task else None
 
 
 def _todo_write(fields: Fields) -> Formatted | None:
@@ -87,17 +109,23 @@ def _todo_write(fields: Fields) -> Formatted | None:
     count = fields.get("todos")
     if not isinstance(count, int):
         return None
-    return Formatted("☑️", f"{count} todo{'' if count == 1 else 's'}")
+    return Formatted("☑️", f"{count} {fmt.noun(count, 'todo')}", literal=True)
 
+
+# The rules more than one harness's name for a tool takes.
+_READ = _one("📖", "path")
+_WRITE = _one("✏️", "path")
+_EDIT = _one("📝", "path")
+_ASK = _one("❓", "question")
 
 # What each tool the viewer knows names its calls by (`plans/viewer-polish/design.md`). A tool
 # absent here is not a gap: its calls take the shape rule below, which names any input at all
 # and is what a registry keyed by name cannot do. So this holds the tools whose input we have
 # read enough of to beat that default.
 FORMATTERS: dict[str, Formatter] = {
-    "Read": _one("📖", "path"),
-    "Write": _one("✏️", "path"),
-    "Edit": _one("📝", "path"),
+    "Read": _READ,
+    "Write": _WRITE,
+    "Edit": _EDIT,
     "Bash": _bash,
     "Agent": _agent,
     "Skill": _skill,
@@ -112,17 +140,31 @@ FORMATTERS: dict[str, Formatter] = {
     "ToolSearch": _one("🧰", "query"),
     "PushNotification": _one("🔔", "message"),
     "TodoWrite": _todo_write,
+    "TaskCreate": _one("☑️", "subject"),
+    "TaskUpdate": _task_update,
+    "AskUserQuestion": _ASK,
+    "SendUserFile": _one("📎", "caption"),
+    # The same tools as Pi spells them…
+    "bash": _bash,
+    "read": _READ,
+    "write": _WRITE,
+    "edit": _EDIT,
+    # …and as Grok does, where it does not use Claude Code's own names.
+    "Shell": _bash,
+    "StrReplace": _EDIT,
+    "AskQuestion": _ASK,
 }
 
 
 # What a call the registry has no rule for is named by, in the order the arms are tried: the
-# fields that say what a call was whichever tool made it. `input_head` is the head of the input
-# as the store holds it — JSON for every tool we have seen — so the last arm names a call whose
-# input carried none of the names above it.
-_SHAPE = ("path", "description", "input_head")
+# fields that say what a call was whichever tool made it. `query` and `url` are what an MCP
+# server's search or fetch names its argument (`docs/viewer-titles.md`). `input_head` is the head
+# of the input as the store holds it — JSON for every tool we have seen — so the last arm names a
+# call whose input carried none of the names above it.
+_SHAPE = ("path", "description", "query", "url", "input_head")
 
 
-def _shaped(fields: Fields) -> str:
+def _shaped(fields: Fields) -> Formatted:
     """The shape-driven name: the first of `_SHAPE` the record answers.
 
     A field the record left out falls through; one it carried empty does not. That is the
@@ -132,8 +174,8 @@ def _shaped(fields: Fields) -> str:
     for key in _SHAPE:
         value = fields.get(key)
         if value is not None:
-            return str(value)
-    return ""
+            return Formatted("", str(value), key in _LITERAL)
+    return Formatted("", "", literal=True)
 
 
 def name_tool(name: str, fields: Fields) -> Formatted:
@@ -144,4 +186,4 @@ def name_tool(name: str, fields: Fields) -> Formatted:
     """
     formatter = FORMATTERS.get(name)
     named = formatter(fields) if formatter else None
-    return named or Formatted("", _shaped(fields))
+    return named or _shaped(fields)

@@ -316,13 +316,6 @@ HAND_CUTS: dict[str, set[str]] = {
     "view_enrichment": {"e.category", "e.outcome", "e.model"},
     # The model a call fell back from, likewise a name out of a closed table.
     "view_turn_calls": {"c.fallback_from"},
-    # A file suffix, which is a key `view/text/highlight.py:by_suffix` looks up and never prints.
-    "view_tool_header": {
-        r"lower(regexp_extract(json_extract_string(t.input, '$.file_path'), '\.[^./]+$'))"
-    },
-    "view_tool_result": {
-        r"lower(regexp_extract(json_extract_string(t.input, '$.file_path'), '\.[^./]+$'))"
-    },
 }
 
 

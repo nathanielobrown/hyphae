@@ -138,8 +138,7 @@ def _model(*, spend: ModelSpend) -> Html:
                     htpy.span(".calls")[
                         [
                             htpy.span(data_field="api_calls")[fmt.count(spend.api_calls)],
-                            " call" if spend.api_calls == 1 else " calls",
-                            " ",
+                            f" {fmt.noun(spend.api_calls, 'call')} ",
                         ]
                     ]
                     # A model that only wrote a summary answered no call.

@@ -23,7 +23,7 @@ import htpy
 from hyphae.view.components import Html, parts
 from hyphae.view.models import Pager
 from hyphae.view.nodes import Node
-from hyphae.view.pages.node.columns import COLUMNS, Column, Shape, css
+from hyphae.view.pages.node.columns import CHILD, COLUMNS, Column, Shape, css
 from hyphae.view.pages.node.markup.nav_tree import PANE_SWAP, cost
 from hyphae.view.pages.node.models import Logged, LoggedCall, LoggedRun, LoggedTool, LoggedTurn
 from hyphae.view.text import cuts
@@ -68,7 +68,7 @@ def log(
         return None
     return htpy.section(".log", data_log=shape)[
         [
-            htpy.h2[[htpy.span(data_field="children")[fmt.count(total)], f" {shape}"]],
+            htpy.h2[counted(shape=shape, children=total)],
             htpy.table[
                 [
                     htpy.thead[
@@ -88,6 +88,16 @@ def log(
             # Only where the level runs past one page: a control offering no page to go to
             # is one a reader has to read to learn there is nothing under it.
             parts.pager(name=shape, pages=pager) if pager else None,
+        ]
+    ]
+
+
+def counted(*, shape: Shape, children: int | None) -> Html:
+    """How many children a node has, as a heading over them or the words of a link to them."""
+    return htpy.fragment[
+        [
+            htpy.span(data_field="children")[fmt.count(children)],
+            f" {fmt.noun(children, CHILD[shape])}",
         ]
     ]
 

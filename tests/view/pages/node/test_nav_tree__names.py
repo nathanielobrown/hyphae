@@ -51,13 +51,15 @@ def _shaped(given: str | None, project: str | None, chars: int) -> str:
     # A path is read with the project directory on top of the width, because the prefix comes
     # off before the cut: what the column shows is a whole width of the part that tells two
     # paths apart. A path the project does not contain takes the plain width instead.
-    path = head("file_path", room=len(project) + 1 if project else 0)
+    named = "file_path" if isinstance(fields.get("file_path"), str) else "path"
+    path = head(named, room=len(project) + 1 if project else 0)
     if path is not None:
         if project and path.startswith(f"{project}/"):
             return path[len(project) + 1 :]
         return path[: chars + 1]
-    if (described := head("description")) is not None:
-        return described
+    for said in ("description", "query", "url"):
+        if (value := head(said)) is not None:
+            return value
     return (given or "")[: chars + 1]
 
 

@@ -174,7 +174,7 @@ def _compacted(compactions: int) -> Html | None:
     return htpy.span(".compacted")[
         [
             htpy.span(data_field="compactions")[fmt.count(compactions)],
-            f" compaction{'' if compactions == 1 else 's'}",
+            f" {fmt.noun(compactions, 'compaction')}",
         ]
     ]
 

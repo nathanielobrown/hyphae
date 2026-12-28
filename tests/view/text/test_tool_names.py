@@ -21,6 +21,11 @@ EMPTY_FIELDS: dict[str, object] = dict.fromkeys(
         "url",
         "query",
         "message",
+        "subject",
+        "task",
+        "status",
+        "question",
+        "caption",
         "todos",
         "input_head",
     )
@@ -29,7 +34,7 @@ EMPTY_FIELDS: dict[str, object] = dict.fromkeys(
 
 # What the store hands a formatter, per tool: the fields `store/macros.py:tool_fields`
 # extracts, with everything the tool did not carry NULL. Written out as one table because
-# fourteen small rules are where a registry drifts from the design that specified it
+# a score of small rules is where a registry drifts from the design that specified it
 # (`plans/viewer-polish/design.md`, the formatter table).
 #
 # Every value here but four is lifted from a recorded session: `Read`, `Bash`, `Agent`,
@@ -136,6 +141,23 @@ FORMATTED = [
     # row of the first one says less than how many there are. Invented, like the two above.
     ("TodoWrite", {"todos": 3}, "☑️", "3 todos"),
     ("TodoWrite", {"todos": 1}, "☑️", "1 todo"),
+    # The five below are read off sessions in the canonical store, their words invented: what a
+    # task is called where it is opened, and which one it was everywhere after.
+    ("TaskCreate", {"subject": "Land the gate", "description": "Run it."}, "☑️", "Land the gate"),
+    ("TaskUpdate", {"task": "3", "status": "completed"}, "☑️", "#3 completed"),
+    # An update that moved something other than the status names the task alone.
+    ("TaskUpdate", {"task": "3"}, "☑️", "#3"),
+    ("AskUserQuestion", {"question": "Which port?"}, "❓", "Which port?"),
+    ("SendUserFile", {"caption": "The chart"}, "📎", "The chart"),
+    # What Pi and Grok call the same tools, off their recorded sessions
+    # (`tests/fixtures/harnesses/`): one row reads alike whichever harness ran the tool.
+    ("bash", {"command": "pytest -k empty_cart"}, "⚡", "pytest -k empty_cart"),
+    ("read", {"path": "src/checkout.py"}, "📖", "src/checkout.py"),
+    ("write", {"path": "src/checkout.py"}, "✏️", "src/checkout.py"),
+    ("edit", {"path": "src/checkout.py"}, "📝", "src/checkout.py"),
+    ("Shell", {"command": "ls", "description": "List the shop"}, "⚡", "List the shop"),
+    ("StrReplace", {"path": "src/checkout.py"}, "📝", "src/checkout.py"),
+    ("AskQuestion", {"question": "Which port?"}, "❓", "Which port?"),
 ]
 
 
@@ -144,19 +166,22 @@ def test_a_named_tool_is_titled_by_the_field_the_design_gives_it(
     name: str, fields: dict[str, object], mark: str, words: str
 ) -> None:
     """Each tool the registry names reads its own field, marked with its own glyph."""
-    assert name_tool(name, {**EMPTY_FIELDS, **fields}) == Formatted(mark, words)
+    assert name_tool(name, {**EMPTY_FIELDS, **fields})[:2] == (mark, words)
 
 
 # What a call the registry has no rule for is named by: the shape of its input, checked in
-# order — a path, else a description, else the head of the input as stored — and the glyph is
-# empty, because a shape says which tool ran to nobody. Invented inputs: the arms
-# are the subject, and the rows a fixture records take these same arms through served HTML
-# in `tests/view/test_node__titles.py`.
+# order — a path, else a description, a query, a URL, else the head of the input as stored — and
+# the glyph is empty, because a shape says which tool ran to nobody. Invented inputs: the arms are
+# the subject, and the rows a fixture records take these same arms through served HTML in
+# `tests/view/pages/node/test_node__titles.py`.
 FELL_THROUGH = [
     # A path wins, and it reaches here relativized and cut already (`macros.py:tool_path`).
     ({"path": "docs/viewer.md", "description": "Read the doc"}, "docs/viewer.md"),
     # Else what the caller said the call was for.
     ({"description": "Run the deep research"}, "Run the deep research"),
+    # Else what an MCP server's search or fetch was sent for, read past the settings beside it.
+    ({"query": "duckdb macros", "input_head": '{"query": "duckdb macros"}'}, "duckdb macros"),
+    ({"url": "https://duckdb.org", "input_head": "{}"}, "https://duckdb.org"),
     # Else the head of the input as the store holds it, which is JSON for every tool we have
     # seen. A call carrying none of the names above still names its own row.
     (
@@ -171,7 +196,7 @@ def test_a_tool_the_registry_does_not_name_is_named_by_the_shape_of_its_input(
     fields: dict[str, object], words: str
 ) -> None:
     """An unnamed tool takes the shape-driven title, under no glyph of its own."""
-    assert name_tool("StructuredOutput", {**EMPTY_FIELDS, **fields}) == Formatted("", words)
+    assert name_tool("StructuredOutput", {**EMPTY_FIELDS, **fields})[:2] == ("", words)
 
 
 def test_an_empty_field_is_a_value_the_record_carried_and_not_an_absence() -> None:
@@ -182,7 +207,7 @@ def test_an_empty_field_is_a_value_the_record_carried_and_not_an_absence() -> No
     the call was for nothing.
     """
     empty = {"description": "", "input_head": '{"description": ""}'}
-    assert name_tool("StructuredOutput", {**EMPTY_FIELDS, **empty}) == Formatted("", "")
+    assert name_tool("StructuredOutput", {**EMPTY_FIELDS, **empty})[:2] == ("", "")
 
 
 @pytest.mark.parametrize("name", sorted(FORMATTERS))
@@ -193,4 +218,26 @@ def test_a_named_tool_whose_field_the_record_lacks_falls_through_too(name: str) 
     still has to draw — and the shape-driven title says more about it than a bare glyph.
     """
     head = '{"unexpected": 1}'
-    assert name_tool(name, {**EMPTY_FIELDS, "input_head": head}) == Formatted("", head)
+    assert name_tool(name, {**EMPTY_FIELDS, "input_head": head}) == Formatted(
+        "", head, literal=True
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "fields", "literal"),
+    [
+        # What a tool ran on is printed as typed...
+        ("Read", {"path": "src/shop/__init__.py"}, True),
+        ("Bash", {"command": "rm *.tmp *.log"}, True),
+        ("Glob", {"pattern": "**/*"}, True),
+        ("mcp__exa__web_search", {"query": "duckdb `**` glob"}, True),
+        # ...and what a model wrote about a call is the Markdown it was written in.
+        ("Bash", {"command": "rm *.tmp", "description": "Clear `*.tmp`"}, False),
+        ("mcp__shop__refund", {"description": "Refund **one** order"}, False),
+    ],
+)
+def test_a_title_says_whether_its_words_are_markdown(
+    name: str, fields: dict[str, str], literal: bool
+) -> None:
+    """A path or a command is never read as Markdown, and a description always is."""
+    assert name_tool(name, {**EMPTY_FIELDS, **fields}).literal is literal

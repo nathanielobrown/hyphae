@@ -53,6 +53,14 @@ def count(value: int | None) -> str:
     return ABSENT if value is None else f"{value:,}"
 
 
+def noun(value: int | None, one: str) -> str:
+    """What `value` counts, as the word after the number: `api call` at one, else `api calls`.
+
+    Apart from the number, which rides a labelled span the word stays outside of.
+    """
+    return one if value == 1 else f"{one}s"
+
+
 def signed(value: int | None) -> str:
     """A change, with its sign kept: `+30,442`, `-80,900`.
 

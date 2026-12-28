@@ -240,22 +240,22 @@ def test_the_mycelia_rollup_inside_the_corpus_window(repository: SessionReposito
         cost_usd=17.0153,
         unpriced_api_calls=0,
         last_active=dt.datetime(2026, 7, 27, 14, 59, 18, 487000, tzinfo=dt.UTC),
-        matched_rows=9,
+        matched_rows=10,
     )
     # The page is under its limit, so the landing page cut nothing.
     assert rollups == ProjectRollups(rows=rollups.rows, cut=0, citation=rollups.citation)
-    assert len(rollups.rows) == 9
+    assert len(rollups.rows) == 10
 
 
 def test_the_landing_page_says_how_many_projects_its_limit_left_off(
     repository: SessionRepository,
 ) -> None:
-    """Bound below the corpus's nine projects, the rollups carry the rows the limit dropped
+    """Bound below the store's ten projects, the rollups carry the rows the limit dropped
     as a count, and every row still says how many the statement matched."""
     rollups = repository.rollups(as_of=AS_OF, widths={**PROJECTS, "projects": 1})
     assert len(rollups.rows) == 1
-    assert rollups.cut == 8
-    assert rollups.rows[0].matched_rows == 9
+    assert rollups.cut == 9
+    assert rollups.rows[0].matched_rows == 10
 
 
 def test_the_projects_the_filter_box_suggests(repository: SessionRepository) -> None:
@@ -263,6 +263,7 @@ def test_the_projects_the_filter_box_suggests(repository: SessionRepository) -> 
     assert repository.projects(widths=LIST).rows == [
         Project(MYCELIA, 16),
         Project("/Users/nob/repos/aiobserve", 2),
+        Project("/Users/ada/repos/shop", 1),
         Project("/Users/nob/repos/factory", 1),
         Project("/Users/nob/repos/mac_settings", 1),
         Project("/Users/nob/repos/writer", 1),
