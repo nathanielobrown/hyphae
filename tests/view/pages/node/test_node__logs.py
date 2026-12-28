@@ -244,9 +244,11 @@ def test_every_children_log_heads_the_columns_its_rows_fill(
     # number and keeps a time on one line. Read off the served cells against `COLUMNS`, so a
     # cell given a class the column table does not give it fails here rather than quietly
     # stopping being aligned.
-    assert dict(CELL.findall(page)) == {
-        column.field: column.css for column in COLUMNS[Shape(shape)]
-    }, url
+    worn = {field: css.removesuffix(" none") for field, css in CELL.findall(page)}
+    assert worn == {column.field: column.css for column in COLUMNS[Shape(shape)]}, url
+    # ...with a count of zero alone wearing one more, which is what greys it...
+    for field, css in CELL.findall(page):
+        assert not css.endswith(" none") or "number" in css, (url, field)
     # ...and every row fills every one of them, so no cell sits under a heading not its own.
     children = values(page, "data-child")
     assert children, url
@@ -325,3 +327,20 @@ def test_a_log_row_opens_the_body_from_a_button_that_says_so(
     # a row.
     (log,) = re.findall(r'<section class="log".*?</section>', page, flags=re.DOTALL)
     assert "<details" not in log
+
+
+def test_a_tool_call_that_worked_leaves_the_error_column_blank(
+    client: TestClient, store: duckdb.DuckDBPyConnection
+) -> None:
+    """The column is drawn in the alarm's colour, so anything printed in it reads as a failure."""
+    failed, worked = (
+        one(
+            store,
+            "SELECT session_id, source, api_call_id, id FROM live_tool_calls"
+            f" WHERE is_error = {wanted} AND api_call_id IS NOT NULL ORDER BY ALL",
+        )
+        for wanted in ("true", "false")
+    )
+    for (session_id, source, call, tool), said in ((failed, "error"), (worked, "")):
+        page = client.get(f"/session/{session_id}/thread/{source}/call/{call}").text
+        assert fields(page, "data-child", f"tool:{tool}")["is_error"] == said

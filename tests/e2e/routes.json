@@ -72,6 +72,14 @@
     "fragment": false
   },
   {
+    "route": "/session/{session_id}/thread/main/turn/{busy_turn}",
+    "url": "/session/af7e1907-fa0b-42b2-a8b2-9eea773aa7a6/thread/main/turn/bc846857-b679-41ce-996f-4ff1d319da0c",
+    "title": "Turn, ranking what its calls cost",
+    "group": "Node kinds",
+    "note": "Given ten api calls by the gallery (`tests/view/plants.py:ANSWERED`), because a breakdown ranks only a level longer than the list it shows.",
+    "fragment": false
+  },
+  {
     "route": "/session/{session_id}/run/{run_id}",
     "url": "/session/4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b/run/ac461ef46b4bb8e32",
     "title": "Agent run",

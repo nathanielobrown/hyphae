@@ -65,21 +65,19 @@ COLUMNS: dict[Shape, tuple[Column, ...]] = {
         Column("title", "☰", css="what"),
         Column("api_calls", GLYPHS[Kind.CALL], css="number"),
         Column("tool_calls", GLYPHS[Kind.TOOL], css="number"),
+        Column("tool_errors", ERROR_ICON, css="number"),
         Column("cost_usd", "$", css="number"),
         Column("started_at", "◷", css="when"),
         Column("body", "⌄"),
     ),
     Shape.CALLS: (
         Column("call_index", "#", css="number"),
-        # The row is named by the model that answered, with what it answered beside it: two
-        # lines of the call's own words, which is what tells two calls of one model apart.
-        Column("model", "◈", css="what"),
-        Column("text", "☰", css="said"),
+        # What the call said, else the tool it called, over the tools that title leaves out.
+        # The model comes after it: a thread runs on one, so it tells no two rows apart.
+        Column("title", "☰", css="what"),
         Column("tool_calls", GLYPHS[Kind.TOOL], css="number"),
-        # What those tool calls were, named the way the log inside the call names them.
-        Column("tool_titles", "⌨", css="called"),
-        Column("text_chars", "¶", css="number"),
         Column("cost_usd", "$", css="number"),
+        Column("model", "◈", css="model"),
         Column("started_at", "◷", css="when"),
         Column("body", "⌄"),
     ),

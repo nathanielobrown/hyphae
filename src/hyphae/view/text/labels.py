@@ -26,6 +26,8 @@ LABELS: dict[str, str] = {
     "brief": "Task brief",
     "agent_type": "Agent",
     "model": "Model",
+    # The heading over the models a node was answered by, and what each was paid.
+    "models": "Models",
     # The model a fallback replaced, present only on a call that fell back.
     "fallback_from": "Fell back from",
     "effort": "Effort",
@@ -50,7 +52,7 @@ LABELS: dict[str, str] = {
     "turn_index": "Turn",
     "api_calls": "API calls",
     "tool_calls": "Tool calls",
-    # The tool calls one api call made, named rather than counted.
+    # The heading over the tools a node called, and how often each.
     "tool_titles": "Tools",
     "tool_errors": "Tool errors",
     "agent_runs": "Subagent runs",
@@ -101,7 +103,6 @@ LABELS: dict[str, str] = {
     # under it says what.
     "prompt": "Prompt",
     "text": "Said",
-    "text_chars": "Said (chars)",
     "thinking": "Thought",
     "input": "Arguments",
     "result": "Result",

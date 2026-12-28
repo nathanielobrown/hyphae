@@ -21,24 +21,19 @@
 #reading-pane .log th { color: var(--dim); font-size: var(--type-label); font-weight: 600; }
 #reading-pane .log td.what { width: 100%; min-width: 0; }
 #reading-pane .log td.what .primary { overflow-wrap: anywhere; }
-/* A call's own words, in the column beside the model that said them: prose, so it wraps and
-   is cut at two lines rather than ellipsised on one, and dim so the row still scans by the
-   columns a reader is counting. The list of tools the call went on to make reads the same
-   way, one line of it. Both are held off the numbers by a max-width, like the session list's
-   own title column. */
-#reading-pane .log td.said, #reading-pane .log td.called { max-width: 26rem; color: var(--dim); }
-/* And a floor under the words, because most api calls say nothing: a column sized by its
-   content collapses to the width of the few rows that filled it, and the two lines it is
-   meant to show arrive one word wide. */
-#reading-pane .log td.said { min-width: 16rem; }
-#reading-pane .log td.said > span { display: -webkit-box; -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-#reading-pane .log td.called > span { display: block; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; }
-/* The line under it is the command a description described: one long line of shell, held to
-   one line and cut with an ellipsis. A reader who wants the whole of it opens the row. */
-#reading-pane .log td.what .secondary { font-family: ui-monospace, SFMono-Regular, monospace;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A count that came to nothing, set back so a column reads for the rows that have one. */
+#reading-pane .log td.none { color: var(--dim); opacity: 0.6; }
+/* A cost and its subtree's, and the model that charged it: one line each, because either
+   wrapped costs every row a line. */
+#reading-pane .log td[data-column="cost_usd"], #reading-pane .log td.model { white-space: nowrap; }
+#reading-pane .log td.model { color: var(--dim); font-size: var(--type-label); max-width: 11rem;
+  overflow: hidden; text-overflow: ellipsis; }
+#reading-pane .log td.number [data-field="tool_errors"] { color: var(--bad); }
+#reading-pane .log td.none [data-field="tool_errors"] { color: inherit; }
+/* The line under it is what the first left out: what a tool call was for, or the rest of the
+   tools an api call made. Held to one line; a reader who wants the whole of it opens the row. */
+#reading-pane .log td.what .secondary { overflow: hidden; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow-wrap: anywhere; }
 /* A row opened in place, standing under the row that opened it. The rail and the wash are
    what say so: the body inside is a whole node's, headings and all, and without them a
    reader scrolling meets a second pane with nothing tying it to the line above. */
@@ -88,6 +83,28 @@
 .detail pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-1) 0;
   border-left: 2px solid var(--line); padding-left: var(--space-2);
   font-size: var(--type-label); }
+/* What the node's totals are made of, in lists narrow enough to stand side by side. Each row is
+   one line: the name gives up its width, the number never does. A model's row takes a second
+   line first, because two models are told apart by the end of a name. */
+.breakdown { display: grid; gap: var(--space-2) var(--space-4); align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  margin: var(--space-3) 0; padding: var(--space-2) 0 var(--space-3);
+  border-block: 1px solid var(--line); }
+@media (min-width: 600px) { .breakdown [data-breakdown="costliest"] { grid-column: span 2; } }
+.breakdown > div { min-width: 0; }
+.breakdown h2 { margin: 0 0 var(--space-1); font-size: var(--type-label); color: var(--dim); }
+.breakdown ol { margin: 0; padding: 0; list-style: none; }
+.breakdown li { display: flex; align-items: baseline; gap: var(--space-2); }
+.breakdown li > :first-child { flex: 1 1 auto; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.breakdown [data-breakdown="models"] li { flex-wrap: wrap; row-gap: 0; }
+.breakdown [data-breakdown="models"] .amount { margin-left: auto; }
+.breakdown li > a { text-decoration: none; }
+.breakdown li > a:hover { text-decoration: underline; }
+.breakdown .amount { flex: none; font-variant-numeric: tabular-nums; }
+.breakdown .calls { color: var(--dim); font-size: var(--type-label); }
+.breakdown .failed { color: var(--bad); font-size: var(--type-label); }
+.breakdown .more { margin: 0; color: var(--dim); font-size: var(--type-label); }
 /* A tool's arguments: the settings on a line together, then each long one under its own name,
    which is the name the tool gives it and so is set as code. */
 .captions { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3);

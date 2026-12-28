@@ -24,7 +24,7 @@ from hyphae.view.components import Html, parts
 from hyphae.view.models import Pager
 from hyphae.view.nodes import Node
 from hyphae.view.pages.node.columns import COLUMNS, Column, Shape, css
-from hyphae.view.pages.node.markup.nav_tree import PANE_SWAP
+from hyphae.view.pages.node.markup.nav_tree import PANE_SWAP, cost
 from hyphae.view.pages.node.models import Logged, LoggedCall, LoggedRun, LoggedTool, LoggedTurn
 from hyphae.view.text import cuts
 from hyphae.view.text import format as fmt
@@ -102,9 +102,9 @@ def _head(*, column: Column) -> Html:
 def _what(*, shape: Shape, node: Node, suffix: str, field: str, words: str, second: str) -> Html:
     """The one wide column of a row: what the child is called, linking to the child's own page.
 
-    `second` is the line under it, in lower hierarchy — what the first line left out, which
-    today is what a tool call was for where its title already says what it did
-    (`view/builders.py:tool_about`). Empty on every other shape, which has one line to give.
+    `second` is the line under it, in lower hierarchy — what the first line left out: what a
+    tool call was for (`view/builders.py:tool_about`), or the other tools an api call made.
+    Empty on the shapes that have one line to give.
     """
     url = f"{node.url}{suffix}"
     return htpy.td(data_column=field, class_=css(shape, field) or None)[
@@ -148,8 +148,9 @@ def _cells(*, shape: Shape, row: Logged, suffix: str) -> Html:
                         second="",
                     ),
                     _cell(shape=shape, field="api_calls", value=fmt.count(row.api_calls)),
-                    _cell(shape=shape, field="tool_calls", value=fmt.count(row.tool_calls)),
-                    _cell(shape=shape, field="cost_usd", value=fmt.money(row.node.cost_usd)),
+                    _count(shape=shape, field="tool_calls", value=row.tool_calls),
+                    _count(shape=shape, field="tool_errors", value=row.tool_errors),
+                    _spent(shape=shape, node=row.node),
                 ]
             ]
         case LoggedCall():
@@ -160,15 +161,13 @@ def _cells(*, shape: Shape, row: Logged, suffix: str) -> Html:
                         shape=shape,
                         node=row.node,
                         suffix=suffix,
-                        field="model",
-                        words=cuts.line(row.model),
-                        second="",
+                        field="title",
+                        words=row.node.log_title,
+                        second=cuts.line(row.called) if row.called else "",
                     ),
-                    _cell(shape=shape, field="text", value=cuts.line(row.text)),
-                    _cell(shape=shape, field="tool_calls", value=fmt.count(row.tool_calls)),
-                    _cell(shape=shape, field="tool_titles", value=cuts.line(row.called)),
-                    _cell(shape=shape, field="text_chars", value=fmt.count(row.text_chars)),
-                    _cell(shape=shape, field="cost_usd", value=fmt.money(row.node.cost_usd)),
+                    _count(shape=shape, field="tool_calls", value=row.tool_calls),
+                    _spent(shape=shape, node=row.node),
+                    _cell(shape=shape, field="model", value=cuts.line(row.model)),
                 ]
             ]
         case LoggedTool():
@@ -191,7 +190,8 @@ def _cells(*, shape: Shape, row: Logged, suffix: str) -> Html:
                     _cell(
                         shape=shape,
                         field="is_error",
-                        value=fmt.text("error" if row.is_error else None),
+                        # Blank where nothing failed: a dash would wear the alarm colour too.
+                        value="error" if row.is_error else "",
                     ),
                     _cell(shape=shape, field="result_chars", value=fmt.count(row.result_chars)),
                 ]
@@ -208,8 +208,8 @@ def _cells(*, shape: Shape, row: Logged, suffix: str) -> Html:
                         words=row.node.log_title,
                         second="",
                     ),
-                    _cell(shape=shape, field="tool_errors", value=fmt.count(row.tool_errors)),
-                    _cell(shape=shape, field="cost_usd", value=fmt.money(row.node.cost_usd)),
+                    _count(shape=shape, field="tool_errors", value=row.tool_errors),
+                    _spent(shape=shape, node=row.node),
                 ]
             ]
         case _:
@@ -221,6 +221,18 @@ def _cell(*, shape: Shape, field: str, value: str) -> Html:
     return htpy.td(data_column=field, class_=css(shape, field) or None)[
         htpy.span(data_field=field)[value]
     ]
+
+
+def _count(*, shape: Shape, field: str, value: int) -> Html:
+    """One counted cell, quiet at zero: a column of counts is read for the rows that have one."""
+    return htpy.td(data_column=field, class_=f"{css(shape, field)}{'' if value else ' none'}")[
+        htpy.span(data_field=field)[fmt.count(value)]
+    ]
+
+
+def _spent(*, shape: Shape, node: Node) -> Html:
+    """What the child cost, washed the way its NavTree row is, with its subtree's beside it."""
+    return htpy.td(data_column="cost_usd", class_=css(shape, "cost_usd"))[cost(node=node)]
 
 
 def _opener(*, node: Node, suffix: str) -> Html:

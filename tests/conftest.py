@@ -228,6 +228,8 @@ TEAMMATE_RUN = "aarchitect-5144001ac50718bc"
 # and its agent run, the corpus's one thread that compacted outside `main`.
 COMPACTED = "1de7cf38-b28a-4c7d-9a6d-66ebe002cfa9"
 COMPACTED_BOUNDARY, COMPACTED_RUN = "459d0d29-cb67-477a-9cf1-f9bb19417c49", "a003de2a5c1985f71"
+# The one recorded session whose compaction says what its summary cost, and which model wrote it.
+SUMMARIZED = "1369ea8b-1046-4909-927a-1df8469c2ee9"
 # `interjection/`'s sessions: three turns with a queued message of each attribution; main and
 # a run hearing all three senders; a task's notice stamped in one turn, written in the next; and
 # a run and the run it spawned hearing every sender as `user` records.

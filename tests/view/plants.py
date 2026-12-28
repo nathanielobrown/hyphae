@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 from tests.conftest import SENDERS
 from tests.view.conftest import Statement
+from tests.view.scenarios import BUSY_TURN
 
 # The task's notice the agent run in `interjection/af7e1907` heard first
 # (`tests/view/scenarios.py:INTERJECTED_TURN`): every planted message copies it, record and all.
@@ -170,3 +171,100 @@ def failing() -> tuple[Statement, ...]:
         )
         for at, call in enumerate(FAILING, start=1)
     )
+
+
+class Answered(NamedTuple):
+    """One api call to plant on `BUSY_TURN`: what it said, what it cost, what it went on to do."""
+
+    text: str
+    model: str
+    # None where our price table has no entry for the model.
+    cost_usd: float | None
+    # Each tool it called, by name and input.
+    tools: tuple[tuple[str, dict[str, str]], ...] = ()
+
+
+_ORCHARD = "/Users/nob/repos/factory/src/orchard"
+# Invented, every word: no fixture turn made more than five api calls, and what a breakdown is
+# for is the turn that made a hundred. Nine calls of ten cost something and the tenth ran on a
+# model nobody priced, and they call eight tools between them, so the calls and the tools each
+# run past what their list shows.
+ANSWERED = (
+    Answered(
+        "I'll read how a harvest is weighed before I change it.",
+        "claude-fable-5",
+        0.21,
+        (
+            ("Read", {"file_path": f"{_ORCHARD}/harvest.py"}),
+            ("Read", {"file_path": f"{_ORCHARD}/basket.py"}),
+        ),
+    ),
+    Answered("", "claude-fable-5", 0.03, (("Grep", {"pattern": "def weigh"}),)),
+    Answered("", "claude-fable-5", 0.04, (("Glob", {"pattern": "src/orchard/*.py"}),)),
+    Answered(
+        "The scale rounds **before** it sums, so a full basket loses up to `0.5 g` a pear.",
+        "claude-fable-5",
+        0.94,
+        (("Edit", {"file_path": f"{_ORCHARD}/harvest.py", "old_string": "a", "new_string": "b"}),),
+    ),
+    Answered(
+        "",
+        "claude-fable-5",
+        0.05,
+        (("Bash", {"command": "pytest -q", "description": "Run the basket tests"}),),
+    ),
+    Answered("", "claude-haiku-4-5-20251001", 0.01, (("WebSearch", {"query": "pear weight"}),)),
+    Answered("", "claude-haiku-4-5-20251001", 0.02, (("WebFetch", {"url": "https://a.test"}),)),
+    Answered(
+        "Every basket weighs right now. Writing down why the order matters.",
+        "claude-fable-5",
+        0.33,
+        (
+            ("Write", {"file_path": f"{_ORCHARD}/README.md", "content": "Sum, then round."}),
+            ("Bash", {"command": "git status", "description": "Show what changed"}),
+        ),
+    ),
+    Answered("A model we hold no price for answered this one.", "pear-1-preview", None),
+    Answered("Done: `harvest.py` sums first and rounds once.", "claude-fable-5", 0.06),
+)
+
+
+def busy() -> tuple[Statement, ...]:
+    """`BUSY_TURN` makes the calls of `ANSWERED`, each a clone of the thread's one recorded call."""
+    statements: list[Statement] = []
+    for at, call in enumerate(ANSWERED, start=1):
+        said = f"planted-call-{at:02}"
+        statements.append(
+            (
+                "INSERT INTO api_calls SELECT * REPLACE (? AS id, ? AS turn_id, ? AS text,"
+                ' ? AS model, ?::DOUBLE AS cost_usd, ? AS "index",'
+                " started_at + INTERVAL 11 HOUR + to_minutes(?) AS started_at,"
+                " ended_at + INTERVAL 11 HOUR + to_minutes(?) AS ended_at)"
+                " FROM api_calls WHERE session_id = ? AND source = 'main'"
+                " AND NOT starts_with(id, 'planted-') ",
+                [said, BUSY_TURN, call.text, call.model, call.cost_usd, at, at, at, SENDERS],
+            )
+        )
+        statements += [
+            (
+                "INSERT INTO tool_calls SELECT * REPLACE (? AS id, ? AS api_call_id, ? AS name,"
+                " ? AS input, 'ok' AS result, ? AS \"index\","
+                " started_at + INTERVAL 11 HOUR + to_minutes(?) AS started_at,"
+                " ended_at + INTERVAL 11 HOUR + to_minutes(?) AS ended_at)"
+                " FROM tool_calls WHERE session_id = ? AND id = ?",
+                # Past the indexes `failing` plants, so the two can share a store.
+                [
+                    f"{said}-tool-{nth}",
+                    said,
+                    name,
+                    json.dumps(asked),
+                    100 * at + nth,
+                    at,
+                    at,
+                    SENDERS,
+                    SPAWNING_TOOL,
+                ],
+            )
+            for nth, (name, asked) in enumerate(call.tools)
+        ]
+    return tuple(statements)

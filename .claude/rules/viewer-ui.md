@@ -171,7 +171,7 @@ Witnessed in a real Chromium on 2026-08-28 against `mise run gallery --port 8492
 - The rail is quiet in both schemes — `--line`, the token the ask block already spends — and the accent rail on a Result still reads apart from it
 - The console stayed empty
 
-Witnessed the same way on 2026-12-28, on port 8602, over the four recorded tool calls the gallery pins: an edit's removed and added lines each carried their ground with the syntax colours still legible over it, a refused edit printed its error above what was asked, and a heredoc's Python read as Python between two lines of shell. The console stayed empty.
+Witnessed the same way on 2026-12-28, on port 8602, over the four recorded tool calls the gallery pins: an edit's removed and added lines each carried their ground with the syntax colours still legible over it, a refused edit printed its error above what was asked, and a heredoc's Python read as Python between two lines of shell. A turn's breakdown stood in three columns at 1400 px, two at 1000 and one at 420, with no model's name cut. The console stayed empty.
 
 # `Markup` is the only opt-out, and only as a child
 
@@ -232,8 +232,8 @@ Witnessed in a real Chromium on 2026-08-29 against `mise run gallery --port 8478
 
 `mise run gallery` (`tests/gallery/serve.py`) builds a store from the redacted fixtures, serves it under `--dev`, and lists `tests/view/scenarios.py:SCENARIOS` at `/gallery`. One link per entry and no others, so the page a person walks is the list the tier sweeps.
 
-Witnessed in a real Chromium on 2026-08-29 on the gallery's own port 8478 — never 8477, which is a live viewer. The index came up with 39 rows, one per `SCENARIOS` entry, and one link above them that is not a scenario; clicking the turn-node link landed on that node's page with its NavTree and its pane rendered, the reload script on it, and no console error.
+Witnessed in a real Chromium on 2026-08-29 on the gallery's own port 8478 — never 8477, which is a live viewer. The index came up with one row per `SCENARIOS` entry, and clicking one landed on that page, whole, with the reload script on it and no console error.
 
 A browser check of any page here cannot use Playwright's `wait_for_function`: it evaluates a string as script, and the CSP refuses that. Wait on a selector instead. That is the Python harness's rule and not the header's: on 2026-08-28 the TypeScript runner's `waitForFunction` resolved against the same `default-src 'self'`, in both its function and string forms, with the console empty. `tests/e2e` still waits on selectors, because a selector says what it is waiting for.
 
-Two more traps in that harness. Playwright's sync API delivers page events only while the main thread is inside a Playwright call, so a wait loop built out of `time.sleep` sees nothing and reads as "the page never reloaded" — poll `page.title()` in the loop. And never `git checkout` a file you are editing to strip debug lines from it: the checkout took a whole uncommitted client rewrite with it, and the next hour measured the old file.
+Two more traps in that harness. Playwright's sync API delivers page events only while the main thread is inside a Playwright call, so a wait loop built out of `time.sleep` sees nothing and reads as "the page never reloaded" — poll `page.title()` in the loop. And never `git checkout` a file you are editing to strip debug lines from it — the checkout takes your uncommitted work with it.

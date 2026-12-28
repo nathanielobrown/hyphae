@@ -73,19 +73,19 @@ def logged(shape: Shape, node: Node, row: Row) -> models.Logged:
                 turn_index=row["turn_index"],
                 api_calls=row["api_calls"],
                 tool_calls=row["tool_calls"],
+                tool_errors=row["tool_errors"],
                 started_at=row["started_at"],
             )
         case Shape.CALLS:
+            called = tool_titles(row["called_tools"] or ())
             return models.LoggedCall(
                 node=node,
                 call_index=row["call_index"],
                 model=row["model"],
-                text=row["text"],
                 tool_calls=row["tool_calls"],
-                # The words rather than the rows: naming a tool call is Python's
-                # (`view/text/tool_names.py`), so the query ships the fields and this composes them.
-                called=", ".join(tool_titles(row.get("called_tools") or ())),
-                text_chars=row["text_chars"],
+                # A call that said nothing is titled by the first tool it called
+                # (`view/builders.py:call_node`), so the line under it starts at the second.
+                called=", ".join(called if row["text"] else called[1:]),
                 started_at=row["started_at"],
             )
         case Shape.TOOLS:

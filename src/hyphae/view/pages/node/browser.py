@@ -78,6 +78,8 @@ def browse(db: Path, session_id: str, at: Ref, knobs: Knobs, page: int) -> NodeP
         record, recorded = spec.record(store, corpus, at) if spec.record else no_record
         no_messages: tuple[models.Heard | None, Ran] = (None, [])
         heard, listened = spec.heard(store, corpus, at) if spec.heard else no_messages
+        no_breakdown: tuple[models.Breakdown | None, Ran] = (None, [])
+        broken_down, weighed = spec.breakdown(store, corpus, at) if spec.breakdown else no_breakdown
         built = nav_tree.nav_tree(
             store,
             corpus,
@@ -115,6 +117,7 @@ def browse(db: Path, session_id: str, at: Ref, knobs: Knobs, page: int) -> NodeP
         *under.ran,
         *recorded,
         *listened,
+        *weighed,
         *built.ran,
         *walked.ran,
     ]
@@ -163,6 +166,7 @@ def browse(db: Path, session_id: str, at: Ref, knobs: Knobs, page: int) -> NodeP
             tool_errors=head.tool_errors,
             failures=failures.stepped(failed.listed, selection) if failed else None,
         ),
+        breakdown=broken_down,
         children=models.Children(
             shape=spec.under,
             rows=under.rows,

@@ -202,13 +202,18 @@ def _tally(names: Sequence[str], chars: int) -> str:
     return tallied
 
 
+def _thin(called: Sequence[NamedTool] | None) -> dict[str, Any]:
+    """A children log's list of every tool a call asked for, as the `tools` struct every other
+    query answers, so one derivation names the call on both."""
+    return {"first": called[0], "names": [one["name"] for one in called]} if called else {}
+
+
 def call_node(session_id: str, source: str, row: Row, held: Ledger) -> Node:
     """One api call as a node: what it said, else the tools it called, else the model."""
     cost = row["cost_usd"] or 0
-    # What the call went on to do, where the query that read it fetched that: the tool names
-    # in the order they were called, and the first call's own title. A children log's query
-    # fetches neither — its rows are named by the model, and its node is only ever a link.
-    tools = row.get("tools") or {}
+    # What the call went on to do: the tool names in the order they were called, and the first
+    # call's own title.
+    tools = row.get("tools") or _thin(row.get("called_tools"))
     names: Sequence[str] = tools.get("names") or ()
     # A call that answered with tool calls and no text has nothing to quote, so it is named
     # by what it did: the tool it called first, that call's own name, and a count of the rest.

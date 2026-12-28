@@ -305,7 +305,7 @@ def test_a_cost_badge_deepens_at_every_step_and_washes_nothing_but_the_cost(
     style = re.sub(r"/\*.*?\*/", "", viewer_css(client), flags=re.DOTALL)
     washes = {
         int(step): int(part)
-        for step, part in re.findall(r"li\.node \.badge\.s(\d+) \{[^}]*--cost-wash: (\d+)%", style)
+        for step, part in re.findall(r"(?<!\S)\.badge\.s(\d+) \{[^}]*--cost-wash: (\d+)%", style)
     }
     # One rule spends them, so the warm token is named once and every step is a share of it.
     assert re.findall(r"color-mix\(in srgb, var\(--hot\) var\(--cost-wash[^)]*\)", style)

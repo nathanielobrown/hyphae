@@ -28,7 +28,7 @@ from hyphae.view.app import DEV_SHUTDOWN_SECONDS, HOST, build_app, claim
 from hyphae.view.components import Html, layout
 from hyphae.view.text import format as fmt
 from tests.conftest import build_enriched_store
-from tests.view.plants import failing
+from tests.view.plants import busy, failing
 from tests.view.scenarios import SCENARIOS, Group, Scenario
 
 # Where the index lives. Not `/`: that is the projects page and a scenario in its own right.
@@ -169,9 +169,10 @@ def dev_gallery() -> FastAPI:
     store.unlink(missing_ok=True)
     build_enriched_store(store, corpus=None)
     # The recorded corpus fails one call to a session and redacts what it said, so the errors
-    # page gets invented ones to show (`tests/view/plants.py:FAILING`).
+    # page gets invented ones to show (`tests/view/plants.py:FAILING`). Nor does any turn of it
+    # make more calls than a breakdown ranks, so one is given ten (`ANSWERED`).
     with duckdb.connect(str(store)) as planting:
-        for sql, parameters in failing():
+        for sql, parameters in (*failing(), *busy()):
             planting.execute(sql, list(parameters))
     return gallery(store)
 

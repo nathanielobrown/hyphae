@@ -31,7 +31,7 @@ from hyphae.view.components import layout
 from hyphae.view.nodes import BAR_STEPS
 from tests.conftest import MAIN, SPINE
 
-Statement = tuple[str, Sequence[str | int]]
+Statement = tuple[str, Sequence[str | int | float | None]]
 Planter = Callable[..., Path]
 
 # An id that matches nothing, in the shape a session id has. Every "the store does not hold

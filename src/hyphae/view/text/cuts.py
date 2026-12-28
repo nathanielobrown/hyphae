@@ -85,6 +85,11 @@ def member(value: str) -> str:
     return fmt.cut(value, bounds.HEADER_WIDTHS.item_chars)
 
 
+def ranked(value: str | None) -> str:
+    """A tool's or a model's name in a node's breakdown, marked where the query cut it."""
+    return fmt.ABSENT if value is None else fmt.cut(value, bounds.BREAKDOWN_WIDTHS.nav_chars)
+
+
 def message(value: str) -> str:
     """One interjection a turn's page lists, marked where the query cut it.
 

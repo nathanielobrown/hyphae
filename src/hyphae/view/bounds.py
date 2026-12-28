@@ -293,6 +293,13 @@ class Interjections(NamedTuple):
     interjections: int
 
 
+class Breakdown(NamedTuple):
+    """Where a node's spend and calls went: three short rankings under its facts."""
+
+    nav_chars: int
+    breakdown_rows: int
+
+
 class Records(NamedTuple):
     """The records browser, whose row is a preview of the record it opens."""
 
@@ -319,6 +326,7 @@ Widths = (
     | Projects
     | Errors
     | Interjections
+    | Breakdown
     | Records
     | Enrichment
 )
@@ -433,6 +441,13 @@ INTERJECTIONS_WIDTHS = Interjections(
     # rather than a page, because a person or another agent has spoken at most three times in
     # one turn, and a turn holding more than this is a task's notices, which read alike.
     interjections=8,
+)
+BREAKDOWN_WIDTHS = Breakdown(
+    nav_chars=_NAV_CHARS,
+    # How many rows each ranking shows before it says how many it left. The three stand side by
+    # side above everything else a page has to say, so they are kept to a glance: six covers the
+    # tools of all but one thread in ten of the canonical store, and every model of any session.
+    breakdown_rows=6,
 )
 RECORDS_WIDTHS = Records(
     # How much of a raw record one browser row shows. Long enough to tell a `user` record from an

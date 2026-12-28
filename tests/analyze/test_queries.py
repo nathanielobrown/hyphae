@@ -82,6 +82,7 @@ VIEW_SIZES = {
     "page_tools": "10",
     "errors": "10",
     "error_tools": "10",
+    "breakdown_rows": "10",
     "projects": "10",
     "interjections": "10",
     "head_items": "3",
@@ -138,6 +139,10 @@ FIXTURE_BINDINGS: dict[str, dict[str, str]] = {
     # every tool.
     "view_session_errors": {"session_id": FORK_ORIGIN, "tool": "Agent"},
     "view_session_error_tools": {"session_id": FORK_ORIGIN},
+    # The breakdown of the same turn, whose calls went on to call tools.
+    "view_costliest_calls": {"session_id": ANCESTOR, "source": MAIN, "turn_id": DENSE_TURN},
+    "view_model_spend": {"session_id": ANCESTOR, "source": MAIN, "turn_id": DENSE_TURN},
+    "view_tool_tally": {"session_id": ANCESTOR, "source": MAIN, "turn_id": DENSE_TURN},
     # The tree levels beside a node page, bound at the session the tree tests open and
     # at the turn under it holding 4 api calls, so each level answers with more than one row.
     "view_nav_tree_turns": {"session_id": ANCESTOR, "source": MAIN},

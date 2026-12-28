@@ -14,7 +14,7 @@ from hyphae.view.arguments import Passed
 from hyphae.view.components import Html, citation, layout, parts
 from hyphae.view.failures import Step as Failures
 from hyphae.view.nodes import Node
-from hyphae.view.pages.node.markup import arguments, logs, nav_tree
+from hyphae.view.pages.node.markup import arguments, breakdown, logs, nav_tree
 from hyphae.view.pages.node.markup import body as node_body
 from hyphae.view.pages.node.markup.nav_tree import PANE_SWAP
 from hyphae.view.pages.node.models import Archived, Heard, NodePage, Trail, Walked
@@ -94,6 +94,7 @@ def page(*, read: NodePage, dev: bool) -> Html:
                             for item in read.body.details
                         ],
                         _heard(heard=read.body.heard, thread_url=read.body.archived.thread_url),
+                        breakdown.section(breakdown=read.breakdown, suffix=read.suffix),
                         logs.log(
                             shape=read.children.shape,
                             rows=read.children.rows,

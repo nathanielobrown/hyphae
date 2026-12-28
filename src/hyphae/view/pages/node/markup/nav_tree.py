@@ -13,6 +13,7 @@ from collections.abc import Sequence
 import htpy
 
 from hyphae.view.components import Html, parts
+from hyphae.view.nodes import Node
 from hyphae.view.pages.node.models import NavTreeRow, PresetChoice
 from hyphae.view.text import format as fmt
 
@@ -186,9 +187,14 @@ def _cost(*, row: NavTreeRow) -> Html | None:
     deeper ground is the bigger share whichever half carries it.
     """
     node = row.node
+    return htpy.span(".secondary")[cost(node=node)] if node.cost_usd is not None else None
+
+
+def cost(*, node: Node) -> Html:
+    """One node's cost badges, for a row of the NavTree, of a children log or of a breakdown."""
     if node.cost_usd is None:
-        return None
-    return htpy.span(".secondary")[
+        return htpy.fragment[fmt.money(None)]
+    return htpy.fragment[
         [
             parts.badge(step=node.meter, field="cost_usd", value=node.cost_usd),
             ["/", parts.badge(step=node.total_meter, field="total_usd", value=node.total_usd)]
