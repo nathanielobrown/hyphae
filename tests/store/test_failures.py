@@ -120,6 +120,13 @@ def test_the_one_failure_the_fork_origin_recorded(repository: FailureRepository)
                     "url": None,
                     "query": None,
                     "message": None,
+                    "reason": None,
+                    "tool": None,
+                    "subject": None,
+                    "task": None,
+                    "status": None,
+                    "question": None,
+                    "caption": None,
                     "todos": None,
                     "input_head": '{"description": "[redacted]", "subagent_type": "[redacted]",'
                     ' "prompt": "[redacted]"}',

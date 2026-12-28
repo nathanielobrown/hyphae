@@ -46,7 +46,7 @@ def errors_page(*, page: ErrorsPage, dev: bool) -> Html:
                     [
                         "+",
                         htpy.span(data_field="cut")[fmt.count(page.cut)],
-                        " more failed call(s)",
+                        f" more failed {fmt.noun(page.cut, 'call')}",
                     ]
                 ]
                 if page.cut

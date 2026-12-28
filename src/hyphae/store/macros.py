@@ -106,7 +106,7 @@ CASE WHEN json_valid(input)
      END
 """
 
-# A tool call's `file_path`, relative to the session's project directory when it sits inside it.
+# A tool call's file, relative to the session's project directory when it sits inside it.
 # The repository comes off before the cut, not after: an agent reads its own tree far more than
 # anything else, so a column of absolute paths is a column of identical prefixes, and the part
 # that tells them apart is the tail. Cutting first would spend the width on the prefix and then
@@ -115,13 +115,31 @@ CASE WHEN json_valid(input)
 # So the inner read asks for the prefix on top of the width, and the strip gives back exactly
 # the one-past-the-width the cut protocol wants. A path outside the project — or a session with
 # no `project_dir` — takes the absolute arm at the plain width.
+# Claude Code names the file `file_path` and Pi and Grok `path`; no recorded call carries both.
+_TOOL_FILE = """
+CREATE OR REPLACE TEMP MACRO tool_file(input, chars) AS
+coalesce(tool_asked(input, 'file_path', chars), tool_asked(input, 'path', chars))
+"""
 _TOOL_PATH = """
 CREATE OR REPLACE TEMP MACRO tool_path(input, project_dir, chars) AS
-CASE WHEN starts_with(tool_asked(input, 'file_path', chars + length(project_dir) + 1),
-                      project_dir || '/')
-     THEN substr(tool_asked(input, 'file_path', chars + length(project_dir) + 1),
-                 length(project_dir) + 2)
-     ELSE tool_asked(input, 'file_path', chars) END
+CASE WHEN starts_with(tool_file(input, chars + length(project_dir) + 1), project_dir || '/')
+     THEN substr(tool_file(input, chars + length(project_dir) + 1), length(project_dir) + 2)
+     ELSE tool_file(input, chars) END
+"""
+
+# What a file read came back as: the lowercased suffix of the file it named, which is the only
+# evidence a record holds of what its result is written in (`view/text/highlight.py:by_suffix`).
+# Reads alone, as each harness spells them: an edit names a file too, but what it returns is a
+# confirmation, not the file. Cut at the width and not one past it, unlike every other macro
+# here: a suffix is a key looked up in a closed set and never printed, so a character saying it
+# went on would only be a character the lookup has to miss on.
+_RESULT_TYPE = """
+CREATE OR REPLACE TEMP MACRO result_type(name, input, chars) AS
+CASE WHEN name IN ('Read', 'read') AND json_valid(input)
+     THEN substr(lower(regexp_extract(
+         coalesce(json_extract_string(input, '$.file_path'), json_extract_string(input, '$.path')),
+         '\\.[^./]+$')), 1, chars)
+     END
 """
 
 # The window each model answers in, written out of the model table `pricing.py` keeps.
@@ -168,21 +186,37 @@ SELECT session_id FROM session_tags WHERE key = k AND value = v
 # `query` and `message` were read off session `4208c1bd-78a0-46ef-9d3c-269b9b7a8e2b` (Claude
 # Code 2.1.221), which is what `ToolSearch` and `PushNotification` name their calls by
 # (`view/text/tool_names.py`) and the recording `tests/fixtures/spine` is cut from.
+# A member reads two names where two harnesses, or two tools, write one thing under both:
+# `glob_pattern` and `code` are Grok's, Pi spawns a run with an `agent` and a `task` and Codex with
+# a `task_name`, and `task_id` is what a `TaskStop` calls a `TaskUpdate`'s `taskId`. A tool that
+# takes several queries or URLs at once is read by its first.
 _TOOL_FIELDS = """
 CREATE OR REPLACE TEMP MACRO tool_fields(input, project_dir, addressed, chars) AS {
     'path': tool_path(input, project_dir, chars),
-    'command': tool_asked(input, 'command', chars),
-    'description': tool_asked(input, 'description', chars),
-    'subagent_type': tool_asked(input, 'subagent_type', chars),
+    'command': coalesce(tool_asked(input, 'command', chars), tool_asked(input, 'code', chars)),
+    'description': coalesce(tool_asked(input, 'description', chars),
+                            tool_asked(input, 'task', chars),
+                            tool_asked(input, 'task_name', chars)),
+    'subagent_type': coalesce(tool_asked(input, 'subagent_type', chars),
+                              tool_asked(input, 'agent', chars)),
     'skill': tool_asked(input, 'skill', chars),
     'args': tool_asked(input, 'args', chars),
     'to': tool_asked(input, 'to', chars),
     'addressed': cut(addressed, chars),
     'summary': tool_asked(input, 'summary', chars),
-    'pattern': tool_asked(input, 'pattern', chars),
-    'url': tool_asked(input, 'url', chars),
-    'query': tool_asked(input, 'query', chars),
+    'pattern': coalesce(tool_asked(input, 'pattern', chars),
+                        tool_asked(input, 'glob_pattern', chars)),
+    'url': coalesce(tool_asked(input, 'url', chars), tool_asked(input, 'urls[0]', chars)),
+    'query': coalesce(tool_asked(input, 'query', chars), tool_asked(input, 'queries[0]', chars)),
     'message': tool_asked(input, 'message', chars),
+    'reason': tool_asked(input, 'reason', chars),
+    'tool': tool_asked(input, 'toolName', chars),
+    'subject': tool_asked(input, 'subject', chars),
+    'task': coalesce(tool_asked(input, 'taskId', chars), tool_asked(input, 'task_id', chars)),
+    'status': tool_asked(input, 'status', chars),
+    'question': coalesce(tool_asked(input, 'questions[0].question', chars),
+                         tool_asked(input, 'questions[0].prompt', chars)),
+    'caption': tool_asked(input, 'caption', chars),
     'todos': CASE WHEN json_valid(input)
                   THEN json_array_length(input, '$.todos') END,
     'input_head': cut(input, chars)
@@ -220,7 +254,9 @@ CASE WHEN json_valid(input) AND json_type(input) = 'OBJECT'
 BOUNDING = {
     "cut": _CUT,
     "tool_asked": _TOOL_ASKED,
+    "tool_file": _TOOL_FILE,
     "tool_path": _TOOL_PATH,
+    "result_type": _RESULT_TYPE,
     "tool_fields": _TOOL_FIELDS,
     "tool_arguments": _TOOL_ARGUMENTS,
 }

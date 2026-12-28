@@ -27,6 +27,7 @@ from hyphae.view.text.format import (
     duration,
     lede,
     money,
+    noun,
     path,
     share,
     text,
@@ -78,6 +79,14 @@ def test_a_cost_prints_in_dollars_at_cent_precision(value: float, printed: str) 
 def test_a_count_separates_thousands(value: int, printed: str) -> None:
     """A count cell groups digits from four figures up, and is bare below that."""
     assert count(value) == printed
+
+
+@pytest.mark.parametrize(
+    ("value", "word"), [(0, "calls"), (1, "call"), (2, "calls"), (None, "calls")]
+)
+def test_the_word_after_a_count_agrees_with_it(value: int | None, word: str) -> None:
+    """One thing is singular; none, several and an unknown number are not."""
+    assert noun(value, "call") == word
 
 
 def test_a_timestamp_prints_to_the_minute_and_the_time_of_day_to_the_second() -> None:

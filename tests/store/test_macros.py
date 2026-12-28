@@ -167,6 +167,70 @@ def test_tool_arguments_answers_each_argument_with_its_type_and_length(
 
 
 @pytest.mark.parametrize(
+    ("asked", "member", "answered"),
+    [
+        ({"file_path": "/shop/src/checkout.py"}, "path", "src/checkout.py"),
+        ({"path": "/shop/src/checkout.py"}, "path", "src/checkout.py"),
+        ({"pattern": "def total"}, "pattern", "def total"),
+        ({"glob_pattern": "**/*.py"}, "pattern", "**/*.py"),
+        ({"taskId": "3"}, "task", "3"),
+        ({"task_id": "b1"}, "task", "b1"),
+        (
+            {"questions": [{"question": "Which port?"}, {"question": "Why?"}]},
+            "question",
+            "Which port?",
+        ),
+        ({"questions": [{"prompt": "Which port?"}]}, "question", "Which port?"),
+        ({"questions": []}, "question", None),
+        ({"code": "print(1)"}, "command", "print(1)"),
+        ({"agent": "scout"}, "subagent_type", "scout"),
+        ({"task": "Test an empty cart."}, "description", "Test an empty cart."),
+        ({"task_name": "readme_writer"}, "description", "readme_writer"),
+        ({"urls": ["https://duckdb.org", "https://sqlite.org"]}, "url", "https://duckdb.org"),
+        ({"queries": ["duckdb macros", "duckdb json"]}, "query", "duckdb macros"),
+        ({"reason": "Wait for the build"}, "reason", "Wait for the build"),
+        ({"toolName": "search_issues"}, "tool", "search_issues"),
+    ],
+)
+def test_tool_fields_reads_one_member_from_every_name_it_was_recorded_under(
+    installed: duckdb.DuckDBPyConnection,
+    asked: dict[str, object],
+    member: str,
+    answered: str | None,
+) -> None:
+    """The harnesses name one argument their own ways, and a title reads one field.
+
+    The argument names are recorded ones (`tests/fixtures/harnesses/`, and the canonical store
+    for the tasks and questions); the values are invented.
+    """
+    row = installed.execute(
+        "SELECT tool_fields($input, '/shop', NULL, 40)", {"input": json.dumps(asked)}
+    ).fetchone()
+    assert row is not None
+    assert row[0][member] == answered
+
+
+@pytest.mark.parametrize(
+    ("name", "stored", "answered"),
+    [
+        ("Read", '{"file_path": "/shop/docs/README.MD"}', ".md"),
+        # Pi names both the tool and its argument its own way, and Grok the argument.
+        ("read", '{"path": "/shop/src/checkout.py"}', ".py"),
+        ("Read", '{"path": "/shop/src/checkout.py"}', ".py"),
+        # An edit names a file and answers with a confirmation.
+        ("Edit", '{"file_path": "/shop/src/checkout.py"}', None),
+        ("Read", "not json", None),
+    ],
+)
+def test_result_type_answers_the_suffix_of_the_file_a_read_returned(
+    installed: duckdb.DuckDBPyConnection, name: str, stored: str, answered: str | None
+) -> None:
+    """A read's result is in the syntax of the file it named, whichever harness read it."""
+    asked = "SELECT result_type($name, $input, 20)"
+    assert installed.execute(asked, {"name": name, "input": stored}).fetchone() == (answered,)
+
+
+@pytest.mark.parametrize(
     "stored", ["*** Begin Patch", "[1, 2]", '"a string"', None], ids=["text", "list", "str", "null"]
 )
 def test_tool_arguments_answers_null_for_an_input_that_is_not_an_object(

@@ -9,7 +9,7 @@ the facts a body prints, the cells of a log row — is the page's own (`view/pag
 """
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 from hyphae.models.listing import SessionHeader
 from hyphae.models.node import NamedTool
@@ -70,7 +70,15 @@ def _words(text: str | None) -> str:
     return text or ""
 
 
-def _named(name: str, fields: Fields | None) -> tuple[str, str]:
+class _Named(NamedTuple):
+    """One tool call's title in the parts `Node` takes it in."""
+
+    lead: str
+    words: str
+    literal: bool
+
+
+def _named(name: str, fields: Fields | None) -> _Named:
     """One tool call's lead and words, for the two kinds of node that print a tool's name.
 
     Where the registry names the tool, its glyph stands in for the name and rides in the words
@@ -79,7 +87,9 @@ def _named(name: str, fields: Fields | None) -> tuple[str, str]:
     tool's name leads the shape-driven words instead.
     """
     named = name_tool(name, fields or {})
-    return ("", f"{named.mark} {named.words}") if named.mark else (name, named.words)
+    if named.mark:
+        return _Named("", f"{named.mark} {named.words}", named.literal)
+    return _Named(name, named.words, named.literal)
 
 
 def tool_titles(called: Sequence[NamedTool]) -> list[str]:
@@ -92,21 +102,21 @@ def tool_titles(called: Sequence[NamedTool]) -> list[str]:
     second answer to what a call is called.
     """
     return [
-        LEAD_SEPARATOR.join(part for part in _named(one["name"], one["fields"]) if part)
-        for one in called
+        LEAD_SEPARATOR.join(part for part in (named.lead, named.words) if part)
+        for named in (_named(one["name"], one["fields"]) for one in called)
     ]
 
 
 def tool_about(name: str, fields: Fields | None) -> str:
     """The line under a tool call's title in a children log: what the call was *for*.
 
-    A `Bash` row heads with the command it ran, so the description the caller wrote reads
-    underneath it. Empty where the record carried no description, and where the title is
-    already that description: a row does not print one value twice.
+    The description the caller wrote, under a title read off another field. Empty where the
+    record carried none, and where the title is already that description, as a `Bash` row's
+    is: a row does not print one value twice.
     """
     held = fields or {}
     said = str(held.get("description") or "")
-    return said if said and said not in _named(name, held)[1] else ""
+    return said if said and said not in _named(name, held).words else ""
 
 
 def session_node(header: SessionHeader, held: Ledger, described: Descriptions) -> Node:
@@ -223,16 +233,19 @@ def call_node(session_id: str, source: str, row: Row, held: Ledger) -> Node:
     # Named through the same derivation the tool row under it takes, so the glyph a reader
     # picks a `Read` out of a tree by leads here too (`_named`).
     first = tools.get("first") or {}
-    lead, called = _named(first.get("name") or "", first.get("fields")) if silent else ("", "")
+    called = _named(first.get("name") or "", first.get("fields")) if silent else None
     return Node(
         kind=Kind.CALL,
         session_id=session_id,
         source=source,
         node_id=row["api_call_id"],
-        lead=lead,
+        lead=called.lead if called else "",
+        literal=called is not None and called.literal,
         # Marked where the words are speech, including on a call that also ran tools: what
         # the model said is the one thing on the row nothing else on the page says.
-        words=_words(called if silent else f"{SPEECH_MARK} {spoken}" if spoken else row["model"]),
+        words=_words(
+            called.words if called else f"{SPEECH_MARK} {spoken}" if spoken else row["model"]
+        ),
         tail=_tally(names[1:], TALLY_CHARS) if silent else "",
         spend=_spend(cost, Ref(Kind.CALL, source, row["api_call_id"]), held),
         unpriced_api_calls=row["unpriced_api_calls"],
@@ -247,7 +260,7 @@ def tool_node(session_id: str, source: str, row: Row, held: Ledger) -> Node:
     the nearest thing the store prices to what the reader is looking at. Costless wherever no
     run hangs under it, which is every other tool there is.
     """
-    lead, words = _named(row["name"], row.get("fields"))
+    named = _named(row["name"], row.get("fields"))
     # `view_nav_tree_tools.sql` is the one query that reads the call's price, because the
     # NavTree is the one surface that draws the badge. A row that asked for nothing takes
     # neither the price nor the mark saying our table could not complete it.
@@ -261,8 +274,9 @@ def tool_node(session_id: str, source: str, row: Row, held: Ledger) -> Node:
         node_id=row["tool_call_id"],
         # The tool's name leads, and its title says which call of that tool this is — a page
         # of twenty `Read` rows otherwise says twenty times that a file was read (`_named`).
-        lead=lead,
-        words=words,
+        lead=named.lead,
+        words=named.words,
+        literal=named.literal,
         spend=_spend(spent if asked else None, Ref(Kind.TOOL, source, row["tool_call_id"]), held),
         unpriced_api_calls=(row.get("unpriced_api_calls") or 0) if asked else 0,
         # Every query a tool node is built from selects it, and the column is NOT NULL, so a

@@ -187,6 +187,8 @@ def test_the_bucket_that_pages_in_memory_walks_the_same_way_the_query_does(
     assert values(first, "data-child") == children[:1]
     assert fields(first, "data-log", "runs")["children"] == str(len(children))
     assert fields(first, "data-pager", "runs")["place"] == f"Page 1 of {len(children)}"
+    # ...and it is counted in the glossary's words.
+    assert f"<h2>{len(children)} agent runs</h2>" in re.sub(r"</?span[^>]*>", "", first)
     # Walking to the end lands on every run exactly once, in the level's own order...
     assert walked_log(client, f"{at}?log=1", len(children)) == children
     # ...and the whole level on one page ends the walk there.

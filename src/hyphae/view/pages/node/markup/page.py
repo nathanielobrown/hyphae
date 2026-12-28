@@ -326,7 +326,10 @@ def _stepper(
             if failures and failures.previous
             else None,
             htpy.a(data_step="all", href=f"/session/{session_id}/errors")[
-                [htpy.span(data_field="tool_errors")[fmt.count(tool_errors)], " tool error(s)"]
+                [
+                    htpy.span(data_field="tool_errors")[fmt.count(tool_errors)],
+                    f" {fmt.noun(tool_errors, 'tool error')}",
+                ]
             ],
             _failure(node=failures.next, way=Way.NEXT, suffix=suffix)
             if failures and failures.next

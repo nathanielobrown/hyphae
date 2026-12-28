@@ -83,7 +83,8 @@ def unpriced(*, calls: int | None) -> Html | None:
     """
     if not calls:
         return None
-    return htpy.sup(title=f"{fmt.count(calls)} call(s) at a model our price table lacks")["*"]
+    counted = f"{fmt.count(calls)} {fmt.noun(calls, 'api call')}"
+    return htpy.sup(title=f"{counted} at a model our price table lacks")["*"]
 
 
 def pager(*, name: str, pages: Pager) -> Html:
@@ -279,7 +280,7 @@ def whole_link(*, name: str, url: str, cut: int, target: str, classes: str) -> H
         hx_target=target,
         hx_swap="outerHTML",
     )[
-        ["+", htpy.span(data_field="cut")[fmt.count(cut)], " more character(s)"]
+        ["+", htpy.span(data_field="cut")[fmt.count(cut)], f" more {fmt.noun(cut, 'character')}"]
         if cut
         else "every argument"
     ]

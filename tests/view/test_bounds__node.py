@@ -361,7 +361,7 @@ def reached_the_caps(split: list[Split]) -> None:
     # says the cut bit rather than every row being the same width. Every sweep reaches the cut,
     # so every one of them holds it from below.
     assert max(escaped) == bounds.NAV_TREE_WIDTHS.nav_chars
-    assert {row.count("more character(s)") for row in found_rows(split, "detail")} == {1}
+    assert {row.count(" more character") for row in found_rows(split, "detail")} == {1}
     # And the mark a failed call carries reached the rows the NavTree priced, so
     # `NAV_TREE_ROW_BYTES` is a price for the dearest tool row rather than for one that happened
     # to succeed.

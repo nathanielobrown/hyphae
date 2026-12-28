@@ -27,7 +27,7 @@ def records_page(*, page: RecordsPage, dev: bool) -> Html:
                         htpy.span[
                             [
                                 htpy.span(data_field="matched")[fmt.count(page.matched)],
-                                " record(s) from here",
+                                f" {fmt.noun(page.matched, 'record')} from here",
                             ]
                         ],
                     ]

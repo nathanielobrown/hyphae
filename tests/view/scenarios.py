@@ -30,6 +30,8 @@ from tests.conftest import (
     MAIN,
     MYCELIA,
     OFFLOAD_FILE,
+    PI_EDIT,
+    PI_SESSION,
     RESUME,
     SENDERS,
     SENDERS_RUN,
@@ -223,6 +225,13 @@ SCENARIOS: dict[str, Scenario] = {
         f"/session/{EDITS}/thread/{MAIN}/tool/{GIT_DIFF}",
         "Tool call, answered with a diff",
         Group.NODES,
+        served=NODE_PAGE,
+    ),
+    "/session/{session_id}/thread/main/tool/{pi_edit}": Scenario(
+        f"/session/{PI_SESSION}/thread/{MAIN}/tool/{PI_EDIT}",
+        "Tool call, recorded by Pi",
+        Group.NODES,
+        note="Pi names its tools and their arguments its own way, and the page reads the same.",
         served=NODE_PAGE,
     ),
     "/session/{session_id}/thread/{source}/compaction/{compaction_id}": Scenario(

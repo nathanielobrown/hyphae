@@ -158,7 +158,7 @@ def test_one_tool_call_is_titled_the_same_way_wherever_it_is_named(
 # The tools the fixture corpus records under a name the registry knows, each with the glyph
 # that leads its rows and the input field its title is read from. Restated from
 # `plans/viewer-polish/design.md` rather than read off `view/text/tool_names.py:FORMATTERS`, which
-# is the thing under test. The six names not here have no recorded call to serve, and the leaf below
+# is the thing under test. The names not here have no recorded call to serve, and the leaf below
 # says so out loud.
 RECORDED_FORMATTERS = {
     "Read": ("📖", "file_path"),
@@ -267,9 +267,11 @@ def test_a_tool_the_registry_does_not_name_keeps_the_title_the_store_composed(
         )
         took.add(arm)
         page = client.get(f"/session/{session_id}/thread/{source}/tool/{tool_id}").text
-        # The tool's own name still leads the row, because no glyph stands in for it.
+        # The tool's own name still leads the row, because no glyph stands in for it, and stands
+        # alone where the call was asked nothing.
+        named = name if words == "{}" else f"{name}{LEAD_SEPARATOR}{words}"
         assert fields(page, "data-body", "tool")["title"] == cut(
-            f"{name}{LEAD_SEPARATOR}{words}", bounds.HEADER_WIDTHS.head_chars
+            named, bounds.HEADER_WIDTHS.head_chars
         ), (name, tool_id)
     assert took == {"path", "about", "head"}
 

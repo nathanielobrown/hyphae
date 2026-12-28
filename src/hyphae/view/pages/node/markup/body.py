@@ -23,7 +23,7 @@ from hyphae.view.detail import Detail
 from hyphae.view.nodes import Node, run_url
 from hyphae.view.pages.node.columns import Shape
 from hyphae.view.pages.node.markup import arguments
-from hyphae.view.pages.node.markup.logs import log
+from hyphae.view.pages.node.markup.logs import counted, log
 from hyphae.view.pages.node.models import (
     BucketFacts,
     CallFacts,
@@ -124,13 +124,12 @@ def _way_out(
     It carries the count wherever nothing above it listed the level; where the log did, the
     log's own heading counts it and the link says the one thing left to say.
     """
-    counted = children is not None and not rows
     return htpy.p(".children", data_children=node.kind)[
         htpy.a(href=f"{node.url}{suffix}")[
             [
                 "Open its page",
-                [" · ", htpy.span(data_field="children")[fmt.count(children)], f" {shape}"]
-                if counted
+                [" · ", counted(shape=shape, children=children)]
+                if children is not None and not rows
                 else None,
             ]
         ]

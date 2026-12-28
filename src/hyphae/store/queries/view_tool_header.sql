@@ -43,17 +43,8 @@ SELECT
     -- The input again, an argument at a time and each cut on its own, which is how the pane
     -- prints it. The input above is what it prints instead where the harness recorded no object.
     tool_arguments(t.input, $head_arguments, $item_chars, $detail_chars) AS arguments,
-    -- And the suffix of the file a `Read` returned, lowercased, which is the only evidence in
-    -- the record of what its result holds (`view/text/highlight.py:by_suffix` places it). `Read`
-    -- alone: an `Edit` names a file too, but what it returns is a confirmation, not the file.
-    CASE WHEN t.name = 'Read' AND json_valid(t.input)
-         -- Cut at the width and not one past it, unlike every string this query previews:
-         -- a suffix is a key looked up in a closed set and never printed, so a character
-         -- saying it went on would only be a character the lookup has to miss on.
-         THEN substr(
-             lower(regexp_extract(json_extract_string(t.input, '$.file_path'), '\.[^./]+$')),
-             1, $head_chars)
-         END AS result_type
+    -- And the suffix of the file a read returned, which says what its result is written in.
+    result_type(t.name, t.input, $head_chars) AS result_type
 FROM live_tool_calls t
 JOIN live_api_calls c
     ON c.session_id = t.session_id AND c.source = t.source AND c.id = t.api_call_id

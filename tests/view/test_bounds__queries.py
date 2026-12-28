@@ -146,8 +146,8 @@ def test_every_macro_the_scan_trusts_cuts_the_value_it_reads() -> None:
         assert unbounded(body) == set(), name
 
 
-# What `tool_fields` extracts, read off the macro's own body rather than listed here: `path`
-# comes from `file_path` and `todos` answers a number, so the leaf below asks for those two by
+# What `tool_fields` extracts, read off the macro's own body rather than listed here. `todos`
+# answers a number, and a few members read a key of another name: the leaf below asks for those by
 # name and feeds every other member a saturating value under its own key.
 _FIELD_KEYS = tuple(
     key
@@ -197,7 +197,11 @@ def test_every_macro_the_scan_trusts_answers_one_character_past_the_width() -> N
         # own, so one member left whole would serve a fat column through a bounded-looking
         # call. Asked with a saturating value under every name it extracts.
         fat = "f" * 400
-        fields = json.dumps(dict.fromkeys(_FIELD_KEYS, fat) | {"file_path": f"{project}/{fat}"})
+        fields = json.dumps(
+            dict.fromkeys(_FIELD_KEYS, fat)
+            | {"file_path": f"{project}/{fat}", "taskId": fat, "toolName": fat}
+            | {"questions": [{"question": fat}]}
+        )
         answered = connection.execute(
             "SELECT tool_fields(?, ?, ?, ?)", [fields, project, fat, chars]
         ).fetchall()[0][0]
@@ -206,6 +210,23 @@ def test_every_macro_the_scan_trusts_answers_one_character_past_the_width() -> N
         for member, value in answered.items():
             if member != "todos":
                 assert len(value) == chars + 1, member
+        # The names another harness has for a member are cut the same, each asked for alone.
+        for asked, member in (
+            ({"glob_pattern": fat}, "pattern"),
+            ({"code": fat}, "command"),
+            ({"task": fat}, "description"),
+            ({"task_name": fat}, "description"),
+            ({"agent": fat}, "subagent_type"),
+            ({"urls": [fat]}, "url"),
+            ({"queries": [fat]}, "query"),
+            ({"task_id": fat}, "task"),
+            ({"questions": [{"prompt": fat}]}, "question"),
+        ):
+            read = answer(f"tool_fields(?, NULL, NULL, ?)['{member}']", json.dumps(asked), chars)
+            assert len(read) == chars + 1, asked
+        # What a file read's result is written in stops at the width: it is looked up, not printed.
+        suffixed = json.dumps({"file_path": f"notes.{fat}"})
+        assert len(answer("result_type('Read', ?, ?)", suffixed, chars)) == chars
         # The arguments a call passed are bounded three ways: how many come back, how long a
         # name is, and how much of a value. Each goes one past, so the page can say it went on.
         ((first, second),) = (

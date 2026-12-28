@@ -29,6 +29,16 @@ class Shape(StrEnum):
     NONE = "none"
 
 
+# One child of each shape, in the words the glossary gives it (`CONTEXT.md`): what a heading
+# counts, where the shape's own value is a key a script or a test reads.
+CHILD: dict[Shape, str] = {
+    Shape.TURNS: "turn",
+    Shape.CALLS: "api call",
+    Shape.TOOLS: "tool call",
+    Shape.RUNS: "agent run",
+}
+
+
 class Column(NamedTuple):
     """One column of the pane's children log: what it prints, and how it heads itself.
 

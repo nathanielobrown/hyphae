@@ -23,6 +23,7 @@ import pytest
 
 from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor, ClaudeCodeSource
 from hyphae.extract.claude_code.layout import SessionFiles
+from hyphae.extract.pi.extractor import PiExtractor
 from hyphae.models.enrichment import ROWS, Level
 from hyphae.models.trace import SessionTrace
 from hyphae.store import macros
@@ -191,6 +192,12 @@ SLASH_TURN = "30aad8e5-21f8-486d-b9d9-e118c703a5a1"
 # three bands apart: the context the session opened on, the conversation over it, and its own
 # growth at the tip (`tests/fixtures/spine/README.md`).
 THREE_BAND_TURN = "818588ad-3849-48fe-a546-573163768e04"
+
+# The one session of another harness an enriched store holds (`add_pi_session`): the turn Pi
+# recorded after a rewind, and the edit it made in it.
+PI_SESSION = "019fdc72-db37-7623-b5fe-93d112fe087f"
+PI_TURN = "68e56c62"
+PI_EDIT = "call_5cde2c5eab"
 
 # `ANCESTOR` is the session `RESUME` resumed, and one of the two pool sessions that compacted.
 # `FORK_ORIGIN` holds the fork whose spawning call sits in the fork's own transcript:
@@ -583,6 +590,7 @@ def build_enriched_store(path: Path, corpus: Path | None) -> None:
         build_store(path, corpus_transcripts())
     else:
         path.write_bytes(corpus.read_bytes())
+    add_pi_session(path)
     with enriching(path) as store:
         for level in Level:
             for item in store.items(level)[:-1]:
@@ -593,6 +601,18 @@ def build_enriched_store(path: Path, corpus: Path | None) -> None:
             )
         for statement, bindings in PLANTED_SHAPES:
             store.connection.execute(statement, bindings)
+
+
+def add_pi_session(path: Path) -> None:
+    """Put one recorded Pi session in the store the viewer's pages are read over.
+
+    The corpus is Claude Code's alone, and the other harnesses name their tools and arguments
+    their own way. Enriched stores alone hold it, because the corpus is what the record models'
+    recordings are counted over.
+    """
+    extractor = PiExtractor(root=FIXTURES / "harnesses" / "pi" / "interjected")
+    (source,) = extractor.sessions_in("--Users-ada-repos-shop--")
+    StoreExporter(path, wait=NO_WAIT).export(extractor.extract(source), source.fingerprint)
 
 
 @pytest.fixture(scope="session")

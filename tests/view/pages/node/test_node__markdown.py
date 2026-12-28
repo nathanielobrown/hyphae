@@ -19,7 +19,7 @@ from hyphae.view import bounds
 from hyphae.view.app import build_app
 from hyphae.view.nodes import LEAD_SEPARATOR
 from hyphae.view.text.format import ELLIPSIS
-from tests.conftest import MAIN
+from tests.conftest import MAIN, PI_EDIT, PI_SESSION
 from tests.view.conftest import Planter, marked_up, one, plain, values
 
 # Every place a page labels a title, and what a flat one holds: one run of text with no
@@ -101,6 +101,33 @@ def test_the_browser_tab_and_every_attribute_carry_the_text_under_a_title(
     # one here is markup that reached an attribute rather than the text a reader sees.
     for attribute, held in re.findall(r'\s(data-[a-z-]+|title)="([^"]*)"', page):
         assert "<" not in held and "**" not in held, attribute
+
+
+def test_a_path_a_tool_ran_on_prints_as_it_was_typed_on_every_surface(
+    enriched_plant: Planter,
+) -> None:
+    """A tool ran on a file, and `__init__.py` in a title is that file's name, not a bold `init`.
+
+    On the pane, its row, its crumb, the browser tab, and the api call that is named by the
+    tool it called.
+    """
+    title = "src/shop/__init__.py"
+    path = enriched_plant(
+        (
+            "UPDATE tool_calls SET input = ? WHERE id = ?",
+            [json.dumps({"path": title, "edits": []}), PI_EDIT],
+        ),
+        # The api call around it is silent, so the call takes the tool's own title.
+        ("UPDATE api_calls SET text = '' WHERE session_id = ?", [PI_SESSION]),
+    )
+    with TestClient(build_app(path)) as planted:
+        page = planted.get(f"/session/{PI_SESSION}/thread/{MAIN}/tool/{PI_EDIT}").text
+    assert marked_up(page, "data-body", "tool", "title") == f"📝 {title}"
+    assert marked_up(page, "data-crumb", f"tool:{PI_EDIT}", "tool") == f"📝 {title}"
+    assert f"<title>⚒ 📝 {title} · hyphae</title>" in page
+    # The row above the tool call's is the api call that made it, under the same words.
+    rows = [marked_up(page, "data-nav-tree", key, "title") for key in values(page, "data-nav-tree")]
+    assert [row for row in rows if "init" in row] == [f"📝 {title}"] * 2
 
 
 def test_no_block_element_a_pass_wrote_escapes_into_a_navtree_row(

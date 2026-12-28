@@ -230,12 +230,12 @@ def test_a_slash_turn_leads_with_the_command_it_ran(
 
 
 # What an expansion says is under the node instead of listing it: the column of the node's own
-# facts that counts them, and the word the count is read with. A kind absent from here has no
+# facts that counts them, and the word for one of them. A kind absent from here has no
 # level under it at all — a tool call ends the NavTree.
 CHILDREN = {
-    "turn": ("api_calls", "calls"),
-    "call": ("tool_calls", "tools"),
-    "run": ("turns", "turns"),
+    "turn": ("api_calls", "api call"),
+    "call": ("tool_calls", "tool call"),
+    "run": ("turns", "turn"),
 }
 
 
@@ -301,7 +301,8 @@ def test_a_log_row_expands_to_the_body_its_own_page_wraps(
             assert link == own, mount
             counted = fields(served.text, "data-children", child)
             if child in CHILDREN and not called:
-                column, shaped = CHILDREN[child]
+                column, one_of = CHILDREN[child]
+                shaped = one_of if counted["children"] == "1" else f"{one_of}s"
                 assert counted["children"] == fields(served.text, "data-body", child)[column], mount
                 # And it reads as one line — the count, a space, and what is being counted.
                 assert (
@@ -450,9 +451,7 @@ def test_a_call_opened_in_its_turn_lists_the_tools_it_called(
         == fields(page, "data-child", key)["tool_calls"]
     )
     # Which reads as one line above the table: the count, a space, and the level it counts.
-    assert reads(opened, "data-log", "tools").startswith(
-        f"{fields(opened, 'data-log', 'tools')['children']} tools"
-    )
+    assert reads(opened, "data-log", "tools").startswith("1 tool call#")
 
 
 def test_a_tool_call_that_spawned_a_run_leads_with_the_way_to_it(

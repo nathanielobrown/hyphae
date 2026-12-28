@@ -245,17 +245,21 @@ def test_a_title_is_cut_by_what_a_reader_sees_not_by_what_it_is_written_in() -> 
     # A cap the raw string is inside, so the width is the only thing cutting here.
     whole = len(written)
     assert (
-        inline_markdown.cut(written, 8, links=False, source_cap=whole)
+        inline_markdown.cut(written, 8, links=False, source_cap=whole, literal=False)
         == f"<strong>{'x' * 8}</strong>{ELLIPSIS}"
     )
     # The same string without its syntax, cut to the same width, shows the same characters.
     assert (
-        plain(inline_markdown.cut(written, 8, links=False, source_cap=whole)) == "x" * 8 + ELLIPSIS
+        plain(inline_markdown.cut(written, 8, links=False, source_cap=whole, literal=False))
+        == "x" * 8 + ELLIPSIS
     )
-    assert plain(inline_markdown.cut("x" * 20, 8, links=False, source_cap=20)) == "x" * 8 + ELLIPSIS
+    assert (
+        plain(inline_markdown.cut("x" * 20, 8, links=False, source_cap=20, literal=False))
+        == "x" * 8 + ELLIPSIS
+    )
     # A line that fits carries no mark, and the four syntax characters are not counted.
     assert (
-        inline_markdown.cut(written, 20, links=False, source_cap=whole)
+        inline_markdown.cut(written, 20, links=False, source_cap=whole, literal=False)
         == f"<strong>{'x' * 20}</strong>"
     )
     # `strip` measures the same thing the cut spends, which is what lets the browser tab and
@@ -279,6 +283,7 @@ def test_a_title_the_query_cut_is_marked_however_short_its_markup_renders() -> N
         bounds.NAV_TREE_WIDTHS.nav_chars,
         links=False,
         source_cap=bounds.NAV_TREE_WIDTHS.nav_chars,
+        literal=False,
     )
     # The row is a third of its own width and still says the session wrote more.
     assert len(plain(shown)) < bounds.NAV_TREE_WIDTHS.nav_chars
@@ -291,7 +296,11 @@ def test_a_title_the_query_cut_is_marked_however_short_its_markup_renders() -> N
     complete = "**bold** `code` *and* `more` and **more**"
     assert len(complete) > bounds.CRUMB_CHARS
     crumb = inline_markdown.cut(
-        complete, bounds.CRUMB_CHARS, links=False, source_cap=bounds.NAV_TREE_WIDTHS.nav_chars
+        complete,
+        bounds.CRUMB_CHARS,
+        links=False,
+        source_cap=bounds.NAV_TREE_WIDTHS.nav_chars,
+        literal=False,
     )
     assert plain(crumb) == "bold code and more and more"
 
@@ -303,25 +312,47 @@ def test_a_markdown_run_the_query_cut_in_half_is_dropped_rather_than_printed() -
     print — and nothing at print time can recover the closing pair the query never shipped. The
     mark says the line stopped; the delimiters would say the session typed them.
     """
-    cut = inline_markdown.cut("**ab** **cd", 40, links=False, source_cap=10)
+    cut = inline_markdown.cut("**ab** **cd", 40, links=False, source_cap=10, literal=False)
     assert cut == f"<strong>ab</strong>{ELLIPSIS}"
     # The same for the two other runs a cut can break: a backtick and a link's bracket.
     assert (
-        plain(inline_markdown.cut("read `sr", 40, links=False, source_cap=7)) == f"read{ELLIPSIS}"
+        plain(inline_markdown.cut("read `sr", 40, links=False, source_cap=7, literal=False))
+        == f"read{ELLIPSIS}"
     )
-    opened = inline_markdown.cut("see [PR #18](https://x.te", 40, links=True, source_cap=24)
+    opened = inline_markdown.cut(
+        "see [PR #18](https://x.te", 40, links=True, source_cap=24, literal=False
+    )
     assert plain(opened) == f"see{ELLIPSIS}"
     # A run the cut did not break keeps its characters, and the mark alone says the line
     # stopped. One `*` or `_` is never read as a broken run: the corpus is paths and commands,
     # and `handoff_2` losing its tail to close an emphasis nobody opened is the worse trade.
     for typed, cap in (("2 * 3 * 4", 8), ("ls handoffs/handoff_2", 20), ("rm -rf *.mutants", 15)):
-        assert plain(inline_markdown.cut(typed, 40, links=False, source_cap=cap)) == (
-            typed + ELLIPSIS
-        ), typed
+        assert plain(
+            inline_markdown.cut(typed, 40, links=False, source_cap=cap, literal=False)
+        ) == (typed + ELLIPSIS), typed
+
+
+def test_a_literal_title_prints_the_characters_it_was_typed_as() -> None:
+    """A path, a glob or a command keeps every character Markdown would have read as syntax."""
+    typed = "src/__init__.py **/*.py `date` <b>"
+    # Escaped like any other value...
+    assert (
+        inline_markdown.cut(typed, 100, links=False, source_cap=100, literal=True)
+        == "src/__init__.py **/*.py `date` &lt;b&gt;"
+    )
+    # ...cut at the characters typed, and marked by either cut without losing a run to it.
+    assert (
+        plain(inline_markdown.cut(typed, 9, links=False, source_cap=100, literal=True))
+        == f"src/__ini{ELLIPSIS}"
+    )
+    assert (
+        plain(inline_markdown.cut("rm **a", 100, links=False, source_cap=5, literal=True))
+        == f"rm **a{ELLIPSIS}"
+    )
 
 
 def test_an_absent_title_renders_to_nothing() -> None:
     """A NULL column reaches a title as None, and an empty line beats a crash."""
     assert inline_markdown.render(None, links=True) == ""
-    assert inline_markdown.cut(None, 10, links=False, source_cap=10) == ""
+    assert inline_markdown.cut(None, 10, links=False, source_cap=10, literal=False) == ""
     assert inline_markdown.strip(None) == ""

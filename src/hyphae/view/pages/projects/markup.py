@@ -50,7 +50,7 @@ def projects_page(*, page: ProjectsPage, dev: bool) -> Html:
                 # What the page left out, said rather than dropped: the store keeps every
                 # project, and this one shows the most recently active.
                 htpy.p(".more", data_more_projects=page.cut)[
-                    f"+{fmt.count(page.cut)} more project(s)"
+                    f"+{fmt.count(page.cut)} more {fmt.noun(page.cut, 'project')}"
                 ]
                 if page.cut
                 else None,

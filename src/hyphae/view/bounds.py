@@ -193,8 +193,8 @@ REPEAT_CHARS = 20
 # (`src/hyphae/view/pages/node/markup/nav_tree.py`).
 # Up 25 B from 1,703 for the mark a cost carries when a call ran on a model `pricing.MODELS`
 # lacks: the row always drew it, but no sweep had weighed it. The sweep plants such calls, since
-# a fixture's model always has a price.
-NAV_TREE_ROW_BYTES = 1728
+# a fixture's model always has a price. Up 2 B more for that mark's title, which counts api calls.
+NAV_TREE_ROW_BYTES = 1730
 
 
 # What each surface prints at. A surface is one place a page shows store text at widths of its
