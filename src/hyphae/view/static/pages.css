@@ -1,13 +1,44 @@
 /* The list pages — a session's failures, one thread's records — and the footers under
    everything. */
-/* One session's failures, whichever thread each ran on. */
+/* One session's failures, whichever thread each ran on. Three columns: a clock to place it,
+   the call over its own words, and the thread — which a row leaves blank where it is the
+   thread of the row above, so a name in that column is where the list changes hands. */
 ol.errors { margin: var(--space-2) 0; padding: 0; list-style: none; }
-ol.errors li { border-top: 1px solid var(--line); padding: var(--space-1) 0;
-  display: flex; gap: var(--space-2); align-items: baseline; }
-/* The thread and the clock sit after the title and give it the room: what a reader scans is
-   which call failed, and the rest tells two failures of one tool apart. */
-ol.errors a { flex: 1; text-decoration: none; }
-ol.errors .source { color: var(--dim); }
+ol.errors li { border-top: 1px solid var(--line); padding: var(--space-1) 0; display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) minmax(0, 18rem); column-gap: var(--space-3);
+  align-items: baseline; }
+ol.errors a, #errors .numbers a { text-decoration: none; }
+ol.errors a:hover, #errors .numbers a:hover { text-decoration: underline; }
+ol.errors time, ol.errors .thread { color: var(--dim); font-size: var(--type-label);
+  font-variant-numeric: tabular-nums; }
+ol.errors .thread { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  line-clamp: 2; overflow: hidden; }
+/* One line to a title and two to what the call said: a failure is a glance, and forty of them
+   make a page only while each stays one height. */
+ol.errors .what > a { display: block; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+ol.errors .said { display: flex; gap: var(--space-2); align-items: baseline; margin: 0;
+  font-size: var(--type-label); }
+/* The one place the alarm colour lands: every row here failed, so a red page would say
+   nothing, and a status is the part a reader compares. */
+ol.errors .status { flex: none; color: var(--bad); }
+ol.errors .said code { min-width: 0; color: var(--ink); }
+ol.errors .said em { color: var(--dim); }
+ol.errors .line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A result of one long line has the second line to run on into. */
+ol.errors .line:only-child { display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  ol.errors li { grid-template-columns: minmax(0, 1fr); }
+  ol.errors .thread { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+/* The breakdown by tool, which narrows the list: one line of quiet links, the chosen one
+   marked the way the NavTree marks its preset. */
+#errors .tools { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: var(--space-2) 0; }
+#errors .tools > * { border: 1px solid var(--line); border-radius: var(--space-1);
+  padding: 0 var(--space-2); text-decoration: none; overflow-wrap: anywhere; }
+#errors .tools [aria-current] { color: var(--ink); border-color: var(--mark); font-weight: 600; }
+#errors .tools .count { color: var(--dim); font-variant-numeric: tabular-nums; }
 
 /* A row of counts under a heading, on the pages built out of one list. */
 .numbers { margin: 0; color: var(--dim); display: flex; gap: var(--space-3); }

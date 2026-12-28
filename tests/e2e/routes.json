@@ -17,8 +17,16 @@
   },
   {
     "route": "/session/{session_id}/errors",
-    "url": "/session/5a88789c-1da7-4f32-b631-40a7e243334b/errors",
+    "url": "/session/af7e1907-fa0b-42b2-a8b2-9eea773aa7a6/errors",
     "title": "Every failed tool call of a session",
+    "group": "Pages",
+    "note": "The session the gallery plants failures on, across its main thread and an agent run's.",
+    "fragment": false
+  },
+  {
+    "route": "/session/{session_id}/errors?tool={name}",
+    "url": "/session/af7e1907-fa0b-42b2-a8b2-9eea773aa7a6/errors?tool=Bash",
+    "title": "One tool's failed calls",
     "group": "Pages",
     "note": "",
     "fragment": false

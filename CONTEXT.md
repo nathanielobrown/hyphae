@@ -94,7 +94,7 @@ What each page shows and cites: `docs/viewer.md`. One package per page under `sr
 - **Projects page** — `/`, the landing page showing every project and its recent sessions
 - **Session list** — `/sessions`: the filter form above one page of sessions
 - **Node page** — the shared layout for every node kind: NavTree beside reading pane
-- **Errors page** — every failed tool call in a session, across all threads, in order
+- **Errors page** — every failed tool call in a session, across all threads, in order, with what each one said and a breakdown by tool that narrows the list (`?tool=`)
 - **Records page** — one thread's raw records, verbatim
 - **Query page** — the SQL behind a page, cited by every footer
 - **Offload page** — one chunk of an offload file, linked from a tool call's body

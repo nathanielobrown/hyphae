@@ -147,9 +147,10 @@ def test_the_pages_run_at_the_production_sizes(client: TestClient) -> None:
     assert ran["view_session_header"]["head_items"] == {bounds.HEADER_WIDTHS.head_items}
     # How much of a run row's and a compaction row's three columns the row that prints them
     # shows. One parameter at two widths, which is what a single declared default could never
-    # be: the runs log gives a chip a log row's width, and the NavTree gives it a row's.
-    assert ran["view_runs"]["chip_chars"] == {bounds.LOG_WIDTHS.chip_chars}
-    assert ran["view_compactions"]["chip_chars"] == {bounds.NAV_TREE_WIDTHS.chip_chars}
+    # be: the runs log gives a chip a log row's width, and the NavTree and errors page a row's.
+    in_a_row = bounds.NAV_TREE_WIDTHS.chip_chars
+    assert ran["view_runs"]["chip_chars"] == {bounds.LOG_WIDTHS.chip_chars, in_a_row}
+    assert ran["view_compactions"]["chip_chars"] == {in_a_row}
     # A thread's timeline is the one query two surfaces read — the NavTree places the thread's
     # buckets from it at a row's width, the pane's children log lists the same turns at a log's
     # — and the footer keys a citation by query name, so a page quotes whichever ran last. That
@@ -159,14 +160,15 @@ def test_the_pages_run_at_the_production_sizes(client: TestClient) -> None:
     # gathers the names, so a member is cut where the list cuts a skill name.
     assert ran["view_sessions"]["item_chars"] == {bounds.LIST_WIDTHS.item_chars}
     # And the landing page, whose row shows a path at its own head and links by the whole one.
-    # The two windows it counts a project in are not sizes, and `tests/view/pages/projects/`
-    # pins those against what the page cites.
+    # The windows it counts a project in are not sizes: `tests/view/pages/projects/` pins those.
     assert ran["view_project_rollups"]["head_chars"] == {bounds.PROJECTS_WIDTHS.head_chars}
     assert ran["view_project_rollups"]["projects"] == {bounds.PROJECTS_WIDTHS.projects}
-    # And the errors list, bound the same way — a session can fail arbitrarily many calls —
-    # and titled at a NavTree row's width, because each of its rows leads to a node.
-    assert ran["view_session_errors"]["nav_chars"] == {bounds.ERRORS_WIDTHS.nav_chars}
-    assert ran["view_session_errors"]["errors"] == {bounds.ERRORS_WIDTHS.errors}
+    # And the errors list, bound the same way: a session can fail arbitrarily many calls. A failed
+    # call's own page steps through the same list, and reads none of what the others said.
+    for size in ("nav_chars", "errors", "error_chars"):
+        surfaces = (bounds.ERRORS_WIDTHS, bounds.STEPPER_WIDTHS)
+        assert ran["view_session_errors"][size] == {getattr(at, size) for at in surfaces}, size
+    assert ran["view_session_error_tools"]["error_tools"] == {bounds.ERRORS_WIDTHS.error_tools}
 
 
 def test_no_viewer_query_declares_a_default() -> None:

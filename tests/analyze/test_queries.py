@@ -70,6 +70,7 @@ VIEW_SIZES = {
     "description_chars": "40",
     "preview_chars": "40",
     "detail_chars": "40",
+    "error_chars": "40",
     "interjection_chars": "40",
     "chunk_chars": "500",
     # Arguments a tool's pane lays out, which is members of one value and not rows.
@@ -80,6 +81,7 @@ VIEW_SIZES = {
     "page_calls": "10",
     "page_tools": "10",
     "errors": "10",
+    "error_tools": "10",
     "projects": "10",
     "interjections": "10",
     "head_items": "3",
@@ -132,7 +134,10 @@ FIXTURE_BINDINGS: dict[str, dict[str, str]] = {
     # `spine/` failed nothing, so the errors list is bound at one of the two fixture sessions
     # that did — the one whose failure sits on a run thread rather than on `main`, which is
     # the shape the session-wide list exists for.
-    "view_session_errors": {"session_id": FORK_ORIGIN},
+    # Narrowed to the tool that failed, since the CLI has no way to send the NULL that asks for
+    # every tool.
+    "view_session_errors": {"session_id": FORK_ORIGIN, "tool": "Agent"},
+    "view_session_error_tools": {"session_id": FORK_ORIGIN},
     # The tree levels beside a node page, bound at the session the tree tests open and
     # at the turn under it holding 4 api calls, so each level answers with more than one row.
     "view_nav_tree_turns": {"session_id": ANCESTOR, "source": MAIN},

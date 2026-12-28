@@ -112,9 +112,9 @@ PROJECTS = Bound(default=100, ceiling=100)
 # to a failure rather than paging through them — so the page shows the first `ERRORS` in
 # reading order and says how many it left. The prev/next stepper reads the same list, which is
 # why there is one number and not two: a failure past the cap is one neither surface reaches,
-# rather than one the stepper steps to and the list denies. The busiest session read so far
-# failed 43 calls (`reports/2026_08_07_mycelia_agent_friction.md`), so this is headroom over what
-# the corpus records rather than a number a page has reached.
+# rather than one the stepper steps to and the list denies. A long session reaches it: the
+# busiest in the canonical store on 2026-12-28 failed 354 calls, which is what the breakdown
+# above the list is for — it counts them all and opens one tool's.
 ERRORS = Bound(default=100, ceiling=100)
 
 # How deep a chain the NavTree will open, the selection counted. A session's nesting is a
@@ -282,6 +282,8 @@ class Errors(NamedTuple):
 
     nav_chars: int
     errors: int
+    error_chars: int
+    error_tools: int
 
 
 class Interjections(NamedTuple):
@@ -408,7 +410,19 @@ PROJECTS_WIDTHS = Projects(
     head_chars=_LIST_CHARS,
     projects=PROJECTS.default,
 )
-ERRORS_WIDTHS = Errors(nav_chars=_NAV_CHARS, errors=ERRORS.default)
+ERRORS_WIDTHS = Errors(
+    nav_chars=_NAV_CHARS,
+    errors=ERRORS.default,
+    # How much of either end of a failed result the statement ships. A row prints two lines of
+    # it, and two lines at the page's usual width are about 220 characters.
+    error_chars=300,
+    # How many tools the breakdown counts before it says how many it left. The busiest session
+    # in the canonical store failed 16, and an MCP server can name any number.
+    error_tools=20,
+)
+# The error stepper's reading of the same list, on a node page: a neighbour's title and nothing
+# it said, so the zero keeps the results on disk.
+STEPPER_WIDTHS = ERRORS_WIDTHS._replace(error_chars=0)
 INTERJECTIONS_WIDTHS = Interjections(
     # How much of one message a row shows. A task's notice is XML, and 400 keeps its id and its
     # status — the status closes by the 340th character on every notice in the canonical store —

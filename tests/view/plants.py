@@ -1,8 +1,12 @@
 """Planted shapes the recorded corpus holds too few of, as statements a `planter` runs.
 
 A plain module rather than the conftest: the store's reads, a page's markup and the node page's
-byte budget each plant the same shape, and those leaves live in three directories.
+byte budget each plant the same shape, and those leaves live in three directories — and the
+gallery plants one of them too, so that a page of it has something to show.
 """
+
+import json
+from typing import NamedTuple
 
 from tests.conftest import SENDERS
 from tests.view.conftest import Statement
@@ -59,4 +63,110 @@ def rewound(uuid: str) -> Statement:
         "INSERT INTO raw_records SELECT session_id, source, 0, uuid, timestamp, type, raw"
         " FROM raw_records WHERE session_id = ? AND uuid = ?",
         [SENDERS, uuid],
+    )
+
+
+# The one tool call each thread of `interjection/af7e1907` recorded: `main`'s spawned the run,
+# and the run's is a `Bash` that failed, its words redacted.
+SPAWNING_TOOL = "toolu_01WwrvKEeVrtygCNX1yAF1z8"
+FAILED_TOOL = "toolu_01EYkrqtMrhuAgQYTbbfZZ1m"
+
+
+class Failing(NamedTuple):
+    """One failed tool call to plant beside a recorded one, on that one's thread."""
+
+    beside: str
+    # Minutes after the recorded call: what places it in the list.
+    after: int
+    name: str
+    input: dict[str, str]
+    result: str
+
+
+# Invented, every word: the fixtures redact what a tool answered, and what is wanted here is the
+# spread of ways a call fails rather than any one record of it. The wrappers around the words —
+# `Exit code N`, `<tool_use_error>` — are Claude Code's own, spelled as its transcripts spell
+# them.
+FAILING = (
+    Failing(
+        SPAWNING_TOOL,
+        2,
+        "Bash",
+        {"command": "mise run check", "description": "Run the gate"},
+        "Exit code 1\n[lint] $ ruff check .\nAll checks passed!\n[types] $ pyrefly check\n"
+        + "".join(f"  checked src/orchard/module_{n:02}.py\n" for n in range(12))
+        + "ERROR src/orchard/harvest.py:41:12 Argument `None` is not assignable to `str`\n"
+        "[types] ERROR task failed",
+    ),
+    Failing(
+        SPAWNING_TOOL,
+        3,
+        "Read",
+        {"file_path": "/Users/nob/repos/factory/src/orchard/harvests.py"},
+        "<tool_use_error>File does not exist. Did you mean harvest.py?</tool_use_error>",
+    ),
+    Failing(
+        SPAWNING_TOOL,
+        5,
+        "Edit",
+        {"file_path": "/Users/nob/repos/factory/src/orchard/harvest.py"},
+        "<tool_use_error>File has not been read yet. Read it first before writing to it."
+        "</tool_use_error>",
+    ),
+    Failing(
+        FAILED_TOOL,
+        2,
+        "Edit",
+        {"file_path": "/Users/nob/repos/factory/src/orchard/basket.py"},
+        "<tool_use_error>String to replace not found in file.\n"
+        "String: def weigh(basket: Basket) -> Grams:</tool_use_error>",
+    ),
+    Failing(
+        FAILED_TOOL,
+        4,
+        "Bash",
+        {"command": "rg -n weigh src", "description": "Find who weighs a basket"},
+        "Exit code 1",
+    ),
+    # Back on the main thread, so the list changes hands twice.
+    Failing(
+        SPAWNING_TOOL,
+        460,
+        "Bash",
+        {"command": "pyrefly check", "description": "Check the types"},
+        "Exit code 127\n(eval):1: command not found: pyrefly",
+    ),
+    Failing(
+        FAILED_TOOL,
+        12,
+        "Bash",
+        {"command": "pytest tests/test_basket.py", "description": "Run the basket tests"},
+        "Exit code 1\n" + "." * 400 + "F\n=== short test summary info ===\n"
+        "FAILED tests/test_basket.py::test_weigh - AssertionError: assert 212 == 210\n"
+        "1 failed, 400 passed in 3.21s",
+    ),
+)
+
+
+def failing() -> tuple[Statement, ...]:
+    """`SENDERS` fails the calls of `FAILING` too, each a clone of a call its thread recorded."""
+    return tuple(
+        (
+            "INSERT INTO tool_calls SELECT * REPLACE (? AS id, ? AS name, ? AS input,"
+            ' ? AS result, true AS is_error, "index" + ? AS "index",'
+            " started_at + to_minutes(?) AS started_at, ended_at + to_minutes(?) AS ended_at)"
+            " FROM tool_calls WHERE session_id = ? AND id = ?",
+            [
+                f"planted-failure-{at}",
+                call.name,
+                json.dumps(call.input),
+                call.result,
+                at,
+                call.after,
+                call.after,
+                SENDERS,
+                call.beside,
+            ],
+        )
+        for at, call in enumerate(FAILING, start=1)
     )

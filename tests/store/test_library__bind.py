@@ -56,6 +56,7 @@ SURFACES: dict[str, bounds.Widths] = {
     "run_timeline": bounds.NAV_TREE_WIDTHS,
     "view_runs": bounds.NAV_TREE_WIDTHS,
     "view_session_description": bounds.HEADER_WIDTHS,
+    "view_session_error_tools": bounds.ERRORS_WIDTHS,
     "view_session_errors": bounds.ERRORS_WIDTHS,
     "view_session_friction": bounds.HEADER_WIDTHS,
     "view_session_header": bounds.HEADER_WIDTHS,

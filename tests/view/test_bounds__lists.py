@@ -249,56 +249,82 @@ def test_a_projects_page_of_nothing_but_escapes_costs_what_the_ceiling_budgets(
 
 
 def test_an_errors_page_of_nothing_but_escapes_costs_what_the_ceiling_budgets(
-    plant: Planter,
+    enriched_plant: Planter,
 ) -> None:
     """A session's errors list at its ceiling weighs no more than the arithmetic gives it.
 
     Nothing about a session caps how often its tools fail, so the store is filled past the
-    page's own ceiling and every title planted full of `&` — the character that escapes to
-    five bytes. The failures are clones of a recorded tool call rather than invented rows;
-    what is planted on each is the flag the store already records on two of them.
+    page's own ceiling and every string on it planted full of `&` — the character that escapes
+    to five bytes. The failures are clones of a recorded tool call on each of two agent runs,
+    taken turn about: a row names its thread only where the one above ran on another, so this
+    is the order that names one on every row.
     """
     over = bounds.ERRORS.ceiling + 20
-    # A title longer than the width a row cuts it to, so the cut bites on every row. The index
-    # differs per clone because it is half of what orders the list: a page showing the first
-    # `ERRORS` of a partial order is a page that cannot say what it cut.
-    title = "&" * (bounds.ERRORS_WIDTHS.nav_chars + 1)
-    path = plant(
-        (
-            "INSERT INTO tool_calls (SELECT c.* REPLACE (c.id || '-planted-' || i AS id,"
-            ' ? AS name, ? AS input, true AS is_error, 9000 + i AS "index")'
-            " FROM (SELECT * FROM live_tool_calls WHERE session_id = ? LIMIT 1) c,"
-            " range(1, ?) g(i))",
-            [title, title, FORK_ORIGIN, over + 1],
+    # As wide as the breakdown links a name at, and told apart so that it runs past its cap too.
+    names = [
+        "&" * (bounds.ERRORS_WIDTHS.nav_chars - 2) + f"{index:02}"
+        for index in range(bounds.ERRORS_WIDTHS.error_tools + 5)
+    ]
+    # A long shell result of nothing but `&`, less the letter that makes a line worth printing.
+    said = "Exit code 137\n" + "&" * bounds.ERRORS_WIDTHS.error_chars * 2 + "a"
+    clone = (
+        "INSERT INTO tool_calls (SELECT c.* REPLACE (c.id || '-planted-' || i AS id,"
+        ' ? AS name, ? AS input, ? AS result, true AS is_error, 9000 + i AS "index",'
+        " c.started_at + to_seconds(i) AS started_at)"
+        " FROM (SELECT * REPLACE ("
+        # Every clone counts from one clock, so the two threads take turns.
+        "   (SELECT min(started_at) FROM live_tool_calls WHERE session_id = ?) AS started_at)"
+        "   FROM live_tool_calls WHERE session_id = ? AND source <> 'main'"
+        "   QUALIFY row_number() OVER (PARTITION BY source ORDER BY id) = 1) c"
+        " JOIN (SELECT source, dense_rank() OVER (ORDER BY source) - 1 AS turn"
+        "   FROM (SELECT DISTINCT source FROM live_tool_calls"
+        "         WHERE session_id = ? AND source <> 'main')) t USING (source),"
+        " range(?, ?) g(i) WHERE i % 2 = t.turn)"
+    )
+    path = enriched_plant(
+        # The tool the page is narrowed to, whose name every link and citation repeats...
+        (clone, [names[0], names[0], said, *[FORK_ORIGIN] * 3, 1, over + 1]),
+        # ...every other the breakdown names...
+        *(
+            (clone, [name, name, said, *[FORK_ORIGIN] * 3, over + index, over + index + 1])
+            for index, name in enumerate(names[1:], start=1)
         ),
+        # ...and the two titles beside them: the runs' and the session's.
+        ("UPDATE agent_runs SET agent_type = ?", ["&" * 200]),
+        ("UPDATE session_enrichments SET description = ?", ["&" * 200]),
     )
     with TestClient(build_app(path)) as planted:
-        response = planted.get(f"/session/{FORK_ORIGIN}/errors")
+        response = planted.get(f"/session/{FORK_ORIGIN}/errors", params={"tool": names[0]})
     assert response.status_code == 200, response.text[:200]
     page = response.text
-    # A page a reader jumps to stays under the ceiling with every title at its cap...
+    # A page a reader jumps to stays under the ceiling with every string at its cap...
     assert len(response.content) < PAGE_BYTES
     shown = values(page, "data-error")
     assert len(shown) == bounds.ERRORS.ceiling
-    # ...every one of them a planted failure cut to the width a row reads it at...
-    titles = {len(fields(page, "data-error", key)["title"]) for key in shown}
-    assert max(titles) == bounds.ERRORS_WIDTHS.nav_chars + len(ELLIPSIS)
+    # ...every one of them a planted failure, its title, its words and its thread all cut...
+    cut = bounds.ERRORS_WIDTHS.nav_chars + len(ELLIPSIS)
+    for key in shown:
+        row = fields(page, "data-error", key)
+        assert len(row["said"]) == bounds.ERRORS_WIDTHS.error_chars + len(ELLIPSIS)
+        assert (len(row["title"]), len(row["thread"])) == (cut, cut)
     # ...and what it left out said rather than dropped, against the store's own count.
     with duckdb.connect(str(path), read_only=True) as connection:
-        (failures,) = one(
+        failures, tools = one(
             connection,
-            "SELECT count(*) FROM live_tool_calls WHERE session_id = ? AND is_error",
-            [FORK_ORIGIN],
+            "SELECT count(*) FILTER (name = ?), count(DISTINCT name)"
+            " FROM live_tool_calls WHERE session_id = ? AND is_error",
+            [names[0], FORK_ORIGIN],
         )
     assert values(page, "data-more-errors") == [str(failures - bounds.ERRORS.ceiling)]
+    assert values(page, "data-more-tools") == [str(tools - bounds.ERRORS_WIDTHS.error_tools)]
     # What the page carries whatever it holds fits the allowance the ceiling gives it, with the
     # rows the arithmetic counts separately stripped out...
     chrome = re.sub(r"<li data-error=.*?</li>", "", page, flags=re.DOTALL)
     assert not values(chrome, "data-error") and 'id="errors"' in chrome
     assert fits(measured=len(chrome.encode()), budget=MEASURED_ERRORS_CHROME), len(chrome.encode())
-    # ...and one row costs no more than its markup and the title it carries.
+    # ...and one row costs no more than its markup and the three strings it carries.
     row_bytes = (len(page.encode()) - len(chrome.encode())) / bounds.ERRORS.ceiling
-    assert row_bytes <= worst_error_row_bytes()
+    assert row_bytes <= worst_error_row_bytes(), row_bytes
 
 
 def test_the_timeline_rows_no_window_reaches_are_capped_at_what_a_page_budgets(

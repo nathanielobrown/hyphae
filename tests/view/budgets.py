@@ -231,14 +231,15 @@ MEASURED_LIST_CHROME = 9_759
 # because the page carries no form, no pager and no suggestions.
 MEASURED_PROJECT_ROW_MARKUP = 1_300
 MEASURED_PROJECTS_CHROME = 1_603
-# The same two for the page that lists where a session failed, whose row is a link to the
-# failed tool call's own page, the thread it ran on and a timestamp. Measured through the app
-# by the leaf at the bottom of this file, every title planted full of `&` and the session
-# failing more calls than the page shows: 904 B a row, of which 550 B is a planted title at
-# `NAV_CHARS`, leaving 354 B of the link and the two cells after it — and 1,628 B of chrome,
-# which is small for the same reason the landing page's is: no form, no pager, no suggestions.
-MEASURED_ERROR_ROW_MARKUP = 400
-MEASURED_ERRORS_CHROME = 1_628
+# The same two for the page that lists where a session failed, whose row is the failed tool
+# call, what it said and the agent run it ran on. Measured through the app by
+# `test_bounds__lists.py`, every string planted full of `&`, two runs failing turn about and
+# the session failing more calls than the page shows: 3,280 B a row, of which 2,600 B is the
+# three strings, leaving 680 B of the links, the marks and the cells. The chrome is 37,279 B,
+# nearly all of it the breakdown above the list: `bounds.ERRORS_WIDTHS.error_tools` names, each
+# in a link, that link's URL and the attribute it is found by. It was 1,628 B before that.
+MEASURED_ERROR_ROW_MARKUP = 700
+MEASURED_ERRORS_CHROME = 37_279
 
 # What an expansion carries outside the rows it lists: the node's own body, the link to its
 # page, and the queries it cites. The body's facts are read at `HEADER_CHARS` rather than at
@@ -332,7 +333,8 @@ DEAR_PANE_DETAILS = 3
 # once escaped and once URL-encoded.
 # Re-measured through the app by `test_bounds__node.py` at 20,872 B, which is what it is pinned
 # at: `HYPHAE_PIN_EXACT=1` is what re-pins it. It was 18,227 until a pass's two lines went from
-# 200 characters to 500, so that a description a pane once cut mid-sentence is read whole.
+# 200 characters to 500, so that a description a pane once cut mid-sentence is read whole, and
+# a byte less until the error stepper's citation said it reads no words of a failure.
 # Up to five of its strings are tree titles — the page title, and the two steppers under the
 # pane — so it moves with `bounds.NAV_TREE_WIDTHS.nav_chars`.
 MEASURED_NODE_CHROME = 20_872
@@ -439,14 +441,16 @@ def worst_project_row_bytes() -> int:
 
 
 def worst_error_row_bytes() -> int:
-    """What one row of a session's errors list can weigh: its markup, and a title of `&`.
+    """What one row of a session's errors list can weigh: its markup, and three strings of `&`.
 
-    A row is a link to the failed tool call, named the way a NavTree row names it — the tool's
-    name and the head of what it was passed, cut to one width between them — beside the thread
-    it ran on and the clock. The thread is an agent id the store minted, and the timestamp is
-    as long as its type allows; only the title is text a transcript wrote.
+    A row is a link to the failed tool call and a link to the agent run it ran on, each named
+    the way a NavTree row names it and cut to that width, over what the call said. The clock,
+    the ids in the links and a shell's exit status are as long as their types allow.
     """
-    return MEASURED_ERROR_ROW_MARKUP + bounds.ERRORS_WIDTHS.nav_chars * ESCAPED_CHAR_BYTES
+    widths = bounds.ERRORS_WIDTHS
+    return (
+        MEASURED_ERROR_ROW_MARKUP + (2 * widths.nav_chars + widths.error_chars) * ESCAPED_CHAR_BYTES
+    )
 
 
 def worst_tag_bytes() -> int:

@@ -23,6 +23,8 @@ A_FAILURE: dict[str, Any] = {
     "name": "advisor",
     "fields": {"path": None, "todos": None, "input_head": "{}"},
     "is_error": True,
+    "result_head": "unavailable",
+    "result_tail": "unavailable",
     "started_at": dt.datetime(2026, 7, 6, 18, 19, 3, 233000, tzinfo=dt.UTC),
     "matched_rows": 1,
 }

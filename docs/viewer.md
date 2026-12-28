@@ -45,7 +45,7 @@ Solid edges lead to pages with their own URLs. Dotted edges fetch a fragment int
 | An agent run | `/session/{session_id}/run/{run_id}` | One agent run: the brief it was given, and its own thread of turns |
 | Unattributed calls | `/session/{session_id}/thread/{source}/unattributed` | One thread's api calls that answer no turn — a resume's calls answer turns that live in the session it resumed, and this is where they are read |
 | Unattached runs | `/session/{session_id}/unattached` | The session's agent runs no spawning call resolved |
-| Errors page | `/session/{session_id}/errors` | Every failed tool call of one session, in the order they happened |
+| Errors page | `/session/{session_id}/errors` | Every failed tool call of one session, in the order they happened, or one tool's |
 | Query page | `/query/{query_name}` | One library query's SQL, under the bindings a page cited it with |
 | Records page | `/session/{session_id}/thread/{source}/records` | One page of a thread's raw transcript — where a report's citation lands |
 | An offload file | `/session/{session_id}/offload/{offload_name:path}` | One chunk of a tool result Claude Code wrote to a file beside the transcript |
@@ -103,7 +103,13 @@ A tool call has none of that, because its tokens are its api call's. Its popover
 
 ## Jump straight to where a session failed
 
-The NavTree opens one path, so a failure five spawns down a run tree is behind everything in front of it. `/session/{session_id}/errors` is the way past that: every `is_error` tool call the session made, on every thread, in the order they happened, each row a link to that call's own page. Every node page of a session that failed something carries the count and the way in, under the walk controls.
+The NavTree opens one path, so a failure five spawns down a run tree is behind everything in front of it. `/session/{session_id}/errors` is the way past that: every `is_error` tool call the session made, on every thread, in the order they happened, each row a link to that call's own page.
+
+A row carries what the call said, in two lines at most. A shell's failure prints the end of its output beside its exit status, because the error comes last; any other tool's prints the start. The side column names the thread by its agent run's title, and only where it differs from the row above, so a name there marks where the list changes hands.
+
+Above the list, a breakdown counts the failures of each tool over the whole session. Following one opens `?tool=<name>`, which narrows the list to that tool and leaves the counts alone; All clears it. A tool that failed nothing in the session answers 404.
+
+Every node page of a session that failed something carries the count and the way in, under the walk controls.
 
 Standing on a failed tool call, the same block gains a step to the failure before it and the one after — across threads, because the list is the session's rather than one thread's. No other page runs the query: a reading pane on anything else has no step to offer.
 
