@@ -30,7 +30,7 @@ PROFILES: dict[str, bounds.Widths] = {
     ),
     "LOG_WIDTHS": bounds.Log(log_chars=300, chip_chars=300),
     "EXPANSION_WIDTHS": bounds.Expansion(
-        head_chars=100, detail_chars=100, item_chars=60, head_arguments=12
+        head_chars=100, detail_chars=1_000, item_chars=60, head_arguments=12
     ),
     "POPOVER_WIDTHS": bounds.Popover(model_chars=60, chip_chars=60, item_chars=60, head_items=5),
     "LIST_WIDTHS": bounds.SessionList(

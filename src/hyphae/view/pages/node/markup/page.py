@@ -10,7 +10,6 @@ from enum import StrEnum
 
 import htpy
 
-from hyphae.view.arguments import Passed
 from hyphae.view.components import Html, citation, layout, parts
 from hyphae.view.failures import Step as Failures
 from hyphae.view.nodes import Node
@@ -85,14 +84,7 @@ def page(*, read: NodePage, dev: bool) -> Html:
                             suffix=read.suffix,
                             said=read.body.said,
                         ),
-                        # The node's own values, cut to the pane's width, each with the way to
-                        # the whole of it.
-                        [
-                            arguments.section(passed=item)
-                            if isinstance(item, Passed)
-                            else parts.detail(item=item)
-                            for item in read.body.details
-                        ],
+                        arguments.previews(details=read.body.details),
                         _heard(heard=read.body.heard, thread_url=read.body.archived.thread_url),
                         breakdown.section(breakdown=read.breakdown, suffix=read.suffix),
                         logs.log(

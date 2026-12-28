@@ -19,6 +19,7 @@ const SESSION = "/session/{session_id}";
 const TURN = "/session/{session_id}/thread/{source}/turn/{turn_id}";
 const TOOL = "/session/{session_id}/thread/{source}/tool/{tool_call_id}";
 const HEREDOC = "/session/{session_id}/thread/main/tool/{heredoc}";
+const GIT_DIFF = "/session/{session_id}/thread/main/tool/{git_diff}";
 const UNATTACHED = "/session/{session_id}/unattached";
 const COMPACTION = "/session/{session_id}/thread/{source}/compaction/{compaction_id}";
 const SESSION_NUMBERS = "/fragment/numbers/session/{session_id}";
@@ -301,6 +302,31 @@ test("a cut value's more link fetches the rest of it into the pane", async ({ pa
   // ...and the fetch landed in the detail rather than in the pane around it.
   await expect(page.locator("#reading-pane")).toHaveCount(1);
   expect(await paneTitle(page)).toBe(reading);
+  expect(problems, problems.join("\n  ")).toEqual([]);
+});
+
+test("an opened row's more link fetches the rest of a value into the row", async ({ page }) => {
+  // If a reader is on the api call that ran `git diff`, whose result is longer than the head an
+  // opened row shows of it...
+  const problems = await watch(page);
+  await page.goto(scenario(GIT_DIFF).url);
+  await page.locator("a[data-crumb]").nth(-2).click();
+  await expect(page.locator('#reading-pane > [data-body="call"]')).toBeVisible();
+  const reading = await paneTitle(page);
+  // ...and opens the tool call in the log...
+  await page.locator("[data-view]").first().click();
+  const opened = page.locator('tr.expansion [data-detail="result"]');
+  const head = (await opened.innerText()).length;
+
+  // ...then asking for the rest puts the whole of it in the block that showed the head...
+  await opened.locator('[data-whole="result"]').click();
+  await expect(page.locator('tr.expansion [data-whole="result"]')).toHaveCount(0);
+  expect((await opened.innerText()).length).toBeGreaterThan(2 * head);
+  // ...still under its row, on the page the reader never left.
+  expect(await paneTitle(page)).toBe(reading);
+  // And when they are done with it, the row folds what it opened.
+  await page.locator("tr.expansion .opened > summary").click();
+  await expect(opened).toBeHidden();
   expect(problems, problems.join("\n  ")).toEqual([]);
 });
 

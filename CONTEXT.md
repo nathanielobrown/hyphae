@@ -134,7 +134,7 @@ What each page shows and cites: `docs/viewer.md`. One package per page under `sr
 - **Detail spec** — the declaration of a Detail (name, full-fetch function, route, and writer); node specs live in `src/hyphae/view/detail.py:DETAILS`, pass lines in `src/hyphae/view/enrichment.py:LINES`
 - **Breakdown** — what a session's, a run's or a turn's headline totals are made of: its costliest children, its tools and its models, six of each (`src/hyphae/view/pages/node/breakdown.py`)
 - **Children log** — the paged table of one child kind under the details (`?log=`)
-- **Expansion** — a child's body opened in place from a log row's View button
+- **Expansion** — a child opened in place from a log row's View button: its body, a short head of each Detail, and a link to its page
 - **Walk** — the prev / next controls stepping along the node's own level
 - **Error stepper** — the previous / all / next failure controls under the walk
 - **Title** — the single derived name every surface prints for a node; a session's own is its *recorded title*

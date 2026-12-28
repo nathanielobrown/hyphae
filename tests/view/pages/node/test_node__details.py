@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from hyphae.view import bounds, detail
 from hyphae.view.app import build_app
 from hyphae.view.detail import Written
+from hyphae.view.nodes import BODY_URL
 from hyphae.view.text.format import ELLIPSIS
 from hyphae.view.text.highlight import Syntax
 from tests.conftest import (
@@ -93,6 +94,15 @@ def test_a_pane_previews_a_fat_value_and_offers_the_rest_as_its_own_fetch(
         # A reader who asks for less gets less, which is what makes the width a knob.
         narrow = grown.get(TURN, params={"detail": 10}).text
         assert fields(narrow, "data-detail", "prompt")["prompt"] == prompt[:10] + ELLIPSIS
+        # Opened as a row of its parent's log, the same value shows a shorter head, at a width
+        # the reader's own size does not move, and offers the same fetch of the whole.
+        opened = grown.get(f"{BODY_URL}{TURN}", params={"detail": 10}).text
+        shown = bounds.EXPANSION_WIDTHS.detail_chars
+        assert fields(opened, "data-detail", "prompt") == {
+            "prompt": prompt[:shown] + ELLIPSIS,
+            "cut": f"{len(prompt) - shown:,}",
+        }
+        assert inside(opened, "data-detail", "prompt", "href") == [url]
     # The recorded prompt at that same URL fits, and a value that fits offers nothing: no count
     # of what is left, and no fetch of a rest that is not there.
     fits = client.get(TURN).text

@@ -272,9 +272,10 @@ def test_a_log_row_expands_to_the_body_its_own_page_wraps(
             assert served.status_code == 200, mount
             # The body is the one the child's own page wraps, fact for fact.
             (own,) = inside(page, "data-child", key, "href")
-            assert fields(served.text, "data-body", child) == fields(
-                client.get(own).text, "data-body", child
-            ), mount
+            whole = client.get(own).text
+            assert fields(served.text, "data-body", child) == fields(whole, "data-body", child), (
+                mount
+            )
             # It leads with the kind's mark, one space, and the node's own title. Read through
             # `reads` because that is the one reader here that can see the gap: `fields` strips
             # it, and a heading that ran the mark into the title would pass every other leaf.
@@ -285,8 +286,10 @@ def test_a_log_row_expands_to_the_body_its_own_page_wraps(
             # And it is only the body: everything the full view wraps it in is absent. A
             # call's expansion is the one that lists a level under it — the tools it called,
             # which is what the leaf below reads.
-            for wrapper in ("data-crumb", "data-nav-tree", "data-walk", "data-detail"):
+            for wrapper in ("data-crumb", "data-nav-tree", "data-walk"):
                 assert not values(served.text, wrapper), (mount, wrapper)
+            # The values the page previews are here too, in the order it reads them.
+            assert values(served.text, "data-detail") == values(whole, "data-detail"), mount
             # A call that called none has nothing to list, so it stands the count like the rest.
             called = (
                 child == "call" and fields(served.text, "data-body", child)["tool_calls"] != "0"
@@ -302,11 +305,12 @@ def test_a_log_row_expands_to_the_body_its_own_page_wraps(
                 assert counted["children"] == fields(served.text, "data-body", child)[column], mount
                 # And it reads as one line — the count, a space, and what is being counted.
                 assert (
-                    reads(served.text, "data-children", child) == f"{counted['children']} {shaped}"
+                    reads(served.text, "data-children", child)
+                    == f"Open its page · {counted['children']} {shaped}"
                 ), mount
             else:
                 assert "children" not in counted, mount
-                assert reads(served.text, "data-children", child) == "its own page", mount
+                assert reads(served.text, "data-children", child) == "Open its page", mount
             opened.add(child)
     # Every kind a log lists was opened: a shape the sweep never reached is a mount nothing
     # proved serves.

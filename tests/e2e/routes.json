@@ -320,6 +320,14 @@
     "fragment": true
   },
   {
+    "route": "/fragment/body/session/{session_id}/thread/main/tool/{git_diff}",
+    "url": "/fragment/body/session/6589c43c-4dfb-4479-b1ca-2ecf59c2a13a/thread/main/tool/toolu_01TRsuiTEqRLUVgadbXgP5Mr",
+    "title": "A tool call's body, opened on the head of a long result",
+    "group": "Page parts",
+    "note": "",
+    "fragment": true
+  },
+  {
     "route": "/fragment/kin/session/{session_id}/thread/{source}/{kind}/{node_id}",
     "url": "/fragment/kin/session/2352492b-1437-4427-ad51-70f35c75f663/thread/main/turn/55309e59-0fae-4ef1-9251-877e27487bda?kin=1&thread=main&depth=2",
     "title": "The NavTree rows under a turn that a window left out",

@@ -29,13 +29,13 @@ def footer(*, citations: Mapping[str, Cited]) -> Html | None:
 
 
 def listed(*, citations: Mapping[str, Cited]) -> Html:
-    """The same lines on a fragment, unfolded: what one swapped-in element ran.
+    """The same lines on a fragment, folded the same way: what one swapped-in element ran.
 
-    A fragment has no footer to end and nothing to fold away from — it is a handful of lines
-    inside somebody else's page — so the provenance stands open. The lines are `footer`'s, so
-    the two mounts cannot cite one query two ways.
+    The lines are `footer`'s, so the two mounts cannot cite one query two ways.
     """
-    return htpy.ul(".citations", data_citations=len(citations))[_lines(citations)]
+    return htpy.details(".citations", data_citations=len(citations))[
+        [htpy.summary["what produced this"], htpy.ul[_lines(citations)]]
+    ]
 
 
 def _lines(citations: Mapping[str, Cited]) -> list[Html]:

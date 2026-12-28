@@ -20,7 +20,7 @@ The viewer is server-rendered [htpy](https://htpy.dev) — one typed Python func
 A node's body is one function, `src/hyphae/view/pages/node/markup/body.py`'s `body`, mounted twice:
 
 - Its **full view**, `src/hyphae/view/pages/node/markup/page.py`, wraps the body with the NavTree, the crumbs above it, its previewed values, its children log, and prev/next
-- Its **expansion**, the same module's `expansion`, is the body alone — opened in a log row while the reader stays on the parent
+- Its **expansion**, the same module's `expansion`, is the body and a shorter head of each previewed value — opened in a log row while the reader stays on the parent
 
 Render a node's facts, and what a pass said about it, in that function and nowhere else. Rank each fact there too: a headline, a chip or a filed fact (`_sheet`), never two of them. A pane and a NavTree row that disagree tell a reader two stories about one node.
 

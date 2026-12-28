@@ -243,8 +243,8 @@ class Expansion(NamedTuple):
     head_chars: int
     item_chars: int
     head_arguments: int
-    # A body renders facts and no fat value, so the columns a pane would preview are read at
-    # the width the title is cut from rather than at the reader's `?detail=`.
+    # How much of each value a pane would preview, at a width of its own rather than at the
+    # reader's `?detail=`: an expansion is a look, and the node's page is where it is read.
     detail_chars: int
 
 
@@ -347,8 +347,8 @@ NAV_TREE_WIDTHS = NavTree(nav_chars=_NAV_CHARS, chip_chars=_NAV_CHARS, log_chars
 # the part of a page no size a reader types bounds, so these are what the ceiling budgets it: 100
 # covers the longest title the canonical store holds (81) and 60 a PR url (51), while the lists
 # grow with the session — one has recorded 32 PR links. A run header carries one string of its
-# own, the line the run was spawned with, and takes the same head. An expansion is a header with
-# no fat value under it, and the popover's own lists are the header's read again.
+# own, the line the run was spawned with, and takes the same head. An expansion's body takes the
+# header's widths, and the popover's own lists are the header's read again.
 _HEADER_CHARS = 100
 _HEADER_ITEM_CHARS = 60
 _HEADER_ITEMS = 5
@@ -361,12 +361,15 @@ HEADER_WIDTHS = Header(
     head_arguments=_HEADER_ARGUMENTS,
     chip_chars=_HEADER_CHARS,
 )
+# What an expansion previews of each value: a screenful at most, so opening one row still leaves
+# the log around it in view. A quarter of the pane's own preview.
+_EXPANSION_DETAIL_CHARS = 1_000
 LOG_WIDTHS = Log(log_chars=library.LOG_CHARS, chip_chars=library.LOG_CHARS)
 EXPANSION_WIDTHS = Expansion(
     head_chars=_HEADER_CHARS,
     item_chars=_HEADER_ITEM_CHARS,
     head_arguments=_HEADER_ARGUMENTS,
-    detail_chars=_HEADER_CHARS,
+    detail_chars=_EXPANSION_DETAIL_CHARS,
 )
 POPOVER_WIDTHS = Popover(
     # How much of a model name the popover prints, and the width its per-model token groups are

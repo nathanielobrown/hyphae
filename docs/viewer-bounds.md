@@ -71,7 +71,7 @@ Each page is weighed against its ceiling at the widest response its route can be
 | Page | Worst case, in bytes |
 | --- | --- |
 | Node page | 6,618,896 of the 6,650,000 it is allowed |
-| Expansion | 625,669 of 630,000 |
+| Expansion | 717,456 of 720,000 |
 | Session list | 498,186 of 500,000 |
 | Projects | 302,012 of 500,000 |
 | A session's errors | 367,351 of 500,000 |
@@ -98,7 +98,7 @@ The NavTree is what multiplies: an open path is a row for the root and one for e
 
 A preview the page marks up is priced at 30 bytes a character against the five an escaped one costs — an element around every token — and that price holds whether the markup is the syntax the record named, the Markdown a session wrote or the difference between the sides of an edit. A run's is the first reading pane whose three previews are all rendered, which is why the arithmetic charges three. A log row is the dearest thing on the page after the NavTree: it prints up to three of the store's own strings at the width the log query cuts them to, which is what a reader gets for reading a level without opening it. An api call's is the widest row there is — the model that answered, the head of what it said, and the tools it went on to call.
 
-An expansion carries a ceiling of its own. A click fetches it, like the full-value requests exempted above, but what comes back is a page of rows rather than one value: an api call's body opened in a log row lists the tools it called, at the `?log=` the reader is already reading under. `tests/view/budgets.py` declares that ceiling rather than deriving it from the 500,000, because a page of rows nobody counted is what a click can afford to hide.
+An expansion carries a ceiling of its own. A click fetches it, like the full-value requests exempted above, but what comes back is a page of rows rather than one value: an api call's body opened in a log row lists the tools it called, at the `?log=` the reader is already reading under, below a head of each value the call's own page previews. `tests/view/budgets.py` declares that ceiling rather than deriving it from the 500,000, because a page of rows nobody counted is what a click can afford to hide.
 
 A session's errors list grows the way the corpus pages do — nothing about a session caps how often its tools fail — so it is bounded the same way. Most of one of its rows is text: the call's title, the title of the agent run it ran on, and what the call said, which is the largest of the three. The breakdown above the list has a cap of its own, because a session can call any number of tools.
 

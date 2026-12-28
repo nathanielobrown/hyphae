@@ -330,8 +330,8 @@ SCENARIOS: dict[str, Scenario] = {
         Group.ENRICHMENT,
         note=DESCRIBED,
     ),
-    # And a node's body alone, the way a log row expands its child. Two shapes: a run's URL
-    # carries its id where every other kind carries a thread.
+    # And a node's body and the heads of its values, the way a log row expands its child. Two
+    # shapes: a run's URL carries its id where every other kind carries a thread.
     "/fragment/body/session/{session_id}/thread/{source}/{kind}/{node_id}": Scenario(
         f"/fragment/body/session/{ANCESTOR}/thread/main/turn/{DENSE_TURN}",
         "A turn's body, expanded in place",
@@ -341,6 +341,12 @@ SCENARIOS: dict[str, Scenario] = {
         f"/fragment/body/session/{SPINE}/run/{SPINE_RUN}",
         "An agent run's body, expanded in place",
         Group.PARTS,
+    ),
+    "/fragment/body/session/{session_id}/thread/main/tool/{git_diff}": Scenario(
+        f"/fragment/body/session/{EDITS}/thread/{MAIN}/tool/{GIT_DIFF}",
+        "A tool call's body, opened on the head of a long result",
+        Group.PARTS,
+        served="/fragment/body/session/{session_id}/thread/{source}/{kind}/{node_id}",
     ),
     # And the rest of a level, the way a `+N more` row opens one. Two shapes again, plus the
     # thread the reader is on and the depth the rows are going to, neither of which the level
