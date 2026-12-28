@@ -91,6 +91,23 @@ def test_a_node_page_cites_every_query_it_ran(client: TestClient) -> None:
     }
 
 
+def test_the_masthead_links_the_two_lists_and_marks_the_one_a_reader_is_on(
+    client: TestClient,
+) -> None:
+    """Every page leads to both lists, and only the lists themselves claim to be one."""
+
+    def masthead(url: str) -> tuple[list[str], list[str]]:
+        (bar,) = re.findall(r'<nav id="masthead">.*?</nav>', client.get(url).text, re.DOTALL)
+        current = r'<a href="([^"]*)" aria-current="page">'
+        return re.findall(r'href="([^"]*)"', bar), re.findall(current, bar)
+
+    lists = ["/", "/", "/sessions"]
+    assert masthead("/") == (lists, ["/"])
+    # A narrowed list is still the list.
+    assert masthead("/sessions?errors=1") == (lists, ["/sessions"])
+    assert masthead(f"/session/{SPINE}") == (lists, [])
+
+
 def test_every_id_a_url_carries_is_named_by_the_word_in_front_of_it(client: TestClient) -> None:
     """Every id in a path has a word in front of it saying what kind of id it is.
 
@@ -262,9 +279,10 @@ def test_the_stylesheet_paints_only_fields_a_page_carries(
 
     A `data-field` is what a test reads a page through, and the stylesheet reads pages through
     the same names — but nothing renders CSS, so a field renamed in a template leaves the rule
-    behind, valid and matching nothing. One page carries all of them: a failed tool call's,
+    behind, valid and matching nothing. One node page carries most of them: a failed tool call's,
     whose tree names each node and marks the failure, whose walk names the kind either side,
-    and which counts the session's failures under the pane.
+    and which counts the session's failures under the pane. The session list, whose failures
+    are painted too, is the other.
 
     The `data-field` rules only. The depth ladder beside them runs to the NavTree's hard limit of
     16 levels and the deepest chain the corpus records is 14, so no page can show that the top
@@ -276,6 +294,7 @@ def test_the_stylesheet_paints_only_fields_a_page_carries(
         [FORK_ORIGIN],
     ).fetchall()[0]
     page = client.get(f"/session/{FORK_ORIGIN}/thread/{source}/tool/{tool_id}").text
+    page += client.get("/sessions").text
     painted = set(re.findall(r'data-field="([a-z_]+)"', viewer_css(client)))
     assert painted, "the stylesheet no longer paints any field by name"
     assert painted <= set(re.findall(r'data-field="([a-z_]+)"', page))

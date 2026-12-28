@@ -91,6 +91,7 @@ What each page shows and cites: `docs/viewer.md`. One package per page under `sr
 - **Component** — one typed function building page markup with htpy; pages are Python, not templates (a page's own `markup` over shared `src/hyphae/view/components/`)
 - **Surface** — one place a page prints store text at its own widths (NavTree, header, children log, expansion, popover, list row), declared in `src/hyphae/view/bounds.py`
 - **Widths** — a surface's fixed sizes, one field per query parameter it binds; a read names the surface, `store/library.py:bind` populates the mapping, and the footer quotes it
+- **Masthead** — the one line across the top of every page, linking the projects page and the session list and marking the one it is on (`src/hyphae/view/components/layout.py`)
 - **Projects page** — `/`, the landing page showing every project and its recent sessions
 - **Session list** — `/sessions`: the filter form above one page of sessions
 - **Node page** — the shared layout for every node kind: NavTree beside reading pane
@@ -112,7 +113,7 @@ What each page shows and cites: `docs/viewer.md`. One package per page under `sr
 - **NavTree** — the left column showing the one open path through the session (never "sidebar")
 - **Presets** — the NavTree's depth choices and the control that picks one: full, no api calls, agents only (`?nav=`)
 - **Knob** — one of the four parameters a node-page URL may set (the preset and three sizes); every generated link preserves non-default values (`docs/viewer-bounds.md`)
-- **Cost badge** — the warm background behind a node's dollar value in the NavTree, the breakdown and the children log, deepening with its share of session spend; nodes with child agent runs show `$own/$total`
+- **Cost badge** — the warm background behind a dollar value: in the NavTree, the breakdown and the children log it deepens with the node's share of session spend, on a session list row with the session's share of the page's dearest; nodes with child agent runs show `$own/$total`
 - **Compaction badge** — the count on an agent run's NavTree row of how often its thread compacted, styled in the alarm colour rather than a wash
 - **Context bar** — the line under a NavTree row showing how full the model's context window was when the node ended, in nested bands coloured by kind (a turn runs dark to bright ending on what it added; a session or run is flat gray)
 - **Band** — one span of a context bar: initial session context, prior context, what the node added, a thread's full window, or what a compaction freed

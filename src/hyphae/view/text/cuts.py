@@ -53,10 +53,9 @@ def head(value: object) -> object:
 def short(value: str | None) -> str:
     """A string at the width a row of the session list prints it, marked where it was cut.
 
-    The narrowest of the four: a row is multiplied by the page. Every string a transcript or a
-    pass wrote in a row goes through this or `item` — the session's title, its project path,
-    and the line a pass wrote about it — and the mark is what the link beside it makes good on:
-    the whole value is on the session's page, a click away.
+    The narrowest of the four: a row is multiplied by the page. The mark is what the link beside
+    it makes good on: the whole value is on the session's page, a click away. A title and a
+    description are Markdown, so a row cuts those two with `inline_markdown.plain` instead.
 
     Takes None like the other cuts do: it stands ahead of `project_path` on the project column,
     which is where a row's one nullable string is printed.

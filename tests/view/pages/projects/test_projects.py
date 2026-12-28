@@ -23,7 +23,7 @@ from hyphae.view import bounds
 from hyphae.view.app import build_app
 from hyphae.view.components.parts import unpriced
 from hyphae.view.text import format as fmt
-from hyphae.view.text.format import ABSENT, ELLIPSIS
+from hyphae.view.text.format import ELLIPSIS
 from tests.conftest import HOME, MYCELIA, NO_PROJECT_SESSION, SPINE
 from tests.view.conftest import Planter, fields, inside, one, suggestions, values
 
@@ -239,7 +239,7 @@ def test_the_windows_count_the_sessions_inside_the_window_the_page_cites(
 def test_a_window_holding_no_session_is_a_gap_rather_than_a_crash(
     client: TestClient, store: duckdb.DuckDBPyConnection
 ) -> None:
-    """A project with nothing inside a window renders the dash, not a zero total or an error.
+    """A project with nothing inside a window leaves it blank, not a zero total or an error.
 
     The corpus's one-session projects are the case: their sessions were recorded in 2026-08
     and the short window has receded past them, so what the store holds for that window is
@@ -261,9 +261,25 @@ def test_a_window_holding_no_session_is_a_gap_rather_than_a_crash(
     assert quiet, "every project has run recently: the empty-window case needs a plant now"
     for root in quiet:
         row = fields(page, "data-project", root)
-        # No sessions is a count of zero — the store knows that — and no spend at all.
-        assert row["recent_sessions"] == "0"
-        assert row["recent_cost"] == ABSENT
+        # Neither a zero nor a dash: most windows of most projects are empty, and a page of
+        # marks saying so hides the few that are not.
+        assert (row["recent_sessions"], row["recent_cost"]) == ("", "")
+
+
+def test_a_project_is_drawn_as_its_share_of_the_dearest(
+    client: TestClient, store: duckdb.DuckDBPyConnection
+) -> None:
+    """A bar beside each all-time cost is that cost over the dearest project's on the page."""
+    costs = dict(
+        store.execute(
+            f"SELECT coalesce(root, ''), sum(cost_usd) FROM ({FOLD}) GROUP BY 1"
+        ).fetchall()
+    )
+    dearest = max(costs.values())
+    page = client.get("/").text
+    for root, cost in costs.items():
+        (bar,) = inside(page, "data-project", root, "value")
+        assert float(bar) == pytest.approx(cost / dearest, abs=0.001), root
 
 
 def test_a_project_row_links_to_the_sessions_it_counts(

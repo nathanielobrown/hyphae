@@ -71,6 +71,11 @@ def cut(text: str | None, size: int, *, links: bool, source_cap: int) -> Markup:
     return _line(text, links=links, size=size, source_cap=source_cap).markup
 
 
+def plain(text: str, size: int, *, source_cap: int) -> str:
+    """`cut` with its markup left out, for a row that prints a line and spends no tags on it."""
+    return _line(text, links=False, size=size, source_cap=source_cap).shown
+
+
 def strip(text: str | None) -> str:
     """One line as plain text — what `cut` measures, and what an attribute may carry.
 

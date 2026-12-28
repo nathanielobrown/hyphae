@@ -16,6 +16,22 @@
     "fragment": false
   },
   {
+    "route": "/sessions?sort={sort}",
+    "url": "/sessions?sort=tool_errors",
+    "title": "Session list, most errors first",
+    "group": "Pages",
+    "note": "",
+    "fragment": false
+  },
+  {
+    "route": "/sessions?project={project}",
+    "url": "/sessions?project=%2FUsers%2Fnob%2Frepos%2Fmycelia",
+    "title": "Session list, one project's",
+    "group": "Pages",
+    "note": "One harness recorded every row, so the page says so once instead of on each.",
+    "fragment": false
+  },
+  {
     "route": "/session/{session_id}/errors",
     "url": "/session/af7e1907-fa0b-42b2-a8b2-9eea773aa7a6/errors",
     "title": "Every failed tool call of a session",

@@ -32,7 +32,7 @@ from hyphae.store.schema import table_ddl
 from hyphae.store.trace_store import _SCHEMA as TRACE_SCHEMA
 from hyphae.store.trace_store import StoreExporter, open_trace_store
 from hyphae.store_path import HP_DB
-from tests.planted import PLANTED_AT, planted_enrichment, planted_stamp
+from tests.planted import PLANTED_AT, PLANTED_SHAPES, planted_enrichment, planted_stamp
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -574,7 +574,8 @@ def build_enriched_store(path: Path, corpus: Path | None) -> None:
     each level: the gap coverage reports, and the partly-enriched store the viewer renders.
 
     Rows go in through `upsert` over the items the store itself lists, so only the four
-    model-written fields are invented — no fixture records a model answer. Pass `corpus` when
+    model-written fields are invented — no fixture records a model answer — beside the few list
+    shapes `planted.PLANTED_SHAPES` names. Pass `corpus` when
     a corpus store already exists and copying it beats an extraction per transcript; `None`
     builds one. No default: a caller with a corpus that does not say so pays a second build.
     """
@@ -590,6 +591,8 @@ def build_enriched_store(path: Path, corpus: Path | None) -> None:
             store.connection.execute(
                 f"UPDATE {ROWS[level].table} SET enriched_at = ?", [PLANTED_AT]
             )
+        for statement, bindings in PLANTED_SHAPES:
+            store.connection.execute(statement, bindings)
 
 
 @pytest.fixture(scope="session")

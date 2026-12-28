@@ -80,10 +80,10 @@ class SessionRow(NamedTuple):
     compactions: int
     tool_errors: int
     cost_usd: float
-    output_tokens: int
     unpriced_api_calls: int
     wall_ms: int | None
     active_ms: int | None
+    agent_runs: int
     agent_types: Sequence[Count]
     agent_types_cut: int
     skills: Sequence[str]

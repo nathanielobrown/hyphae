@@ -177,44 +177,44 @@ def fits(*, measured: int, budget: int) -> bool:
 
 # What the markup around one row of the list costs, with the content the row carries taken off.
 # Re-measured through the app by `test_bounds__lists.py`, every cap full of `&`, at the dearest
-# row the list holds rather than at whichever one sorted second: one more row cost 4,338 B,
-# against the 2,833 B of content and marks the arithmetic below prices at those caps, leaving
-# 1,505 B of stacked cells, counted lists, the enrichment block and the row around them — which
-# is what this and the allowance under it are pinned at together. Down 274 B when the pages
-# became components, and `bounds.SESSIONS` rose from 97 rows to 113 on it. The dearest row is
-# one whose cost carries the unpriced mark: a call on a model `pricing.MODELS` lacks. The
-# clock is held where every session is three digits of days old, the widest age budgeted.
-MEASURED_SESSION_ROW_MARKUP = 1_205
+# row the list holds rather than at whichever one sorted first: 4,321 B, against the 2,833 B
+# of content and marks the arithmetic below prices at those caps, leaving 1,488 B of cells,
+# counted lists, the enrichment block and the row around them — which is what this and the
+# allowance under it are pinned at together. The dearest row is one with nothing left empty:
+# it names its harness, it had failures, and its cost carries the unpriced mark, a call on a
+# model `pricing.MODELS` lacks. The clock is held where every session is three digits of days
+# old, the widest age budgeted.
+MEASURED_SESSION_ROW_MARKUP = 1_188
 # What the markup around one row's enrichment costs on top of that, with the model's own words
-# taken off — the share of the 1,505 B above that the block holds, rather than a measurement of
+# taken off — the share of the 1,488 B above that the block holds, rather than a measurement of
 # its own: the row is weighed whole and the pair is what the arithmetic spends. The list never
 # renders the stale tag — it joins what a pass wrote
 # and not the versions that would judge it — so this is the two tags and the block around them.
 MEASURED_LIST_ENRICHMENT_MARKUP = 300
-# What a list page weighs apart from its rows: the filter form, the project and harness
+# What a list page weighs apart from its rows: the filter form, the project
 # suggestions, the table head and the two pagers. Measured through the app by the leaf at the
-# bottom of this file, with `&` planted in every suggestion and the box at its cap — 9,759 B, a
+# bottom of this file, with `&` planted in every suggestion and the box at its cap — 9,913 B, a
 # worst case rather than a corpus observation, because the box is bound in SQL like everything else.
 # Pinned at what it measured rather than over it: `HYPHAE_PIN_EXACT=1` is what re-pins it.
-MEASURED_LIST_CHROME = 9_759
+MEASURED_LIST_CHROME = 9_913
 # What the markup around one row of the landing page costs, with the path it carries taken off,
 # and what that page weighs apart from its rows: the table head, and the line saying how many
 # projects it left out. Both re-measured through the app by the leaf at the bottom of this
 # file, every project path planted full of `&` and the store filled past the page's ceiling:
-# 1,994 B a row, of which 782 B is a planted path in its cell and in its link, leaving 1,212 B
-# of stacked window cells and the row around them — and 1,603 B of chrome, which is small
+# 2,018 B a row, of which 782 B is a planted path in its cell and in its link, leaving 1,236 B
+# of window cells and the row around them — and 2,012 B of chrome, which is small
 # because the page carries no form, no pager and no suggestions.
 MEASURED_PROJECT_ROW_MARKUP = 1_300
-MEASURED_PROJECTS_CHROME = 1_603
+MEASURED_PROJECTS_CHROME = 2_012
 # The same two for the page that lists where a session failed, whose row is the failed tool
 # call, what it said and the agent run it ran on. Measured through the app by
 # `test_bounds__lists.py`, every string planted full of `&`, two runs failing turn about and
 # the session failing more calls than the page shows: 3,280 B a row, of which 2,600 B is the
-# three strings, leaving 680 B of the links, the marks and the cells. The chrome is 37,279 B,
+# three strings, leaving 680 B of the links, the marks and the cells. The chrome is 37,351 B,
 # nearly all of it the breakdown above the list: `bounds.ERRORS_WIDTHS.error_tools` names, each
 # in a link, that link's URL and the attribute it is found by. It was 1,628 B before that.
 MEASURED_ERROR_ROW_MARKUP = 700
-MEASURED_ERRORS_CHROME = 37_279
+MEASURED_ERRORS_CHROME = 37_351
 
 # What an expansion carries outside the rows it lists: the node's own body, the link to its
 # page, and the queries it cites. The body's facts are read at `HEADER_CHARS` rather than at
@@ -308,12 +308,12 @@ DEAR_PANE_DETAILS = 3
 # page rather than once a level. The project step is the dear one — it prints a project path
 # and links to the session list narrowed by the whole of it, so the path is paid for twice,
 # once escaped and once URL-encoded.
-# Re-measured through the app by `test_bounds__node.py` at 21,728 B, which is what it is pinned
+# Re-measured through the app by `test_bounds__node.py` at 21,800 B, which is what it is pinned
 # at: `HYPHAE_PIN_EXACT=1` is what re-pins it. It was 20,872 until a breakdown's three reads
 # joined the footer that cites them.
 # Up to five of its strings are tree titles — the page title, and the two steppers under the
 # pane — so it moves with `bounds.NAV_TREE_WIDTHS.nav_chars`.
-MEASURED_NODE_CHROME = 21_728
+MEASURED_NODE_CHROME = 21_800
 
 # The parameter every truncated column of a run row is cut to. Counted per query rather than
 # listed, so a fourth column added to a chip shows up in the arithmetic instead of quietly

@@ -8,7 +8,6 @@ widest one can hold, times the ceiling the page admits.
 import datetime as dt
 import re
 from html import unescape
-from itertools import pairwise
 from urllib.parse import quote
 
 import duckdb
@@ -109,8 +108,18 @@ def test_a_session_list_of_nothing_but_escapes_costs_what_the_ceiling_budgets(
             [name[:-2], over + 1],
         ),
         *DESCRIBED_AT_EVERY_CAP,
-        # The pass described every turn as the same kind of work, so the Work cell would show
-        # one name; a described turn per session per kind fills it the way a real pass would,
+        # ...and every cell a zero leaves empty is filled: each tool call failed, and one session
+        # is another harness's, which is what makes the rows of a page name theirs.
+        ("UPDATE tool_calls SET is_error = true", []),
+        ("UPDATE sessions SET harness = 'codex' WHERE id = ?", [RESUME]),
+        # ...with one call in each at a model the price table lacks, beside the priced ones.
+        (
+            "UPDATE api_calls SET cost_usd = NULL WHERE id IN"
+            " (SELECT max(id) FROM live_api_calls GROUP BY session_id)",
+            [],
+        ),
+        # The pass described every turn as the same kind of work, so a row would show one
+        # name; a described turn per session per kind fills it the way a real pass would,
         # cloning a described row rather than inventing one. Categories are cut and grouped
         # like the agent types, so they are told apart the same way.
         (
@@ -139,13 +148,15 @@ def test_a_session_list_of_nothing_but_escapes_costs_what_the_ceiling_budgets(
             assert response.status_code == 200, response.text[:200]
             return response.text
 
-        pages = [served(size) for size in range(1, sessions + 1)]
-    one_row = pages[0]
-    # One more row costs its markup and every head it shows, all `&` — priced at every row the
-    # list holds rather than at whichever one lands second, because the ceiling multiplies the
-    # dearest row and which session that is depends only on how the list happens to be sorted.
-    weights = [len(page.encode()) for page in pages]
-    assert max(b - a for a, b in pairwise(weights)) <= worst_session_row_bytes()
+        one_row, whole = served(1), served(sessions)
+    # One row costs its markup and every head it shows, all `&` — priced at the dearest the list
+    # holds rather than at whichever one sorted first, because that is the one the ceiling
+    # multiplies.
+    markup = re.findall(r"<tr data-session-id=.*?</tr>", whole, flags=re.DOTALL)
+    assert len(markup) == sessions
+    dearest = max(markup, key=lambda one: len(one.encode()))
+    weight = len(dearest.encode())
+    assert fits(measured=weight, budget=worst_session_row_bytes()), weight
     # ...and what the page carries whatever its size fits the allowance the ceiling gives it,
     # with the row the arithmetic counts separately stripped out.
     chrome = re.sub(r"<tr data-session-id=.*?</tr>", "", one_row, flags=re.DOTALL)
@@ -155,8 +166,6 @@ def test_a_session_list_of_nothing_but_escapes_costs_what_the_ceiling_budgets(
     # string cut to its head, the skills cut to their first names and saying how many were
     # left, and the filter box offering as many projects as it has room for. Read off the row
     # the budget above is priced at — the dearest one — rather than off whichever sorted first.
-    markup = re.findall(r"<tr data-session-id=.*?</tr>", pages[-1], flags=re.DOTALL)
-    dearest = max(markup, key=lambda one: len(one.encode()))
     row = fields(dearest, "data-session-id", values(dearest, "data-session-id")[0])
     # Each of the row's own strings cut to its head and marked there, which is what says the
     # cut bit rather than the plant happening to end at the width.
@@ -184,6 +193,9 @@ def test_a_session_list_of_nothing_but_escapes_costs_what_the_ceiling_budgets(
     assert row["description"] == "&" * bounds.LIST_WIDTHS.head_chars + ELLIPSIS
     assert len(row["category"]) == len(row["outcome"]) == bounds.LIST_WIDTHS.tag_chars
     assert "stale" not in row
+    # Every optional cell is in that row too, so none of them is a weight the budget missed.
+    assert {"harness", "active_ms", "tool_errors", "error_rate"} <= set(row)
+    assert "<sup " in dearest
 
 
 def test_a_projects_page_of_nothing_but_escapes_costs_what_the_ceiling_budgets(

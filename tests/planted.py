@@ -37,6 +37,23 @@ PLANTED_OUTCOMES = (Outcome.completed, Outcome.partial, Outcome.failed)
 # outcome cycle keeps its period when the category cycle's length changes.
 PLANTED_OUTCOME_RUN = 3
 PLANTED_MODELS = ("claude-haiku-4-5-20251001", "claude-sonnet-4-5-20250929")
+# Three shapes a list of many projects holds and no recording here does: a session another
+# harness recorded, a project path longer than its column is wide, and a cost the price table
+# could not finish. INVENTED, on the two sessions that already are, so no recorded one changes.
+PLANTED_LONG_PROJECT = (
+    "/invented/workspaces/platform-services/worker-pipelines/batch-scoring/long-lived-branch"
+)
+PLANTED_SHAPES = (
+    ("UPDATE sessions SET harness = 'codex' WHERE id = ?", ["invented-truncated-tail"]),
+    (
+        "UPDATE sessions SET project_dir = ? WHERE id = ?",
+        [PLANTED_LONG_PROJECT, "invented-no-cache-creation"],
+    ),
+    (
+        "UPDATE api_calls SET cost_usd = NULL WHERE session_id = ?",
+        ["invented-no-cache-creation"],
+    ),
+)
 # When every planted row says it was written. Fixed, because a page prints it: the time of the
 # build would make each one a changed page.
 PLANTED_AT = dt.datetime(2026, 10, 1, 12, tzinfo=dt.UTC)
