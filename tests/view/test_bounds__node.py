@@ -468,6 +468,10 @@ DEAR_ARGUMENTS: dict[str, tuple[str, dict[str, object]]] = {
         "edit",
         {"path": "a.sql", "edits": [{"oldText": "", "newText": "&"}] * 130},
     ),
+    "as many settings beside an edit as one could be passed": (
+        "edit",
+        {"edits": [{"oldText": "", "newText": "&", **{f"&{i}": "&" for i in range(390)}}]},
+    ),
 }
 
 

@@ -78,7 +78,9 @@ def _block(*, block: Block) -> Html:
     if block.markdown:
         shown = parts.prose(field="argument", value=block.text)
     elif block.syntax:
-        shown = parts.code(value=block.text, syntax=block.syntax, field="argument")
+        shown = parts.code(
+            value=block.text, syntax=block.syntax, field="argument", as_written=block.file
+        )
     else:
         shown = htpy.pre(data_field="argument")[block.text]
     return htpy.div(class_="quoted" if block.markdown else None, data_argument=block.name)[
@@ -88,17 +90,22 @@ def _block(*, block: Block) -> Html:
 
 def _edit(*, edit: Edit) -> Html:
     """One replacement as the lines it took out and the lines it put in."""
-    changed = highlight.difference(edit.old, edit.new, edit.syntax)
+    change = edit.change
     return htpy.div(data_argument="edit")[
         [
             htpy.h4[
                 [
-                    htpy.span(".removed", data_field="removed")[f"−{fmt.count(changed.removed)}"],
+                    htpy.span(".removed", data_field="removed")[f"−{fmt.count(change.removed)}"],
                     " ",
-                    htpy.span(".added", data_field="added")[f"+{fmt.count(changed.added)}"],
-                    " lines, as far as this preview reads" if edit.partial else " lines",
+                    htpy.span(".added", data_field="added")[f"+{fmt.count(change.added)}"],
+                    " lines, as far as this preview reads" if change.partial else " lines",
+                    [" · ", htpy.span(data_field="settings")[edit.settings]]
+                    if edit.settings
+                    else None,
                 ]
             ],
-            htpy.pre(".code.difference", data_field="difference")[changed.html],
+            htpy.pre(".code.difference", data_field="difference")[
+                highlight.difference(edit.old, edit.new, change.lines, edit.syntax)
+            ],
         ]
     ]

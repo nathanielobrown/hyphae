@@ -402,7 +402,10 @@ def _tool_details(corpus: nav_tree.Corpus, at: Ref, row: Row, size: int) -> list
     since how it failed is what a reader opened it for."""
     keys = _keys(corpus, at, "tool_call_id", True)
     asked: Detail | Passed | None = preview(detail.TOOL_INPUT, row, size=size, **keys)
-    if row["arguments"] is not None:
+    if row["arguments"] == []:
+        # A tool that takes nothing was asked nothing, which is no section rather than an empty one.
+        asked = None
+    elif row["arguments"] is not None:
         asked = passed(
             row["name"],
             row["arguments"],

@@ -14,15 +14,16 @@ from hyphae.view.text import format as fmt
 from hyphae.view.text.labels import label
 
 
-def code(*, value: str, syntax: highlight.Syntax, field: str) -> Html:
+def code(*, value: str, syntax: highlight.Syntax, field: str, as_written: bool = False) -> Html:
     """One value in the syntax it was written in — a tool's arguments, a record, a query file.
 
     Marked up by class rather than by inline colour, because the policy in `app.CSP` allows no
     `style` attribute; `static/pygments.css` paints the classes. A value past the ceiling prints
     as stored and says so: the markup costs about four bytes for every byte of value, and past a
-    point that is a page nobody can read rather than a page that reads better.
+    point that is a page nobody can read rather than a page that reads better. `as_written` keeps
+    the lines of JSON that is a file's own (`view/text/highlight.py:lit`).
     """
-    shown = highlight.lit(value, syntax)
+    shown = highlight.lit(value, syntax, as_written=as_written)
     return htpy.fragment[
         [
             htpy.p(".plain", data_plain=field)[

@@ -129,7 +129,7 @@ What each page shows and cites: `docs/viewer.md`. One package per page under `sr
 - **Enrichment block** — what a pass wrote about the node past its lede (tags, the rest of the description, friction), marked with `✨`
 - **Detail** — a large value previewed in the reading pane, cut at 4,000 characters with the rest fetched on demand (`?detail=`)
 - **Caption** — a tool call's argument short enough to print on one line beside the others; a longer one is a block in its own syntax (`src/hyphae/view/arguments.py`)
-- **Difference** — an edit's two sides as one block of lines, removed and added, computed from the call's arguments rather than read from a diff the harness printed (`src/hyphae/view/text/highlight.py:difference`)
+- **Difference** — an edit's two sides as one block of lines, removed and added with a few unchanged ones around them, computed from the call's arguments rather than read from a diff the harness printed (`src/hyphae/view/text/difference.py`)
 - **Detail spec** — the declaration of a Detail (name, full-fetch function, route, and writer); node specs live in `src/hyphae/view/detail.py:DETAILS`, pass lines in `src/hyphae/view/enrichment.py:LINES`
 - **Children log** — the paged table of one child kind under the details (`?log=`)
 - **Expansion** — a child's body opened in place from a log row's View button

@@ -19,7 +19,6 @@ instead, so both arms leave by the same door.
 import json
 import re
 from collections.abc import Iterable, Iterator
-from difflib import SequenceMatcher
 from enum import StrEnum
 from typing import NamedTuple, override
 
@@ -39,6 +38,8 @@ from pygments.lexers import (
 from pygments.token import STANDARD_TYPES, Text, Whitespace, _TokenType
 
 from hyphae.view import bounds
+from hyphae.view.text import format as fmt
+from hyphae.view.text.difference import Line, Mark
 
 
 class _PlainWhitespace(Filter):
@@ -338,8 +339,11 @@ def _readable(value: str) -> tuple[str, bool]:
     return json.dumps(parsed, indent=_INDENT, ensure_ascii=False), True
 
 
-def lit(value: str | None, syntax: Syntax) -> Lit:
+def lit(value: str | None, syntax: Syntax, *, as_written: bool = False) -> Lit:
     """One value ready for a `<pre>`: marked up in `syntax`, or printed as it was stored.
+
+    JSON is indented for reading, since a harness records it on one line, and `as_written` is
+    for the JSON whose layout is somebody's: a file's own contents, which keep their lines.
 
     Past `bounds.HIGHLIGHT_CHARS` the value comes back plain and says how long it is. The
     ceiling is characters rather than bytes on purpose: it guards the tokenizer's time and the
@@ -348,7 +352,8 @@ def lit(value: str | None, syntax: Syntax) -> Lit:
     """
     if not value:
         return Lit(Markup(), None, 0)
-    text, known = _readable(value) if syntax is Syntax.JSON else (value, True)
+    reflow = syntax is Syntax.JSON and not as_written
+    text, known = _readable(value) if reflow else (value, True)
     if not known and _GIT_DIFF.search(text):
         syntax, known = Syntax.DIFF, True
     if not known:
@@ -360,49 +365,28 @@ def lit(value: str | None, syntax: Syntax) -> Lit:
     return Lit(Markup(marked), syntax, 0)  # noqa: S704
 
 
-class Difference(NamedTuple):
-    """An edit's two sides as one block of lines, and how many each side has the other lacks."""
+def difference(old: str, new: str, lines: Iterable[Line], syntax: Syntax | None) -> Markup:
+    """The lines of a difference between two texts, each in the syntax its file is written in.
 
-    html: Markup
-    removed: int
-    added: int
-
-
-def difference(old: str, new: str, syntax: Syntax | None) -> Difference:
-    """What replacing `old` with `new` changed, line by line, each in the file's own syntax.
-
-    Every line opens with the mark a diff gives it, in the element HTML has for it; the ones
-    neither side changed are kept near a change and stood for by a gap elsewhere. Each side is
+    Every line opens with the mark a diff gives it, in the element HTML has for it. Each side is
     marked up whole before it is cut into lines, so a string spanning three is still a string.
     """
-    # A side with nothing in it has no lines, rather than the one blank line `split` answers.
-    before: list[str] = old.split("\n") if old else []
-    after: list[str] = new.split("\n") if new else []
-    shown = {"-": _by_line(old, syntax), "+": _by_line(new, syntax)}
-    if max(len(before), len(after)) > bounds.DIFF_LINES:
-        changes = [[("replace", 0, len(before), 0, len(after))]]
-    else:
-        # Without `autojunk`: past 200 lines it stops matching the commonest ones, which in code
-        # are the blank lines and closing brackets that hold a hunk together.
-        matcher = SequenceMatcher(None, before, after, autojunk=False)
-        changes = [list(group) for group in matcher.get_grouped_opcodes(bounds.DIFF_CONTEXT)]
-    lines: list[str] = []
-    counted = {"-": 0, "+": 0}
-    for group in changes:
-        if group[0][1]:
-            lines.append('<span class="skipped">⋯\n</span>')
-        for tag, i1, i2, j1, j2 in group:
-            if tag == "equal":
-                lines.extend(f"<span>  {line}\n</span>" for line in shown["-"][i1:i2])
-                continue
-            for mark, element, (first, last) in (("-", "del", (i1, i2)), ("+", "ins", (j1, j2))):
-                counted[mark] += last - first
-                lines.extend(
-                    f"<{element}>{mark} {line}\n</{element}>" for line in shown[mark][first:last]
-                )
-    if changes and changes[-1][-1][2] < len(before):
-        lines.append('<span class="skipped">⋯\n</span>')
-    return Difference(Markup("".join(lines)), counted["-"], counted["+"])  # noqa: S704
+    stored = {Mark.REMOVED: old.split("\n"), Mark.ADDED: new.split("\n")}
+    marked = {Mark.REMOVED: _by_line(old, syntax), Mark.ADDED: _by_line(new, syntax)}
+    elements = {Mark.REMOVED: "del", Mark.ADDED: "ins", Mark.KEPT: "span"}
+    printed: list[str] = []
+    for mark, at, chars in lines:
+        if mark is Mark.SKIPPED:
+            printed.append(f'<span class="skipped">{mark}\n</span>')
+            continue
+        # An unchanged line reads the same on either side.
+        side = Mark.ADDED if mark is Mark.ADDED else Mark.REMOVED
+        # One stopped part way is printed plain: a cut in its markup would leave a span open.
+        line = (
+            marked[side][at] if chars is None else escape(stored[side][at][:chars] + fmt.ELLIPSIS)
+        )
+        printed.append(f"<{elements[mark]}>{mark} {line}\n</{elements[mark]}>")
+    return Markup("".join(printed))  # noqa: S704
 
 
 def _by_line(text: str, syntax: Syntax | None) -> list[str]:

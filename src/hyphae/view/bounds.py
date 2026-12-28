@@ -141,7 +141,7 @@ INDENT_CHARS = 20_000
 # neither of those is counted in bytes. So a multibyte value under this ceiling is marked up
 # even where its bytes run past it, which is deliberate: the cost follows the tokens.
 HIGHLIGHT_CHARS = 256_000
-# How an edit's two sides are compared (`view/text/highlight.py:difference`): the unchanged lines
+# How an edit's two sides are compared (`view/text/difference.py`): the unchanged lines
 # kept around a change, and how many lines a side may hold before the comparison, which is
 # cubic in lines that repeat, gives way to printing one side after the other.
 DIFF_CONTEXT = 3

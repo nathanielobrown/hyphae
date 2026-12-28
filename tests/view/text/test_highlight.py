@@ -10,8 +10,11 @@ onerror=…>` inside one has to arrive at the browser as text whichever arm rend
 
 import json
 
+from markupsafe import Markup
+
 from hyphae.store import library
 from hyphae.view import bounds
+from hyphae.view.text.difference import Line, Mark, Side, compared
 from hyphae.view.text.highlight import Syntax, by_suffix, difference, lit
 from tests.view.conftest import classed, plain
 
@@ -308,58 +311,54 @@ def test_a_diff_a_command_printed_is_marked_up_as_one() -> None:
     assert lit("ran diff --git a/x b/x", Syntax.JSON).syntax is None
 
 
+def _marked(old: str, new: str, syntax: Syntax | None) -> Markup:
+    """The whole of an edit's difference as a page prints it."""
+    lines = compared(Side(old, cut=False), Side(new, cut=False)).lines
+    return difference(old, new, lines, syntax)
+
+
 def test_an_edit_reads_as_the_lines_it_changed() -> None:
     """The two sides of an edit come back as one block: what went, what came, and what stood near.
 
     Invented, so that each line's part in it can be read off its text.
     """
-    kept = [f"keep_{number} = {number}" for number in range(20)]
-    old = "\n".join([*kept[:10], "gone = '<b>'", *kept[10:]])
-    new = "\n".join([*kept[:10], "came = 1", "also = 2", *kept[10:]])
-    shown = difference(old, new, Syntax.PYTHON)
-    # Three lines either side of the change are kept, and a gap stands for the rest at each end...
-    assert plain(shown.html).split("\n") == [
-        "⋯",
-        *(f"  {line}" for line in kept[7:10]),
+    kept = [f"keep_{number} = {number}" for number in range(9)]
+    old = "\n".join(["gone = '<b>'", *kept])
+    shown = _marked(old, "\n".join(["came = 1", "also = 2", *kept]), Syntax.PYTHON)
+    # Each line opens with what became of it, and a gap stands for the ones left out...
+    assert plain(shown).split("\n") == [
         "- gone = '<b>'",
         "+ came = 1",
         "+ also = 2",
-        *(f"  {line}" for line in kept[10:13]),
+        *(f"  {line}" for line in kept[: bounds.DIFF_CONTEXT]),
         "⋯",
         "",
     ]
-    # ...the counts are of lines, one side against the other...
-    assert (shown.removed, shown.added) == (1, 2)
     # ...and what the agent wrote is marked up as its file is, and still arrives as text.
-    assert shown.html.count("<del>") == 1
-    assert shown.html.count("<ins>") == 2
-    assert '<span class="mi">2</span>' in shown.html
-    assert "<b>" not in shown.html
+    assert shown.count("<del>") == 1
+    assert shown.count("<ins>") == 2
+    assert '<span class="mi">2</span>' in shown
+    assert "<b>" not in shown
 
 
 def test_a_string_over_several_lines_is_still_a_string_on_each() -> None:
     """A side is lexed whole and then cut, so a docstring's second line is not read as code."""
     old = 'def f():\n    """One.\n\n    import nothing.\n    """'
-    shown = difference(old, old.replace("One", "Two"), Syntax.PYTHON)
-    assert '<span class="kn">import</span>' not in shown.html
+    assert '<span class="kn">import</span>' not in _marked(
+        old, old.replace("One", "Two"), Syntax.PYTHON
+    )
 
 
-def test_an_edit_with_one_side_empty_counts_no_line_for_it() -> None:
-    """An edit that only adds, or only removes, does not claim a blank line on the other side."""
-    added = difference("", "one\ntwo", None)
-    assert (added.removed, added.added) == (0, 2)
-    removed = difference("one\ntwo", "", None)
-    assert (removed.removed, removed.added) == (2, 0)
+def test_a_line_stopped_part_way_is_plain_text_and_says_it_goes_on() -> None:
+    """A cut through a line's markup would leave a span open, so the line keeps none."""
+    shown = difference("", "a = '<b>'", [Line(Mark.ADDED, 0, chars=7)], Syntax.PYTHON)
+    assert shown == "<ins>+ a = &#39;&lt;b…\n</ins>"
 
 
-def test_an_edit_too_long_to_compare_is_shown_as_one_side_then_the_other() -> None:
-    """Comparing costs the product of the two lengths, so past a limit nothing is compared.
-
-    Invented: the longest side the canonical store holds is 372 lines.
-    """
-    old = "\n".join(f"line {number}" for number in range(bounds.DIFF_LINES + 1))
-    shown = difference(old, old + "\nlast", None)
-    assert (shown.removed, shown.added) == (bounds.DIFF_LINES + 1, bounds.DIFF_LINES + 2)
-    # The same two sides one line under the limit compare to the single line that differs.
-    under = "\n".join(old.split("\n")[: bounds.DIFF_LINES - 1])
-    assert difference(under, under + "\nlast", None)[1:] == (0, 1)
+def test_a_file_that_is_json_keeps_the_lines_it_was_written_in() -> None:
+    """The JSON a harness records is laid out for reading; the JSON an agent wrote is the file."""
+    written = '{"a": [1,\n  2],   "b": 1.50}'
+    assert plain(lit(written, Syntax.JSON, as_written=True).html) == written
+    assert plain(lit(written, Syntax.JSON).html) != written
+    # A preview stops before the file does, and is no less JSON for that.
+    assert lit(written[:9], Syntax.JSON, as_written=True).syntax is Syntax.JSON
