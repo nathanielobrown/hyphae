@@ -44,7 +44,7 @@ def _field(fields: Fields, key: str) -> str:
 
 
 # The fields a tool runs on. Every other one a title is read off is prose.
-_LITERAL = frozenset({"path", "command", "pattern", "url", "query", "input_head"})
+_LITERAL = frozenset({"path", "command", "pattern", "url", "query", "task", "tool", "input_head"})
 
 
 def _one(mark: str, key: str) -> Formatter:
@@ -149,19 +149,32 @@ FORMATTERS: dict[str, Formatter] = {
     "read": _READ,
     "write": _WRITE,
     "edit": _EDIT,
+    "subagent": _agent,
     # …and as Grok does, where it does not use Claude Code's own names.
     "Shell": _bash,
+    "Execute": _bash,
     "StrReplace": _EDIT,
     "AskQuestion": _ASK,
 }
 
 
 # What a call the registry has no rule for is named by, in the order the arms are tried: the
-# fields that say what a call was whichever tool made it. `query` and `url` are what an MCP
-# server's search or fetch names its argument (`docs/viewer-titles.md`). `input_head` is the head
-# of the input as the store holds it — JSON for every tool we have seen — so the last arm names a
-# call whose input carried none of the names above it.
-_SHAPE = ("path", "description", "query", "url", "input_head")
+# fields that say what a call was whichever tool made it. What was looked for comes ahead of where,
+# since a search is told from the next by its pattern and not by the directory both ran in.
+# `input_head` is the head of the input as the store holds it — JSON for every tool we have seen —
+# so the last arm names a call whose input carried none of the names above it.
+_SHAPE = (
+    "pattern",
+    "query",
+    "path",
+    "description",
+    "url",
+    "message",
+    "reason",
+    "task",
+    "tool",
+    "input_head",
+)
 
 
 def _shaped(fields: Fields) -> Formatted:
@@ -170,10 +183,11 @@ def _shaped(fields: Fields) -> Formatted:
     A field the record left out falls through; one it carried empty does not. That is the
     `coalesce` this was ported from — a caller who sent an empty description described the
     call as nothing, and printing its raw input instead would be the viewer overruling it.
+    A call passed an empty object was asked nothing, so its tool's name is all it is called.
     """
     for key in _SHAPE:
         value = fields.get(key)
-        if value is not None:
+        if value is not None and value != "{}":
             return Formatted("", str(value), key in _LITERAL)
     return Formatted("", "", literal=True)
 

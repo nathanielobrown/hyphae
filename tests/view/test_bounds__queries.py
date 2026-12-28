@@ -199,7 +199,8 @@ def test_every_macro_the_scan_trusts_answers_one_character_past_the_width() -> N
         fat = "f" * 400
         fields = json.dumps(
             dict.fromkeys(_FIELD_KEYS, fat)
-            | {"file_path": f"{project}/{fat}", "taskId": fat, "questions": [{"question": fat}]}
+            | {"file_path": f"{project}/{fat}", "taskId": fat, "toolName": fat}
+            | {"questions": [{"question": fat}]}
         )
         answered = connection.execute(
             "SELECT tool_fields(?, ?, ?, ?)", [fields, project, fat, chars]
@@ -209,6 +210,20 @@ def test_every_macro_the_scan_trusts_answers_one_character_past_the_width() -> N
         for member, value in answered.items():
             if member != "todos":
                 assert len(value) == chars + 1, member
+        # The names another harness has for a member are cut the same, each asked for alone.
+        for asked, member in (
+            ({"glob_pattern": fat}, "pattern"),
+            ({"code": fat}, "command"),
+            ({"task": fat}, "description"),
+            ({"task_name": fat}, "description"),
+            ({"agent": fat}, "subagent_type"),
+            ({"urls": [fat]}, "url"),
+            ({"queries": [fat]}, "query"),
+            ({"task_id": fat}, "task"),
+            ({"questions": [{"prompt": fat}]}, "question"),
+        ):
+            read = answer(f"tool_fields(?, NULL, NULL, ?)['{member}']", json.dumps(asked), chars)
+            assert len(read) == chars + 1, asked
         # What a file read's result is written in stops at the width: it is looked up, not printed.
         suffixed = json.dumps({"file_path": f"notes.{fat}"})
         assert len(answer("result_type('Read', ?, ?)", suffixed, chars)) == chars

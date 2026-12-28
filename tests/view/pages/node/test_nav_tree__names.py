@@ -48,6 +48,10 @@ def _shaped(given: str | None, project: str | None, chars: int) -> str:
         value = fields.get(key)
         return value[: chars + 1 + room] if isinstance(value, str) else None
 
+    # What was looked for names a search before the place it looked.
+    for sought in ("pattern", "query"):
+        if (value := head(sought)) is not None:
+            return value
     # A path is read with the project directory on top of the width, because the prefix comes
     # off before the cut: what the column shows is a whole width of the part that tells two
     # paths apart. A path the project does not contain takes the plain width instead.
@@ -57,10 +61,11 @@ def _shaped(given: str | None, project: str | None, chars: int) -> str:
         if project and path.startswith(f"{project}/"):
             return path[len(project) + 1 :]
         return path[: chars + 1]
-    for said in ("description", "query", "url"):
+    for said in ("description", "url", "message", "reason", "task_id"):
         if (value := head(said)) is not None:
             return value
-    return (given or "")[: chars + 1]
+    # A call asked nothing has no words of its own, so its tool's name stands alone.
+    return "" if given == "{}" else (given or "")[: chars + 1]
 
 
 # The tools the fixture corpus records that the viewer names by their own field, restated from

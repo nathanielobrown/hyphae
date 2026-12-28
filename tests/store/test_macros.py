@@ -180,7 +180,16 @@ def test_tool_arguments_answers_each_argument_with_its_type_and_length(
             "question",
             "Which port?",
         ),
+        ({"questions": [{"prompt": "Which port?"}]}, "question", "Which port?"),
         ({"questions": []}, "question", None),
+        ({"code": "print(1)"}, "command", "print(1)"),
+        ({"agent": "scout"}, "subagent_type", "scout"),
+        ({"task": "Test an empty cart."}, "description", "Test an empty cart."),
+        ({"task_name": "readme_writer"}, "description", "readme_writer"),
+        ({"urls": ["https://duckdb.org", "https://sqlite.org"]}, "url", "https://duckdb.org"),
+        ({"queries": ["duckdb macros", "duckdb json"]}, "query", "duckdb macros"),
+        ({"reason": "Wait for the build"}, "reason", "Wait for the build"),
+        ({"toolName": "search_issues"}, "tool", "search_issues"),
     ],
 )
 def test_tool_fields_reads_one_member_from_every_name_it_was_recorded_under(

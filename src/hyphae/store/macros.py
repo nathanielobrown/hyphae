@@ -187,13 +187,18 @@ SELECT session_id FROM session_tags WHERE key = k AND value = v
 # Code 2.1.221), which is what `ToolSearch` and `PushNotification` name their calls by
 # (`view/text/tool_names.py`) and the recording `tests/fixtures/spine` is cut from.
 # A member reads two names where two harnesses, or two tools, write one thing under both:
-# `glob_pattern` is Grok's, and `task_id` what a `TaskStop` calls a `TaskUpdate`'s `taskId`.
+# `glob_pattern` and `code` are Grok's, Pi spawns a run with an `agent` and a `task` and Codex with
+# a `task_name`, and `task_id` is what a `TaskStop` calls a `TaskUpdate`'s `taskId`. A tool that
+# takes several queries or URLs at once is read by its first.
 _TOOL_FIELDS = """
 CREATE OR REPLACE TEMP MACRO tool_fields(input, project_dir, addressed, chars) AS {
     'path': tool_path(input, project_dir, chars),
-    'command': tool_asked(input, 'command', chars),
-    'description': tool_asked(input, 'description', chars),
-    'subagent_type': tool_asked(input, 'subagent_type', chars),
+    'command': coalesce(tool_asked(input, 'command', chars), tool_asked(input, 'code', chars)),
+    'description': coalesce(tool_asked(input, 'description', chars),
+                            tool_asked(input, 'task', chars),
+                            tool_asked(input, 'task_name', chars)),
+    'subagent_type': coalesce(tool_asked(input, 'subagent_type', chars),
+                              tool_asked(input, 'agent', chars)),
     'skill': tool_asked(input, 'skill', chars),
     'args': tool_asked(input, 'args', chars),
     'to': tool_asked(input, 'to', chars),
@@ -201,13 +206,16 @@ CREATE OR REPLACE TEMP MACRO tool_fields(input, project_dir, addressed, chars) A
     'summary': tool_asked(input, 'summary', chars),
     'pattern': coalesce(tool_asked(input, 'pattern', chars),
                         tool_asked(input, 'glob_pattern', chars)),
-    'url': tool_asked(input, 'url', chars),
-    'query': tool_asked(input, 'query', chars),
+    'url': coalesce(tool_asked(input, 'url', chars), tool_asked(input, 'urls[0]', chars)),
+    'query': coalesce(tool_asked(input, 'query', chars), tool_asked(input, 'queries[0]', chars)),
     'message': tool_asked(input, 'message', chars),
+    'reason': tool_asked(input, 'reason', chars),
+    'tool': tool_asked(input, 'toolName', chars),
     'subject': tool_asked(input, 'subject', chars),
     'task': coalesce(tool_asked(input, 'taskId', chars), tool_asked(input, 'task_id', chars)),
     'status': tool_asked(input, 'status', chars),
-    'question': tool_asked(input, 'questions[0].question', chars),
+    'question': coalesce(tool_asked(input, 'questions[0].question', chars),
+                         tool_asked(input, 'questions[0].prompt', chars)),
     'caption': tool_asked(input, 'caption', chars),
     'todos': CASE WHEN json_valid(input)
                   THEN json_array_length(input, '$.todos') END,

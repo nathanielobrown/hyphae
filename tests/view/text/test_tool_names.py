@@ -21,6 +21,8 @@ EMPTY_FIELDS: dict[str, object] = dict.fromkeys(
         "url",
         "query",
         "message",
+        "reason",
+        "tool",
         "subject",
         "task",
         "status",
@@ -158,6 +160,13 @@ FORMATTED = [
     ("Shell", {"command": "ls", "description": "List the shop"}, "⚡", "List the shop"),
     ("StrReplace", {"path": "src/checkout.py"}, "📝", "src/checkout.py"),
     ("AskQuestion", {"question": "Which port?"}, "❓", "Which port?"),
+    ("Execute", {"command": "print(1)\nprint(2)"}, "⚡", "print(1)"),
+    (
+        "subagent",
+        {"subagent_type": "scout", "description": "Test an empty cart."},
+        "👉",
+        "[scout] Test an empty cart.",
+    ),
 ]
 
 
@@ -170,24 +179,35 @@ def test_a_named_tool_is_titled_by_the_field_the_design_gives_it(
 
 
 # What a call the registry has no rule for is named by: the shape of its input, checked in
-# order — a path, else a description, a query, a URL, else the head of the input as stored — and
-# the glyph is empty, because a shape says which tool ran to nobody. Invented inputs: the arms are
-# the subject, and the rows a fixture records take these same arms through served HTML in
-# `tests/view/pages/node/test_node__titles.py`.
+# order — what it looked for, else a path, a description and so on down to the head of the input as
+# stored — and the glyph is empty, because a shape says which tool ran to nobody. Invented inputs:
+# the arms are the subject, and the rows a fixture records take these same arms through served HTML
+# in `tests/view/pages/node/test_node__titles.py`.
 FELL_THROUGH = [
-    # A path wins, and it reaches here relativized and cut already (`macros.py:tool_path`).
+    # What a search looked for wins over where it looked...
+    ({"pattern": "TODO", "path": "src"}, "TODO"),
+    ({"query": "TODO", "path": "src"}, "TODO"),
+    # ...then a path, which reaches here relativized and cut already (`macros.py:tool_path`).
     ({"path": "docs/viewer.md", "description": "Read the doc"}, "docs/viewer.md"),
     # Else what the caller said the call was for.
     ({"description": "Run the deep research"}, "Run the deep research"),
     # Else what an MCP server's search or fetch was sent for, read past the settings beside it.
     ({"query": "duckdb macros", "input_head": '{"query": "duckdb macros"}'}, "duckdb macros"),
     ({"url": "https://duckdb.org", "input_head": "{}"}, "https://duckdb.org"),
+    # Else what it told somebody, ahead of why: Pi's `contact_supervisor` files a reason too...
+    ({"message": "Starting.", "reason": "progress_update"}, "Starting."),
+    ({"reason": "Wait for the build", "input_head": "{}"}, "Wait for the build"),
+    # ...else the task it stopped, or the tool Grok had it call.
+    ({"task": "bk12", "input_head": "{}"}, "bk12"),
+    ({"tool": "search_issues", "input_head": "{}"}, "search_issues"),
     # Else the head of the input as the store holds it, which is JSON for every tool we have
     # seen. A call carrying none of the names above still names its own row.
     (
         {"input_head": '{"schema": "Findings", "strict": true}'},
         '{"schema": "Findings", "strict": true}',
     ),
+    # And one asked nothing, as `TaskList` is, has its tool's name and no words after it.
+    ({"input_head": "{}"}, ""),
 ]
 
 

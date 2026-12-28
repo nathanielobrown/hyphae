@@ -267,9 +267,11 @@ def test_a_tool_the_registry_does_not_name_keeps_the_title_the_store_composed(
         )
         took.add(arm)
         page = client.get(f"/session/{session_id}/thread/{source}/tool/{tool_id}").text
-        # The tool's own name still leads the row, because no glyph stands in for it.
+        # The tool's own name still leads the row, because no glyph stands in for it, and stands
+        # alone where the call was asked nothing.
+        named = name if words == "{}" else f"{name}{LEAD_SEPARATOR}{words}"
         assert fields(page, "data-body", "tool")["title"] == cut(
-            f"{name}{LEAD_SEPARATOR}{words}", bounds.HEADER_WIDTHS.head_chars
+            named, bounds.HEADER_WIDTHS.head_chars
         ), (name, tool_id)
     assert took == {"path", "about", "head"}
 
