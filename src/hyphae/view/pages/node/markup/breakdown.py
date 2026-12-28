@@ -52,8 +52,19 @@ def _costliest(*, ranked: Costliest, suffix: str) -> Html:
                     htpy.span(data_field="ranked")[fmt.count(ranked.total)],
                     f" {ranked.noun}",
                 ]
+                if ranked.total > len(ranked.nodes)
+                else f"{ranked.noun.capitalize()}, costliest first"
             ],
             htpy.ol[[_child(node=node, suffix=suffix) for node in ranked.nodes]],
+            htpy.p(".more")[
+                [
+                    "+",
+                    htpy.span(data_field="unheld_usd")[fmt.money(ranked.unheld_usd)],
+                    " in calls and summaries that belong to no turn",
+                ]
+            ]
+            if ranked.unheld_usd
+            else None,
         ]
     ]
 
@@ -128,9 +139,12 @@ def _model(*, spend: ModelSpend) -> Html:
                         [
                             htpy.span(data_field="api_calls")[fmt.count(spend.api_calls)],
                             " call" if spend.api_calls == 1 else " calls",
+                            " ",
                         ]
-                    ],
-                    " ",
+                    ]
+                    # A model that only wrote a summary answered no call.
+                    if spend.api_calls
+                    else None,
                     htpy.span(data_field="cost_usd")[fmt.money(spend.cost_usd)],
                     parts.unpriced(calls=spend.unpriced_api_calls),
                 ]

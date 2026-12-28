@@ -190,7 +190,8 @@ def _cells(*, shape: Shape, row: Logged, suffix: str) -> Html:
                     _cell(
                         shape=shape,
                         field="is_error",
-                        value=fmt.text("error" if row.is_error else None),
+                        # Blank where nothing failed: a dash would wear the alarm colour too.
+                        value="error" if row.is_error else "",
                     ),
                     _cell(shape=shape, field="result_chars", value=fmt.count(row.result_chars)),
                 ]

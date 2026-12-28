@@ -15,7 +15,20 @@ from fastapi.testclient import TestClient
 
 from hyphae.view import bounds
 from hyphae.view.app import build_app
-from tests.conftest import FORK_ORIGIN, FORK_RUN, MAIN, SENDERS, SPINE
+from tests.conftest import (
+    COMPACTED,
+    FORK_ORIGIN,
+    FORK_ORIGIN_RUN,
+    FORK_RUN,
+    INTERJECTION,
+    MAIN,
+    SENDERS,
+    SPINE,
+    SUMMARIZED,
+    TEAMMATE,
+    TEAMMATE_RUN,
+    THREE_BAND_TURN,
+)
 from tests.view.conftest import Planter, fields, inside, reads, values, wired
 from tests.view.plants import ANSWERED, busy
 from tests.view.scenarios import BUSY_TURN
@@ -72,10 +85,90 @@ def test_a_ranked_call_opens_in_the_pane(plant: Planter) -> None:
         }
 
 
-def test_a_node_whose_children_all_fit_is_not_ranked(client: TestClient) -> None:
-    """A list of the same few children in another order would repeat the log under it."""
-    for url in (TURN, f"/session/{SPINE}"):
-        assert values(client.get(url).text, "data-breakdown") == ["tools", "models"], url
+def test_a_ranking_that_would_repeat_the_log_is_left_out(client: TestClient) -> None:
+    """The same few children in another order say nothing the log under them does not."""
+    # A turn's log lists its calls, and a session's its turns, which is all this one had.
+    for url in (TURN, f"/session/{INTERJECTION}"):
+        page = client.get(url).text
+        assert "costliest" not in values(page, "data-breakdown"), url
+
+
+def test_the_children_a_log_leaves_out_are_ranked_however_few(client: TestClient) -> None:
+    """A session's log lists turns and a run's lists turns too, so the runs of the one and the
+    api calls of the other are named in the ranking or nowhere on the page."""
+    session = client.get(f"/session/{FORK_ORIGIN}").text
+    assert sorted(inside(session, "data-breakdown", "costliest", "data-ranked")) == sorted(
+        f"run:{run}" for run in (FORK_RUN, FORK_ORIGIN_RUN)
+    )
+    run = client.get(f"/session/{TEAMMATE}/run/{TEAMMATE_RUN}").text
+    calls = inside(run, "data-breakdown", "costliest", "data-ranked")
+    assert [key.partition(":")[0] for key in calls] == ["call", "call"]
+    # Nothing was left off either, so the heading counts nothing.
+    assert reads(session, "data-breakdown", "costliest").startswith(
+        "Turns and agent runs, costliest first"
+    )
+    assert reads(run, "data-breakdown", "costliest").startswith("Api calls, costliest first")
+
+
+@pytest.mark.parametrize(
+    ("session_id", "spent"),
+    [
+        # A compaction of the main thread wrote a summary, which answers no turn...
+        (SUMMARIZED, "$0.18"),
+        # ...and a thread that opened on a summary made calls before anybody prompted it.
+        (COMPACTED, "$2.26"),
+    ],
+)
+def test_a_session_says_what_it_spent_outside_every_turn(
+    client: TestClient, session_id: str, spent: str
+) -> None:
+    """What the ranked children leave of the session's cost is said under them, so the headline
+    is accounted for."""
+    page = client.get(f"/session/{session_id}").text
+    assert reads(page, "data-breakdown", "costliest").endswith(
+        f"+{spent} in calls and summaries that belong to no turn"
+    )
+
+
+def test_a_session_whose_turns_hold_all_it_spent_says_nothing_more(client: TestClient) -> None:
+    """A remainder of nothing is not a line."""
+    page = client.get(f"/session/{SPINE}").text
+    assert "unheld_usd" not in fields(page, "data-breakdown", "costliest")
+
+
+def test_spend_outside_every_turn_brings_back_a_ranking_the_log_repeats(plant: Planter) -> None:
+    """The log cannot say what no turn holds, so the few turns are ranked with it under them."""
+    # If the calls of one of a session's three turns had answered no turn (invented)...
+    path = plant(
+        (
+            "UPDATE api_calls SET turn_id = NULL WHERE session_id = ? AND turn_id ="
+            " (SELECT min(turn_id) FROM api_calls WHERE session_id = ?)",
+            [INTERJECTION, INTERJECTION],
+        )
+    )
+    with TestClient(build_app(path)) as planted:
+        page = planted.get(f"/session/{INTERJECTION}").text
+    # ...the two that are left are ranked, and what is missing from them is said.
+    assert len(inside(page, "data-breakdown", "costliest", "data-ranked")) == 2
+    assert "unheld_usd" in fields(page, "data-breakdown", "costliest")
+
+
+def test_a_child_that_cost_nothing_is_not_counted_among_the_costliest(plant: Planter) -> None:
+    """A free turn has no place in a ranking of what cost most, nor in how many were ranked."""
+    before, after = [], []
+    # If a turn the session ranks had been free (invented)...
+    path = plant(
+        (
+            "UPDATE api_calls SET cost_usd = 0 WHERE session_id = ? AND turn_id = ?",
+            [SPINE, THREE_BAND_TURN],
+        )
+    )
+    for found, store in ((before, plant()), (after, path)):
+        with TestClient(build_app(store)) as planted:
+            page = planted.get(f"/session/{SPINE}").text
+        found.extend(inside(page, "data-breakdown", "costliest", "data-ranked"))
+    # ...it leaves the list, and the others stay.
+    assert set(before) - set(after) == {f"turn:{THREE_BAND_TURN}"}
 
 
 def test_a_session_ranks_its_turns_beside_the_runs_they_spawned(plant: Planter) -> None:
@@ -167,6 +260,33 @@ def test_a_tool_name_that_was_cut_links_nowhere(plant: Planter) -> None:
         assert "1 failed" in tools
         linked.append("errors" in "".join(inside(page, "data-breakdown", "tools", "href")))
     assert linked == [True, False]
+
+
+def test_a_model_that_only_wrote_a_summary_answered_no_call(plant: Planter) -> None:
+    """Its row carries what it was paid and no count, rather than a count of nothing."""
+    # If a session's summary had been written by a model that answered none of its calls...
+    path = plant(
+        ("UPDATE compactions SET model = 'pear-1' WHERE session_id = ?", [SUMMARIZED]),
+    )
+    with TestClient(build_app(path)) as planted:
+        page = planted.get(f"/session/{SUMMARIZED}").text
+    assert reads(page, "data-ranked", "pear-1") == "pear-1 $0.18"
+
+
+def test_a_turn_inside_a_run_breaks_down_its_own_thread(
+    client: TestClient, store: duckdb.DuckDBPyConnection
+) -> None:
+    """A run's turn counts the calls the run made, not the main thread's."""
+    turns = store.execute(
+        "SELECT turn_id, count(*) FROM live_api_calls WHERE session_id = ? AND source = ?"
+        " AND NOT synthetic GROUP BY ALL",
+        [TEAMMATE, TEAMMATE_RUN],
+    ).fetchall()
+    assert len(turns) == 2
+    for turn_id, calls in turns:
+        page = client.get(f"/session/{TEAMMATE}/thread/{TEAMMATE_RUN}/turn/{turn_id}").text
+        [model] = inside(page, "data-breakdown", "models", "data-ranked")
+        assert fields(page, "data-ranked", model)["api_calls"] == str(calls)
 
 
 # --- which pages have one --------------------------------------------------------------------

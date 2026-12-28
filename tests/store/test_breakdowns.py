@@ -23,7 +23,16 @@ from hyphae.store import library
 from hyphae.store.breakdowns import RANKINGS, BreakdownRepository
 from hyphae.store.handle import Store, open_store
 from hyphae.view import bounds
-from tests.conftest import FORK_ORIGIN, MAIN, NO_WAIT, SENDERS, SLASH_TURN, SPINE, THREE_BAND_TURN
+from tests.conftest import (
+    FORK_ORIGIN,
+    MAIN,
+    NO_WAIT,
+    SENDERS,
+    SLASH_TURN,
+    SPINE,
+    SUMMARIZED,
+    THREE_BAND_TURN,
+)
 from tests.store.test_sessions import LIVE_STORE, rows_of
 from tests.view.conftest import planter
 
@@ -31,8 +40,6 @@ from tests.view.conftest import planter
 pytestmark = pytest.mark.xdist_group("corpus_store")
 
 WIDTHS = bounds.BREAKDOWN_WIDTHS._asdict()
-# The one recorded session whose compaction says what its summary cost, and which model wrote it.
-SUMMARIZED = "1369ea8b-1046-4909-927a-1df8469c2ee9"
 
 
 @pytest.fixture
@@ -251,6 +258,36 @@ def test_a_model_no_price_table_answers_for_ranks_last_and_says_so(
     ]
     # ...and none of its calls is ranked among the dearest.
     assert calls.rows == []
+
+
+def test_what_a_fork_replayed_is_ranked_nowhere(enriched_db: Path, tmp_path: Path) -> None:
+    """A copied call and a copied summary were paid for by the session they were copied from."""
+
+    def spent(path: Path) -> tuple[list[str], float]:
+        with open_store(path, read_only=True, wait=NO_WAIT) as store:
+            calls = store.breakdowns.ranking(
+                CostlyCall, session_id=SUMMARIZED, source=MAIN, turn_id=None, widths=WIDTHS
+            )
+            models = store.breakdowns.ranking(
+                ModelSpend, session_id=SUMMARIZED, source=MAIN, turn_id=None, widths=WIDTHS
+            )
+        return [row.api_call_id for row in calls.rows], sum(r.cost_usd or 0 for r in models.rows)
+
+    build = planter(enriched_db, tmp_path)
+    calls, dollars = spent(build())
+    assert calls
+    # If a fork had copied the summary, the thread was never charged for it here...
+    _, unsummarized = spent(
+        build(("UPDATE compactions SET replayed = true WHERE session_id = ?", [SUMMARIZED]))
+    )
+    assert dollars - unsummarized == pytest.approx(0.1838, abs=1e-4)
+    # ...and had it copied the calls too, there is nothing left to rank.
+    assert spent(
+        build(
+            ("UPDATE compactions SET replayed = true WHERE session_id = ?", [SUMMARIZED]),
+            ("UPDATE api_calls SET replayed = true WHERE session_id = ?", [SUMMARIZED]),
+        )
+    ) == ([], 0)
 
 
 # --- the totals and the cap ------------------------------------------------------------------

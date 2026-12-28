@@ -449,6 +449,8 @@ class Costliest(NamedTuple):
     total: int
     # What was ranked, in the plural the heading prints.
     noun: str
+    # What the node spent that none of them holds, or None where they hold all of it.
+    unheld_usd: float | None
 
 
 class Tallied(NamedTuple):
@@ -461,7 +463,7 @@ class Tallied(NamedTuple):
 class Breakdown(NamedTuple):
     """Where a node's spend and calls went: its dearest children, its tools and its models."""
 
-    # None where the node holds no more children than the ranking would show.
+    # None where the log under it says as much already.
     costliest: Costliest | None
     tools: Sequence[Tallied]
     tools_cut: int
