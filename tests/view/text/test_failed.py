@@ -3,7 +3,8 @@
 Every result here is invented text in a shape a harness writes: Claude Code opens a shell
 failure on `Exit code N`, wraps its own refusals in `<tool_use_error>`, and Pi closes a shell
 failure on `Command exited with code N`. All three were read off results in the canonical store
-on 2026-12-28; no recorded result is long enough, once redacted, to hold one.
+on 2026-12-28; no recorded result is long enough, once redacted, to hold one. Codex's is the
+result `tests/fixtures/harnesses/codex/compacted` recorded.
 """
 
 import pytest
@@ -33,6 +34,12 @@ def read(result: str, chars: int = CHARS) -> Said:
             id="and the same where the status closes the result",
         ),
         pytest.param(
+            "Script failed\nWall time 0.0 seconds\nOutput:\n\n\nScript error:\n"
+            "apply_patch verification failed: invalid patch",
+            Said(None, ("Script error:", "apply_patch verification failed: invalid patch")),
+            id="a shell that gave no number still says what it printed last",
+        ),
+        pytest.param(
             "<tool_use_error>File has not been read yet.</tool_use_error>",
             Said(None, ("File has not been read yet.",)),
             id="a harness refusal loses its wrapper",
@@ -51,6 +58,16 @@ def read(result: str, chars: int = CHARS) -> Said:
             "Exit code 1\n\x1b[31merror\x1b[0m: red",
             Said("exit 1", ("error: red",)),
             id="a terminal's colours are not words",
+        ),
+        pytest.param(
+            "Exit code 1\n\x1b]0;make: building\x07error: red\x1b]2;done\x1b\\\nlast",
+            Said("exit 1", ("error: red", "last")),
+            id="nor is the title it gave its window",
+        ),
+        pytest.param(
+            "Exit code 1\nfetching\r\n1%\r50%\rstalled at 50%\r\n",
+            Said("exit 1", ("fetching", "stalled at 50%")),
+            id="a line written over is what it said last",
         ),
         pytest.param("Exit code 1", Said("exit 1", ()), id="a status and nothing printed"),
         pytest.param("", Said(None, ()), id="an empty result"),

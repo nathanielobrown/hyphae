@@ -288,6 +288,22 @@ def test_the_breakdown_is_capped_and_links_only_a_name_it_holds_whole(
     assert f"<h1>Failed {shown} calls</h1>" in typed.text
 
 
+def test_two_tools_whose_names_start_alike_are_counted_apart(
+    plant: Planter, store: duckdb.DuckDBPyConnection
+) -> None:
+    """An MCP server's tools can share more of a name than a page prints, and stay as many tools."""
+    ((tools,),) = store.execute(
+        "SELECT count(DISTINCT name) FROM live_tool_calls WHERE session_id = ?", [FORK_ORIGIN]
+    ).fetchall()
+    assert tools > 1
+    head = "mcp__orchard__" + "weigh" * 30
+    renamed = "UPDATE tool_calls SET name = ? || name WHERE session_id = ?"
+    with TestClient(build_app(plant(ALL_FAILED, (renamed, [head, FORK_ORIGIN])))) as planted:
+        page = planted.get(f"/session/{FORK_ORIGIN}/errors").text
+    shown = head[: bounds.ERRORS_WIDTHS.nav_chars] + "…"
+    assert values(page, "data-tool") == ["All", *[shown] * tools]
+
+
 def test_the_page_opens_on_the_sessions_title_and_how_much_of_it_failed(
     failures: TestClient,
 ) -> None:
