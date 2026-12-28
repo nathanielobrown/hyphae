@@ -27,6 +27,7 @@ WITH RECURSIVE calls AS (
         c.turn_id,
         c."index",
         c.synthetic,
+        c.requests,
         cut(c.model, $model_chars) AS model_name,
         context_window(c.model) AS window_tokens,
         context_fill(c) AS fill,
@@ -77,7 +78,7 @@ WITH RECURSIVE calls AS (
         max_by(s.input_tokens + s.cache_creation_tokens, s."index") AS new_input_tokens,
         max_by(s.output_tokens, s."index") AS output_tokens
     FROM calls s
-    WHERE NOT s.synthetic
+    WHERE fills_window(s)
 ), ends AS (
     -- Where every turn of this thread left the window, so a turn can be measured against the
     -- one before it. Un-clamped, unlike the NavTree's: a compaction inside a turn leaves the
@@ -90,7 +91,7 @@ WITH RECURSIVE calls AS (
     LEFT JOIN (
         SELECT c.turn_id, max_by(context_fill(c), c."index") AS fill
         FROM live_api_calls c
-        WHERE c.session_id = $session_id AND c.source = $source AND NOT c.synthetic
+        WHERE c.session_id = $session_id AND c.source = $source AND fills_window(c)
         GROUP BY c.turn_id
     ) e ON e.turn_id = t.id
     WHERE t.session_id = $session_id AND t.source = $source AND $kind = 'turn'
@@ -107,7 +108,10 @@ WITH RECURSIVE calls AS (
         sum(s.cache_read_tokens) AS cache_read_tokens,
         sum(s.cache_creation_tokens) AS cache_creation_tokens,
         sum(coalesce(s.cache_5m_tokens, s.cache_creation_tokens)) AS cache_5m_tokens,
-        sum(coalesce(s.cache_1h_tokens, 0)) AS cache_1h_tokens
+        sum(coalesce(s.cache_1h_tokens, 0)) AS cache_1h_tokens,
+        -- What those requests were stored at, which the four charges are shares of: a price can
+        -- turn on the length of one prompt, and the sum above no longer knows it.
+        sum(s.cost_usd) AS cost_usd
     FROM requests s
     GROUP BY s.model_name
 ), runs AS (

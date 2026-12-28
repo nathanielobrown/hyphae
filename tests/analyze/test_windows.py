@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from hyphae.extract.claude_code import ClaudeCodeExtractor, ClaudeCodeSource
-from hyphae.extract.layout import SessionFiles
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor, ClaudeCodeSource
+from hyphae.extract.claude_code.layout import SessionFiles
 from hyphae.store.trace_store import StoreExporter
 from tests.analyze.conftest import (
     AS_OF_MID,

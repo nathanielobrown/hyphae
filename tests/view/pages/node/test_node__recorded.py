@@ -22,7 +22,7 @@ from tests.conftest import (
     build_store,
     fixture_transcripts,
 )
-from tests.extract.test_claude_code__compactions import BILLED
+from tests.extract.claude_code.test_extractor__compactions import BILLED
 from tests.fragments import FRAGMENTS, INTERRUPTED
 from tests.view.conftest import badges, fields, money, one, planter
 from tests.view.pages.node.test_numbers import popover

@@ -11,7 +11,8 @@ from dataclasses import replace
 import pytest
 
 from hyphae.export.otlp import SpanKey, TimelessRunError, UnparentedCallError, session_spans
-from hyphae.extract.claude_code import ClaudeCodeExtractor
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
+from hyphae.models.harness import Harness
 from hyphae.models.trace import SessionTrace
 from tests.conftest import (
     BYREF_FORK,
@@ -32,7 +33,7 @@ from tests.conftest import (
     TraceFactory,
 )
 from tests.export.conftest import any_value, attributes, digest, nanos, one
-from tests.extract.test_claude_code__compactions import BILLED
+from tests.extract.claude_code.test_extractor__compactions import BILLED
 from tests.fragments import INTERRUPTED, fragment
 
 # `spine/`'s `Agent` call that spawned `SPINE_RUN`, and the model call that issued it.
@@ -389,10 +390,30 @@ def test_a_main_thread_compaction_is_a_span_under_the_root(fixture_trace: TraceF
         assert span.name == "claude_code.compaction"
         assert span.parent_span_id == digest(COMPACTED, SpanKey.session, "", COMPACTED)
         assert span.start_time_unix_nano == nanos(compaction.timestamp)
+        assert compaction.duration_ms is not None
         width = span.end_time_unix_nano - span.start_time_unix_nano
         assert width == compaction.duration_ms * 1_000_000
         assert attributes(span)["claude_code.compaction.trigger"] == compaction.trigger
         assert attributes(span)["claude_code.compaction.pre_tokens"] == compaction.pre_tokens
+
+
+def test_a_compaction_nobody_timed_takes_no_time(fixture_trace: TraceFactory) -> None:
+    """Pi, Codex and Grok time no summary, so its span is the shortest there is."""
+    trace = fixture_trace("model_calls", BILLED)
+    [timed] = trace.compactions
+    untimed = replace(trace, compactions=[replace(timed, duration_ms=None)])
+    span = one(session_spans(untimed), digest(BILLED, SpanKey.compaction, timed.source, timed.id))
+    assert span.start_time_unix_nano == nanos(timed.timestamp)
+    assert span.end_time_unix_nano - span.start_time_unix_nano == 1_000_000
+
+
+@pytest.mark.parametrize("harness", Harness)
+def test_the_root_names_the_harness(fixture_trace: TraceFactory, harness: Harness) -> None:
+    """A backend can tell the harnesses apart, since every span's own name is the same."""
+    trace = fixture_trace("model_calls", BILLED)
+    trace = replace(trace, session=replace(trace.session, harness=harness))
+    root = one(session_spans(trace), digest(BILLED, SpanKey.session, "", BILLED))
+    assert attributes(root)["hyphae.harness"] == harness
 
 
 def test_a_summarys_price_rides_its_own_span(fixture_trace: TraceFactory) -> None:

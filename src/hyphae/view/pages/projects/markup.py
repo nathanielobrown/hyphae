@@ -31,6 +31,7 @@ def projects_page(*, page: ProjectsPage, dev: bool) -> Html:
                             htpy.tr[
                                 [
                                     htpy.th(scope="col")["Project"],
+                                    htpy.th(scope="col")["Harness"],
                                     # Set the way the cells under them are: a count is read
                                     # down its column.
                                     htpy.th(".number", scope="col")[f"{page.recent_days}d"],
@@ -62,6 +63,7 @@ def _project(*, row: ProjectRow) -> Html:
     return htpy.tr(data_project=row.project_dir or "")[
         [
             htpy.td(".path")[_project_name(row=row)],
+            htpy.td(data_field="harnesses")[", ".join(harness.label for harness in row.harnesses)],
             _window(
                 sessions_field="recent_sessions",
                 sessions=row.recent_sessions,

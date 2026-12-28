@@ -52,7 +52,7 @@ def rewound(uuid: str) -> Statement:
     """`uuid`'s record is also written at line 0, before every line its thread recorded.
 
     Invented: no fixture holds a rewound message, and a rewind rewrites a record under the
-    uuid it already used (`extract/transcript.py:resolve_duplicates`), so the uuid sits on two
+    uuid it already used (`claude_code/transcript.py:resolve_duplicates`), so the uuid sits on two
     lines and the extractor read the last.
     """
     return (

@@ -11,8 +11,7 @@ from pathlib import Path
 import pytest
 
 from hyphae import cli
-from hyphae.extract import claude_code
-from hyphae.extract.claude_code import ClaudeCodeExtractor, ClaudeCodeSource
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor, ClaudeCodeSource
 from hyphae.models.trace import SessionTrace
 from hyphae.pipeline import Exporter, ExtractionError, Failure, RefreshResult, refresh
 from hyphae.projects import encode_project_path
@@ -56,7 +55,7 @@ class Corpus:
         return destination
 
     def extractor(self, **tags: str) -> ClaudeCodeExtractor:
-        return ClaudeCodeExtractor(projects_root=self.root, tags=tags)
+        return ClaudeCodeExtractor(root=self.root, tags=tags)
 
 
 class CountingExtractor:
@@ -344,7 +343,7 @@ def test_a_session_directory_the_extractor_cannot_read_costs_only_that_session(
     It used to end the pass, so one file Claude Code had added stopped every project.
     """
     # If one session holds half of an agent run — the shape
-    # `tests/extract/test_claude_code__archive.py` plants — beside one that is whole...
+    # `tests/extract/claude_code/test_extractor__archive.py` plants — beside one that is whole...
     corpus.add("spine", SPINE)
     corpus.add("model_only", MODEL_ONLY)
     (corpus.session_dir / SPINE / "subagents" / "agent-orphan.meta.json").write_text("{}")
@@ -431,7 +430,7 @@ def test_a_bumped_extractor_version_re_extracts_everything(
     before = exporter.fingerprints()
 
     # If the extractor's version changes with the files untouched...
-    monkeypatch.setattr(claude_code, "EXTRACTOR_VERSION", "99")
+    monkeypatch.setattr(ClaudeCodeExtractor, "version", "99")
     result = refresh(extractor.sessions(corpus.project), extractor=extractor, exporter=exporter)
 
     # ...then every session is parsed again and every fingerprint moves.
@@ -502,8 +501,8 @@ def test_the_cli_extract_command_writes_the_same_store(corpus: Corpus, tmp_path:
         str(corpus.project),
         "--db",
         str(through_cli),
-        "--projects-root",
-        str(corpus.root),
+        "--root",
+        f"claude_code={corpus.root}",
     )
 
     # ...then it leaves the same rows behind.
@@ -530,8 +529,8 @@ def test_an_extract_waits_out_a_holder_and_then_writes(corpus: Corpus, tmp_path:
             str(corpus.project),
             "--db",
             str(db),
-            "--projects-root",
-            str(corpus.root),
+            "--root",
+            f"claude_code={corpus.root}",
         )
         waited = time.monotonic() - started
 
@@ -562,8 +561,8 @@ def test_an_extract_gives_up_on_a_squatter_and_names_it(
             str(corpus.project),
             "--db",
             str(db),
-            "--projects-root",
-            str(corpus.root),
+            "--root",
+            f"claude_code={corpus.root}",
         )
 
     # ...then it says which store, and which process to go and look at.
@@ -591,5 +590,5 @@ def test_a_typed_project_path_discovers_the_same_sources_as_its_directory(corpus
     extractor = corpus.extractor()
 
     # The two lists agree whole, fingerprints included.
-    assert extractor.sessions(corpus.project) == extractor.sessions_in(corpus.session_dir)
-    assert [source.id for source in extractor.sessions_in(corpus.session_dir)] == [SPINE]
+    assert extractor.sessions(corpus.project) == extractor.sessions_in(corpus.session_dir.name)
+    assert [source.id for source in extractor.sessions_in(corpus.session_dir.name)] == [SPINE]

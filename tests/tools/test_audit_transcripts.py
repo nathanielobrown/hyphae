@@ -11,8 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from hyphae.extract.claude_code import ClaudeCodeExtractor
-from hyphae.extract.layout import SessionFiles
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
+from hyphae.extract.claude_code.layout import SessionFiles
+from hyphae.extract.harnesses import EXTRACTORS
 from hyphae.models.trace import SessionTrace
 from tests.conftest import (
     COMPACTED,
@@ -28,6 +29,7 @@ from tests.conftest import (
 )
 from tests.fragments import IMAGES, INTERRUPTED, fragment
 from tools import audit_transcripts
+from tools.losses import claude_code
 
 # How a case takes one kind of row out of a trace.
 Drop = Callable[[SessionTrace], SessionTrace]
@@ -40,7 +42,7 @@ def lost(directory: str, trace: SessionTrace) -> list[str]:
     files = SessionFiles(
         id=trace.session.id, transcript=FIXTURES / directory / f"{trace.session.id}.jsonl"
     )
-    return audit_transcripts.losses(files, trace)
+    return claude_code.losses(files, trace)
 
 
 def test_recorded_sessions_audit_clean(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -50,10 +52,15 @@ def test_recorded_sessions_audit_clean(tmp_path: Path, capsys: pytest.CaptureFix
     shutil.copytree(FIXTURES, root, ignore=shutil.ignore_patterns("invented"))
     recorded = len(list(root.glob("*/*.jsonl")))
     # ...then the audit reads every one of them and has nothing to report.
-    assert audit_transcripts.main(["--projects-root", str(root)]) == 0
+    assert audit_transcripts.main(["--root", f"claude_code={root}"]) == 0
     assert capsys.readouterr().out == (
-        f"{recorded} session(s) read, 0 refused, 0 loss(es), no drift\n"
+        f"Claude Code\n{recorded} session(s) read, 0 refused, 0 loss(es), no drift\n"
     )
+
+
+def test_every_harness_we_extract_is_compared_with_its_raw_files() -> None:
+    # A harness registered without a comparer would crash the audit on its first session.
+    assert audit_transcripts.LOSSES.keys() == EXTRACTORS.keys()
 
 
 def test_a_shape_nobody_described_fails_the_audit_without_quoting_it(
@@ -63,7 +70,7 @@ def test_a_shape_nobody_described_fails_the_audit_without_quoting_it(
     repeats what a transcript said."""
     # If the root holds the invented transcripts, some undescribed and some unreadable...
     shutil.copytree(FIXTURES / "invented", tmp_path / "projects" / "invented")
-    assert audit_transcripts.main(["--projects-root", str(tmp_path / "projects")]) == 1
+    assert audit_transcripts.main(["--root", f"claude_code={tmp_path / 'projects'}"]) == 1
     # ...then the report has a section for each...
     report = capsys.readouterr().out
     assert "Refused sessions:" in report
@@ -208,8 +215,8 @@ def test_what_a_field_of_its_own_would_say_is_a_loss_too(
     """A row can be there and still have lost what the record beside it said."""
     source = fragment(directory, session_id)
     trace = ClaudeCodeExtractor().extract(source)
-    assert audit_transcripts.losses(source.files, trace) == []
-    lines = audit_transcripts.losses(source.files, drop(trace))
+    assert claude_code.losses(source.files, trace) == []
+    lines = claude_code.losses(source.files, drop(trace))
     assert any(found in line for line in lines), lines
 
 
@@ -217,8 +224,8 @@ def test_a_stop_stored_as_a_prompt_is_a_finding() -> None:
     """The record of a person's stop is shaped like a prompt, and reads as one they typed."""
     source = fragment("interrupted", INTERRUPTED)
     trace = ClaudeCodeExtractor().extract(source)
-    [stop] = [row.uuid for row in trace.raw_records if audit_transcripts.STOPPED in row.raw]
+    [stop] = [row.uuid for row in trace.raw_records if claude_code.STOPPED in row.raw]
     assert stop is not None
     turns = [*trace.turns, replace(trace.turns[0], id=stop)]
-    (finding,) = audit_transcripts.losses(source.files, replace(trace, turns=turns))
+    (finding,) = claude_code.losses(source.files, replace(trace, turns=turns))
     assert finding.startswith(f"{MAIN}: 1 interrupt(s) read as a prompt")

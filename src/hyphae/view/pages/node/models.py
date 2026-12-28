@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from hyphae.models.harness import Harness
 from hyphae.models.trace import Sender
 from hyphae.view.citation import Cited
 from hyphae.view.detail import Detail
@@ -37,6 +38,7 @@ class SessionFacts(NamedTuple):
     """
 
     session_id: str
+    harness: Harness
     git_branch: str | None
     version: str | None
     entrypoint: str | None
@@ -56,7 +58,7 @@ class SessionFacts(NamedTuple):
     compactions: int
     cost_usd: float | None
     unpriced_api_calls: int
-    # Claude Code's own total, which a reader checks ours against.
+    # The harness's own total, which a reader checks ours against.
     reported_cost_usd: float | None
     output_tokens: int
     # The one list among the facts, and the pull requests the session's commands touched. Each
@@ -390,6 +392,8 @@ class Trail(NamedTuple):
     """
 
     list_url: str
+    # Which coding agent recorded the session, said on every node's page and not its own alone.
+    harness: Harness
     project_dir: str | None
     project_url: str | None
 

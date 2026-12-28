@@ -132,7 +132,7 @@ def node_numbers(read: NodeNumbers) -> Numbers:
         cost_usd=read.cost_usd,
         subtree_usd=read.subtree_usd,
         session_usd=read.session_usd,
-        spent=tuple((group["model"], _usage(group)) for group in read.spent),
+        spent=tuple((group["model"], _usage(group), group["cost_usd"]) for group in read.spent),
     )
 
 

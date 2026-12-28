@@ -1,0 +1,957 @@
+{
+  "id": "729a888f-dbb9-4fb1-acf1-9244b2117c7f",
+  "headless": false,
+  "items": {
+    "agentHost:checkpoints:000000000000:425d587d4dee140138dd4af61343049ef053e46bf7619fd45f9eefe7482b35fd": {
+      "v": 1,
+      "path": "/work/demo/file6.py",
+      "createdDirectories": 1,
+      "origin": "daemon"
+    },
+    "agentHost:fileCheckpointsFromFirstTurn": {
+      "v": 1
+    },
+    "agentHost:listingProjection": {
+      "title": "Retry the upload",
+      "updatedAtMs": 1798218947243
+    },
+    "agentHost:owningClientInstanceId": "grok-tui",
+    "agentHost:sessionManifest": {
+      "sessionId": "729a888f-dbb9-4fb1-acf1-9244b2117c7f",
+      "origin": "host-native",
+      "createdAtMs": 1798215886883,
+      "migratedBlobCount": 0,
+      "manifestVersion": 1,
+      "latestRootBlobIdHex": {
+        "$ref": "state"
+      }
+    },
+    "agentHost:turnModel": {
+      "modelId": "gemini-4-neon",
+      "parameters": [
+        {
+          "id": "context",
+          "value": "300k"
+        },
+        {
+          "id": "reasoning_effort",
+          "value": "high"
+        }
+      ]
+    }
+  },
+  "blobs": {
+    "state": {
+      "pb": {
+        "1": [
+          {
+            "$ref": "message-5"
+          },
+          {
+            "$ref": "message-6"
+          },
+          {
+            "$ref": "message-1"
+          },
+          {
+            "$ref": "message-7"
+          },
+          {
+            "$ref": "message-8"
+          },
+          {
+            "$ref": "message-9"
+          },
+          {
+            "$ref": "message-10"
+          },
+          {
+            "$ref": "message-11"
+          },
+          {
+            "$ref": "message-12"
+          },
+          {
+            "$ref": "message-13"
+          },
+          {
+            "$ref": "message-14"
+          },
+          {
+            "$ref": "message-15"
+          },
+          {
+            "$ref": "message-16"
+          }
+        ],
+        "5": {
+          "1": 36328,
+          "2": 300000,
+          "3": {
+            "1": 36328,
+            "2": 300000,
+            "3": [
+              {
+                "1": "system_prompt",
+                "2": "System prompt",
+                "3": 1710,
+                "4": 6390
+              },
+              {
+                "1": "tools",
+                "2": "Tool definitions",
+                "3": 6456,
+                "4": 24133
+              }
+            ]
+          }
+        },
+        "8": [
+          {
+            "$ref": "turn-1"
+          },
+          {
+            "$ref": "turn-2"
+          }
+        ],
+        "9": "file:///work/demo",
+        "10": 1,
+        "13": [
+          {
+            "$ref": "compaction-1"
+          }
+        ],
+        "15": [
+          {
+            "1": "/work/demo/file3.py",
+            "2": {
+              "1": {
+                "$ref": "file-before"
+              }
+            }
+          }
+        ],
+        "18": [
+          "/work/demo/file4.py",
+          "/work/demo/file5.py"
+        ],
+        "21": {
+          "1": "/work/demo",
+          "2": "main"
+        },
+        "22": "ide",
+        "26": 1798215887723,
+        "27": "Etc/UTC",
+        "37": 4,
+        "38": [
+          "e2bb404c-3953-4c3d-9dbd-b2a8e47cd658",
+          "c56f12cb-8ad4-4f91-b719-520a0a14b1d8"
+        ],
+        "39": 0,
+        "46": 1,
+        "52": {
+          "1": "c9089737-e5f0-4611-b115-df8c5f856030",
+          "2": 2,
+          "3": 1798218887793,
+          "4": 1798218947163,
+          "5": 1,
+          "1000": 1798218887793432,
+          "1001": 1798218947163233
+        }
+      }
+    },
+    "earlier-state": {
+      "pb": {
+        "22": "ide"
+      }
+    },
+    "turn-1-prompt": {
+      "pb": {
+        "1": "Add a retry to the upload script.",
+        "2": "e2bb404c-3953-4c3d-9dbd-b2a8e47cd658",
+        "3": {},
+        "4": 1,
+        "10": {
+          "$ref": "earlier-state"
+        },
+        "25": 1798218336128,
+        "26": 1798218336128,
+        "1003": 1798218336128644,
+        "1004": 1798218336128644
+      }
+    },
+    "turn-1-step-1": {
+      "pb": {
+        "2": {
+          "8": {
+            "$base64": "cmVkYWN0ZWQ="
+          },
+          "57": "2_tool_095da51e-cc8e-410f-8f21-efbaa73bd",
+          "59": 1798218761400,
+          "60": 1798218761440,
+          "1005": 1798218761400629,
+          "1006": 1798218761440871
+        }
+      }
+    },
+    "turn-1-step-2": {
+      "pb": {
+        "2": {
+          "1": {
+            "$base64": "cmVkYWN0ZWQ="
+          },
+          "57": "4_tool_095da51e-cc8e-410f-8f21-efbaa73bd",
+          "59": 1798218762104,
+          "60": 1798218766356,
+          "1005": 1798218762104258,
+          "1006": 1798218766356932
+        }
+      }
+    },
+    "turn-1-step-3": {
+      "pb": {
+        "2": {
+          "1": {
+            "$base64": "cmVkYWN0ZWQ="
+          },
+          "57": "0_tool_f509aa45-6957-45c3-9303-6d2ff3826",
+          "59": 1798218796696,
+          "60": 1798218796840,
+          "1005": 1798218796696434,
+          "1006": 1798218796840977
+        }
+      }
+    },
+    "turn-1-step-4": {
+      "pb": {
+        "1": {
+          "1": "The script now tries three times.",
+          "2": 1798218800048,
+          "3": 1798218810482,
+          "1000": 1798218800048160,
+          "1001": 1798218810482702
+        }
+      }
+    },
+    "turn-1": {
+      "pb": {
+        "1": {
+          "1": {
+            "$ref": "turn-1-prompt"
+          },
+          "2": [
+            {
+              "$ref": "turn-1-step-1"
+            },
+            {
+              "$ref": "turn-1-step-2"
+            },
+            {
+              "$ref": "turn-1-step-3"
+            },
+            {
+              "$ref": "turn-1-step-4"
+            }
+          ],
+          "3": "faa2ede2-75e7-454b-aeb3-fde2e8f07a88",
+          "5": 15,
+          "9": [
+            "Delete",
+            "Task"
+          ],
+          "10": "e2bb404c-3953-4c3d-9dbd-b2a8e47cd658",
+          "17": {
+            "1": "faa2ede2-75e7-454b-aeb3-fde2e8f07a88",
+            "2": 2,
+            "3": 1798218335728,
+            "4": 1798218810680,
+            "5": 1,
+            "1000": 1798218335728999,
+            "1001": 1798218810680996
+          },
+          "1000": {
+            "1": "prompt:1798218335428-3a2420d912614208af2f46dcbf2ccd6c",
+            "2": "gemini-4-neon",
+            "3": {
+              "1": 5840848,
+              "2": 26249,
+              "3": 5726188,
+              "4": 0,
+              "5": 7021,
+              "6": 1798218810685
+            },
+            "4": 475059,
+            "5": {
+              "1": "faa2ede2-75e7-454b-aeb3-fde2e8f07a88",
+              "2": 1,
+              "9": 1798218810749
+            },
+            "6": [
+              {
+                "1": "context",
+                "2": "300k"
+              },
+              {
+                "1": "reasoning_effort",
+                "2": "high"
+              }
+            ]
+          },
+          "1001": {
+            "$packed": [
+              2
+            ]
+          }
+        }
+      }
+    },
+    "turn-2-prompt": {
+      "pb": {
+        "1": "Stop, wrong file.",
+        "2": "c56f12cb-8ad4-4f91-b719-520a0a14b1d8",
+        "3": {},
+        "4": 1,
+        "10": {
+          "$ref": "earlier-state"
+        },
+        "25": 1798218888292,
+        "26": 1798218888292,
+        "1003": 1798218888292649,
+        "1004": 1798218888292649
+      }
+    },
+    "turn-2-step-1": {
+      "pb": {
+        "2": {
+          "8": {
+            "$base64": "cmVkYWN0ZWQ="
+          },
+          "57": "0_tool_b9a2f6bd-6e04-440d-9f9f-2def4285d",
+          "59": 1798218892988,
+          "60": 1798218893059,
+          "1005": 1798218892988274,
+          "1006": 1798218893059466
+        }
+      }
+    },
+    "turn-2-step-2": {
+      "pb": {
+        "2": {
+          "1": {
+            "$base64": "cmVkYWN0ZWQ="
+          },
+          "57": "0_tool_a26427d1-7d53-4326-bfba-1bf42b1f3",
+          "59": 1798218903628,
+          "60": 1798218903765,
+          "1005": 1798218903628483,
+          "1006": 1798218903765561
+        }
+      }
+    },
+    "turn-2-step-3": {
+      "pb": {
+        "1": {
+          "1": "I will read the script first.",
+          "2": 1798218946449,
+          "3": 1798218947009,
+          "1000": 1798218946449968,
+          "1001": 1798218947009578
+        }
+      }
+    },
+    "turn-2": {
+      "pb": {
+        "1": {
+          "1": {
+            "$ref": "turn-2-prompt"
+          },
+          "2": [
+            {
+              "$ref": "turn-2-step-1"
+            },
+            {
+              "$ref": "turn-2-step-2"
+            },
+            {
+              "$ref": "turn-2-step-3"
+            }
+          ],
+          "3": "c9089737-e5f0-4611-b115-df8c5f856030",
+          "5": 15,
+          "9": [
+            "Delete",
+            "Task"
+          ],
+          "10": "c56f12cb-8ad4-4f91-b719-520a0a14b1d8",
+          "17": {
+            "1": "c9089737-e5f0-4611-b115-df8c5f856030",
+            "2": 2,
+            "3": 1798218887793,
+            "4": 1798218947163,
+            "5": 1,
+            "1000": 1798218887793432,
+            "1001": 1798218947163233
+          },
+          "1000": {
+            "1": "prompt:1798218887389-c23e68d09984444daa6feefeb2ef7544",
+            "2": "gemini-4-neon",
+            "3": {
+              "1": 293935,
+              "2": 3570,
+              "3": 244991,
+              "4": 0,
+              "5": 2623,
+              "6": 1798218947173
+            },
+            "4": 59467,
+            "5": {
+              "1": "c9089737-e5f0-4611-b115-df8c5f856030",
+              "2": 1,
+              "9": 1798218947233
+            },
+            "6": [
+              {
+                "1": "context",
+                "2": "300k"
+              },
+              {
+                "1": "reasoning_effort",
+                "2": "high"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "message-1": {
+      "json": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Add a retry to the upload script."
+          }
+        ],
+        "providerOptions": {
+          "cursor": {
+            "requestId": "faa2ede2-75e7-454b-aeb3-fde2e8f07a88"
+          }
+        }
+      }
+    },
+    "message-2": {
+      "json": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool-call",
+            "toolCallId": "2_tool_095da51e-cc8e-410f-8f21-efbaa73bd",
+            "toolName": "Read",
+            "args": {
+              "path": "/work/demo/file1.py"
+            }
+          },
+          {
+            "type": "tool-call",
+            "toolCallId": "4_tool_095da51e-cc8e-410f-8f21-efbaa73bd",
+            "toolName": "Shell",
+            "args": {
+              "block_until_ms": 120000,
+              "command": "python -m pytest",
+              "description": "Run the tests"
+            }
+          }
+        ],
+        "id": "1"
+      }
+    },
+    "message-3": {
+      "json": {
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "toolCallId": "2_tool_095da51e-cc8e-410f-8f21-efbaa73bd",
+            "toolName": "Read",
+            "result": "3 passed",
+            "experimental_content": [
+              {
+                "type": "text",
+                "text": "3 passed"
+              }
+            ]
+          }
+        ],
+        "id": "2_tool_095da51e-cc8e-410f-8f21-efbaa73bd",
+        "providerOptions": {
+          "cursor": {
+            "highLevelToolCallResult": {
+              "output": {
+                "success": {
+                  "content": "alpha",
+                  "totalLines": 36,
+                  "fileSize": 3379,
+                  "path": "/work/demo/file1.py",
+                  "readRange": {
+                    "startLine": 1,
+                    "endLine": 36
+                  }
+                }
+              },
+              "isError": false
+            }
+          }
+        }
+      }
+    },
+    "message-4": {
+      "json": {
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "toolCallId": "4_tool_095da51e-cc8e-410f-8f21-efbaa73bd",
+            "toolName": "Shell",
+            "result": "src/upload.py",
+            "experimental_content": [
+              {
+                "type": "text",
+                "text": "src/upload.py"
+              }
+            ]
+          }
+        ],
+        "id": "4_tool_095da51e-cc8e-410f-8f21-efbaa73bd",
+        "providerOptions": {
+          "cursor": {
+            "highLevelToolCallResult": {
+              "outputDigest": {
+                "success": {
+                  "command": "python -m pytest",
+                  "executionTime": 4215,
+                  "localExecutionTimeMs": 4210,
+                  "outputTruncated": false,
+                  "outputTotalBytes": "6334"
+                },
+                "sandboxPolicy": {
+                  "type": "TYPE_INSECURE_NONE"
+                },
+                "isBackground": false,
+                "terminalsFolder": "/home/ada/.grok/agent-host/projects/work-demo/terminals",
+                "description": "Run the tests"
+              },
+              "isError": false
+            }
+          }
+        }
+      }
+    },
+    "message-5": {
+      "json": {
+        "role": "system",
+        "content": "You are a coding agent.",
+        "providerOptions": {
+          "cursor": {
+            "systemPromptFingerprint": {
+              "content": "print",
+              "mode": "1",
+              "model": "gemini-4-neon",
+              "agentType": "ide",
+              "toolNames": "print",
+              "mcp": "print",
+              "rules": "print",
+              "featureFlags": "print",
+              "promptOptions": "false|false",
+              "toolTags": {
+                "ACK_NOTIFICATION": "1:tag",
+                "ASK_QUESTION": "1:tag"
+              }
+            }
+          }
+        }
+      }
+    },
+    "message-6": {
+      "json": {
+        "role": "user",
+        "content": "What Grok tells the model about the workspace.",
+        "providerOptions": {
+          "cursor": {
+            "requestContextCompleteness": {
+              "rules": true,
+              "env": true,
+              "repositoryInfo": true,
+              "customSubagents": true,
+              "agentSkills": true,
+              "gitRepos": true,
+              "gitStatus": true,
+              "mcp": true,
+              "mcpFileSystem": true
+            },
+            "userInfoSummarizationEpoch": 1,
+            "userInfoUserRulesFingerprint": "print",
+            "userInfoRenderedWorkspaceFolders": [
+              "print"
+            ],
+            "omitCloudWorkerProcedure": false,
+            "useProjectCoordinatorPrompting": false,
+            "userInfoPublishedCursorTools": [
+              {
+                "name": "AwaitShell",
+                "namespace": "cursor"
+              },
+              {
+                "name": "Delete",
+                "namespace": "cursor"
+              }
+            ],
+            "userInfoCursorCatalogSpan": {
+              "start": 44094,
+              "end": 52481
+            },
+            "userInfoSubagentTypes": "print"
+          }
+        }
+      }
+    },
+    "message-7": {
+      "json": {
+        "role": "user",
+        "content": "A summary of the work so far.",
+        "providerOptions": {
+          "cursor": {
+            "isSummary": true
+          }
+        }
+      }
+    },
+    "message-8": {
+      "json": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool-call",
+            "toolCallId": "0_tool_f509aa45-6957-45c3-9303-6d2ff3826",
+            "toolName": "Shell",
+            "args": {
+              "command": "ls src",
+              "description": "List the sources"
+            },
+            "providerOptions": {
+              "cursor": {
+                "geminiThoughtSignature": "c2lnbmVk",
+                "geminiThoughtSignatureModelName": "gemini-4-neon-high"
+              }
+            }
+          }
+        ],
+        "id": "1"
+      }
+    },
+    "message-9": {
+      "json": {
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "toolCallId": "0_tool_f509aa45-6957-45c3-9303-6d2ff3826",
+            "toolName": "Shell",
+            "result": "uploaded 1 file",
+            "experimental_content": [
+              {
+                "type": "text",
+                "text": "uploaded 1 file"
+              }
+            ]
+          }
+        ],
+        "id": "0_tool_f509aa45-6957-45c3-9303-6d2ff3826",
+        "providerOptions": {
+          "cursor": {
+            "highLevelToolCallResult": {
+              "outputDigest": {
+                "success": {
+                  "command": "ls src",
+                  "executionTime": 94,
+                  "localExecutionTimeMs": 89,
+                  "outputTruncated": false,
+                  "outputTotalBytes": "591"
+                },
+                "sandboxPolicy": {
+                  "type": "TYPE_INSECURE_NONE"
+                },
+                "isBackground": false,
+                "terminalsFolder": "/home/ada/.grok/agent-host/projects/work-demo/terminals",
+                "description": "List the sources"
+              },
+              "isError": false
+            }
+          }
+        }
+      }
+    },
+    "message-10": {
+      "json": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "Look at the script before changing it.",
+            "providerOptions": {
+              "cursor": {
+                "modelName": "gemini-4-neon-high"
+              }
+            }
+          },
+          {
+            "type": "text",
+            "text": "The script now tries three times."
+          }
+        ],
+        "id": "1"
+      }
+    },
+    "message-11": {
+      "json": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Stop, wrong file."
+          }
+        ],
+        "providerOptions": {
+          "cursor": {
+            "requestId": "c9089737-e5f0-4611-b115-df8c5f856030"
+          }
+        }
+      }
+    },
+    "message-12": {
+      "json": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool-call",
+            "toolCallId": "0_tool_b9a2f6bd-6e04-440d-9f9f-2def4285d",
+            "toolName": "Read",
+            "args": {
+              "path": "/work/demo/file2.py"
+            },
+            "providerOptions": {
+              "cursor": {
+                "geminiThoughtSignature": "c2lnbmVk",
+                "geminiThoughtSignatureModelName": "gemini-4-neon-high"
+              }
+            }
+          }
+        ],
+        "id": "1"
+      }
+    },
+    "message-13": {
+      "json": {
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "toolCallId": "0_tool_b9a2f6bd-6e04-440d-9f9f-2def4285d",
+            "toolName": "Read",
+            "result": "nothing to commit",
+            "experimental_content": [
+              {
+                "type": "text",
+                "text": "nothing to commit"
+              }
+            ]
+          }
+        ],
+        "id": "0_tool_b9a2f6bd-6e04-440d-9f9f-2def4285d",
+        "providerOptions": {
+          "cursor": {
+            "highLevelToolCallResult": {
+              "output": {
+                "success": {
+                  "content": "beta",
+                  "totalLines": 9,
+                  "fileSize": 425,
+                  "path": "/work/demo/file2.py",
+                  "readRange": {
+                    "startLine": 1,
+                    "endLine": 9
+                  }
+                }
+              },
+              "isError": false
+            }
+          }
+        }
+      }
+    },
+    "message-14": {
+      "json": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "The loop needs a limit.",
+            "providerOptions": {
+              "cursor": {
+                "modelName": "gemini-4-neon-high"
+              }
+            }
+          },
+          {
+            "type": "tool-call",
+            "toolCallId": "0_tool_a26427d1-7d53-4326-bfba-1bf42b1f3",
+            "toolName": "Shell",
+            "args": {
+              "command": "python upload.py",
+              "description": "Try the upload"
+            },
+            "providerOptions": {
+              "cursor": {
+                "geminiThoughtSignature": "c2lnbmVk",
+                "geminiThoughtSignatureModelName": "gemini-4-neon-high"
+              }
+            }
+          }
+        ],
+        "id": "1"
+      }
+    },
+    "message-15": {
+      "json": {
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "toolCallId": "0_tool_a26427d1-7d53-4326-bfba-1bf42b1f3",
+            "toolName": "Shell",
+            "result": "the job is running",
+            "experimental_content": [
+              {
+                "type": "text",
+                "text": "the job is running"
+              }
+            ]
+          }
+        ],
+        "id": "0_tool_a26427d1-7d53-4326-bfba-1bf42b1f3",
+        "providerOptions": {
+          "cursor": {
+            "highLevelToolCallResult": {
+              "outputDigest": {
+                "success": {
+                  "command": "python upload.py",
+                  "executionTime": 101,
+                  "localExecutionTimeMs": 94,
+                  "outputTruncated": false,
+                  "outputTotalBytes": "4423"
+                },
+                "sandboxPolicy": {
+                  "type": "TYPE_INSECURE_NONE"
+                },
+                "isBackground": false,
+                "terminalsFolder": "/home/ada/.grok/agent-host/projects/work-demo/terminals",
+                "description": "Try the upload"
+              },
+              "isError": false
+            }
+          }
+        }
+      }
+    },
+    "message-16": {
+      "json": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "",
+            "signature": "c2lnbmVk",
+            "providerOptions": {
+              "cursor": {
+                "modelName": "gemini-4-neon-high"
+              }
+            }
+          },
+          {
+            "type": "text",
+            "text": "I will read the script first."
+          }
+        ],
+        "id": "1"
+      }
+    },
+    "compaction-1": {
+      "pb": {
+        "1": [
+          {
+            "$ref": "message-1"
+          },
+          {
+            "$ref": "message-2"
+          },
+          {
+            "$ref": "message-3"
+          },
+          {
+            "$ref": "message-4"
+          }
+        ],
+        "2": "A summary of the work so far.",
+        "4": {
+          "$ref": "message-7"
+        }
+      }
+    },
+    "file-before": {
+      "text": "# before\n"
+    },
+    "message-replaced": {
+      "json": {
+        "role": "user",
+        "content": "What Grok told the model about the workspace before the summary.",
+        "providerOptions": {
+          "cursor": {
+            "requestContextCompleteness": {
+              "rules": true,
+              "env": true,
+              "repositoryInfo": true,
+              "customSubagents": true,
+              "agentSkills": true,
+              "gitRepos": true,
+              "gitStatus": true,
+              "mcp": true,
+              "mcpFileSystem": true
+            },
+            "userInfoSummarizationEpoch": 0,
+            "userInfoUserRulesFingerprint": "print",
+            "userInfoRenderedWorkspaceFolders": [
+              "print"
+            ],
+            "omitCloudWorkerProcedure": false,
+            "useProjectCoordinatorPrompting": false,
+            "userInfoPublishedCursorTools": [
+              {
+                "name": "AwaitShell",
+                "namespace": "cursor"
+              },
+              {
+                "name": "Delete",
+                "namespace": "cursor"
+              }
+            ],
+            "userInfoCursorCatalogSpan": {
+              "start": 44094,
+              "end": 52481
+            },
+            "userInfoSubagentTypes": "print"
+          }
+        }
+      }
+    }
+  },
+  "events": []
+}

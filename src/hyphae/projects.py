@@ -6,7 +6,7 @@ comparing it against a recorded `cwd`, and every filter that narrows to a projec
 clause here.
 
 Where Claude Code keeps the files a project's sessions were recorded in is
-`extract/layout.py` — the same word, one layer down.
+`extract/claude_code/layout.py` — the same word, one layer down.
 """
 
 import contextlib

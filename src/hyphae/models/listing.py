@@ -13,7 +13,7 @@ from pydantic import with_config
 from pydantic.dataclasses import dataclass
 
 from hyphae.models.citation import Citation
-from hyphae.models.row import ROW
+from hyphae.models.row import ROW, StoredHarness
 
 
 @with_config(ROW)
@@ -51,6 +51,8 @@ class SessionFigures:
     durations and skills. The list row and the header each add what its own surface prints."""
 
     session_id: str
+    # Which coding agent recorded it.
+    harness: StoredHarness
     started_at: dt.datetime | None
     title: str | None
     project_dir: str | None
@@ -119,6 +121,8 @@ class ProjectRollup:
     project_dir: str | None
     # What the list's `?project=` filter matches: the whole path, where `project_dir` is cut.
     project_filter: str | None
+    # The coding agents whose sessions ran there, in name order.
+    harnesses: list[StoredHarness]
     recent_sessions: int
     # NULL when the window holds no session: nothing to sum.
     recent_cost: float | None
@@ -147,7 +151,7 @@ class SessionHeader(SessionFigures):
     continues_session_id: str | None
     continues_via: str | None
     continues_held: bool
-    # Claude Code's own running total when it last wrote one; None where it never did.
+    # The harness's own running total when it last wrote one; None where it never did.
     reported_cost_usd: float | None
     ended_at: dt.datetime | None
     pr_urls: list[str]

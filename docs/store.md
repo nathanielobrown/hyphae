@@ -43,7 +43,9 @@ Queries use views instead of reading the trace tables directly. `refresh_views` 
 
 Sum dollars from `live_spend` or `corpus_spend`, not from the api calls. A compaction's summary is billed like a call and is not one, so those two views hold both, while a count of api calls stays a count of api calls. A compaction belongs to its thread and to no turn of it: what a session or a run cost includes its compactions, and what a turn cost does not.
 
-`sessions.reported_cost_usd` is Claude Code's own total for the session, recorded from CC 2.1.215. Read it beside ours rather than instead of it. It usually runs higher: over the 224 sessions that hold one, it comes to $2,879 against our $2,486 (scanned 2026-12-22). It counts requests no transcript holds, and it counts every output token where many subagent replies recorded only a partial count ([`output_tokens`](schema-api.md)).
+`sessions.harness` says which harness recorded a session, and every other table reaches it by `session_id`. An `api_calls` row is one reply, except where `requests` says it covers more: Grok records usage once per turn, so its row holds the turn's total and says nothing about the context window.
+
+`sessions.reported_cost_usd` is the harness's own total for the session. Claude Code has recorded one from CC 2.1.215. Read it beside ours rather than instead of it. It usually runs higher: over the 224 sessions that hold one, it comes to $2,879 against our $2,486 (scanned 2026-12-22). It counts requests no transcript holds, and it counts every output token where many subagent replies recorded only a partial count ([`output_tokens`](schema-api.md)).
 
 `open_trace_store` in `src/hyphae/store/trace_store.py` is the one way into a store that already exists: the viewer, `hp query`, `hp digest`, `hp show`, `hp enrich` and `hp export-otlp` all open through it. The viewer, `hp query`, `hp digest` and `hp show` translate its refusals into the currency each reports in. All but `hp export-otlp` reach it through `open_store` in `src/hyphae/store/handle.py`, which installs the library's macros and hands back a `Store` — the handle whose repositories a page, `hp query` or a digest reads through, and the one a pass prepares its tables on, since none of them imports `duckdb` or runs SQL of its own ([the layering guide](layering.md)). Every open rebuilds those views, so editing a definition reaches every one of these commands at once rather than at the next extract. A read-only connection cannot replace a stored view, so it builds the same statements as temporary views; those shadow the stored ones for the life of the connection, including inside a stored view that names one. A reader pays about 3 ms for that on a 15 GB store.
 
@@ -53,7 +55,7 @@ Who reads and writes: the trace tables are written by `src/hyphae/store/trace_st
 
 ## Tags record what the extract was for
 
-A tag is a `KEY=VALUE` pair you stamp on an extract: which batch of runs it belongs to, which experiment it answers. It is the one row in the store no transcript holds — Claude Code records nothing about why a session was run — so it comes off the command line and nowhere else:
+A tag is a `KEY=VALUE` pair you stamp on an extract: which batch of runs it belongs to, which experiment it answers. It is the one row in the store no transcript holds — a harness records nothing about why a session was run — so it comes off the command line and nowhere else:
 
 ```
 hp extract ~/repos/mycelia --tag batch_id=b1 --tag experiment=retry-prompt
@@ -75,11 +77,11 @@ DuckDB admits one writer and offers no lock timeout of its own, so every open th
 
 ## An extract reports what it could not read
 
-A session the extractor refuses costs only itself. Each session is one transaction, so the refused one rolls back and every other session of the run still lands; `hp extract` prints each project directory's summary, then names what it could not read, with the reason the extractor gave, and exits nonzero.
+A session the extractor refuses costs only itself. Each session is one transaction, so the refused one rolls back and every other session of the run still lands; `hp extract` prints each project's summary, then names what it could not read, with the reason the extractor gave, and exits nonzero.
 
 **Drift** is the milder case: a record kind, field, tag or file that no model describes. The session is stored with what the extractor could read, every line archived verbatim, and `hp extract` lists what drifted under the summary. The test suite raises on the same shapes instead of listing them. `src/hyphae/extract/drift.py` names every kind of drift; to clear one, declare the shape on its record model ([schema](schema.md)).
 
-`mise run audit-transcripts` runs the same extraction over every session on the machine without writing to the store, and exits nonzero on any drift, refusal or loss. A loss is what the other two cannot see: the audit counts sessions' agent runs, replies, tokens, tool calls, results, compactions and prompts from the raw JSON, without the record models, and names every one the extracted rows lack. It checks what a present row can still have lost, too: a picture in a result, the file an output was offloaded to, a failure under a zero exit, and Claude Code's own cost total. Run it after a Claude Code upgrade.
+`mise run audit-transcripts` runs the same extraction over every session on the machine without writing to the store, and exits nonzero on any drift, refusal or loss. A loss is what the other two cannot see: the audit counts sessions' agent runs, replies, tokens, tool calls, results, compactions and prompts from the raw JSON, without the record models, and names every one the extracted rows lack. For Claude Code it checks what a present row can still have lost, too: a picture in a result, the file an output was offloaded to, a failure under a zero exit, and its own cost total. Each harness has its comparison under `tools/losses/`. Run it after a harness upgrade.
 
 ## The store is the only durable archive
 
@@ -91,7 +93,7 @@ Once Claude Code deletes those files, the store holds the only copy. Deleting it
 
 ## Choose the right path for each version change
 
-Each session fingerprint includes `EXTRACTOR_VERSION` from `src/hyphae/extract/claude_code.py`. Raising that version makes the next refresh re-extract every session whose files remain on disk. Extraction updates the existing store, so you don't need to delete it. Pruned sessions keep the rows produced by the parser that last extracted them, so a column added since is NULL there, or false for a flag such as `turns.interrupted`, and a call to a model the price table lacked at the time stays unpriced.
+Each session fingerprint includes the `version` of the extractor that read it (`src/hyphae/extract/harness.py:HarnessExtractor`). Raising that version makes the next refresh re-extract every session whose files remain on disk. Extraction updates the existing store, so you don't need to delete it. Pruned sessions keep the rows produced by the parser that last extracted them, so a column added since is NULL there, or false for a flag such as `turns.interrupted`, and a call to a model the price table lacked at the time stays unpriced.
 
 `SCHEMA_VERSION` in `src/hyphae/store/schema.py` stamps the file, not one owner's tables: three modules under `src/hyphae/store/` create tables in the one DuckDB file, so the version belongs to the file they share. Opening a store for write carries it forward. `MIGRATIONS` holds one step per version, keyed by the version it produces, and a store older than the build runs every step above it. Each step commits with its own stamp, so a failed one leaves the store at the last version it reached and the next open resumes there. A store newer than the build, or one no step reaches, is still refused and sent to a fresh store — don't delete the old one until you run the check below. A read-only open cannot migrate, so the viewer and the analysis runner refuse an older store and tell you to open it for write once.
 

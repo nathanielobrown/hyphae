@@ -17,6 +17,7 @@ WITH agent_kinds AS (
 )
 SELECT
     r.session_id,
+    r.harness,
     r.started_at,
     r.title,
     r.project_dir,

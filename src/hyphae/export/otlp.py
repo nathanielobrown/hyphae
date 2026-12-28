@@ -261,6 +261,7 @@ def _root_span(
             "claude_code.session.reported_cost_usd": session.reported_cost_usd,
             # The recorded end, which the span's own end may have stretched past.
             "claude_code.session.ended_at": session.ended_at.isoformat(),
+            "hyphae.harness": session.harness,
             "hyphae.extractor": trace.extractor,
             "hyphae.extractor.version": trace.extractor_version,
             # Model-written from the conversation, so it counts as transcript text.
@@ -485,7 +486,9 @@ def _inside(run_id: str, source: str, runs: dict[str, AgentRun]) -> bool:
 
 
 def _compaction_span(session: Session, compaction: Compaction) -> trace_pb2.Span:
-    """One point where Claude Code summarised the conversation, as long as that took."""
+    """One point where Claude Code summarised the conversation, as long as that took.
+
+    A point in time where the harness did not record how long."""
     return _span(
         session_id=session.id,
         span=span_id(session.id, SpanKey.compaction, compaction.source, compaction.id),
@@ -493,7 +496,7 @@ def _compaction_span(session: Session, compaction: Compaction) -> trace_pb2.Span
         name=COMPACTION_SPAN,
         kind=INTERNAL,
         started_at=compaction.timestamp,
-        ended_at=compaction.timestamp + dt.timedelta(milliseconds=compaction.duration_ms),
+        ended_at=compaction.timestamp + dt.timedelta(milliseconds=compaction.duration_ms or 0),
         attributes={
             "claude_code.compaction.id": compaction.id,
             "claude_code.source": compaction.source,

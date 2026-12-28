@@ -10,7 +10,7 @@ For each field, cite a recorded session and the Claude Code version that wrote i
 
 Prefer a checked-in fixture. The fixture directory's README names its source session and version, so readers can verify the claim. If no fixture can preserve the evidence, name the corpus scan and its date. Mark an inferred mechanism as an inference.
 
-The field tables, here and in the documents below, are generated. A field's meaning and its citation are declared on the record model that carries it, in `src/hyphae/extract/records/`; document a new field there and run `mise run cogs`. A field declared without a citation fails the generator instead of printing an empty cell.
+The field tables, here and in the documents below, are generated. A field's meaning and its citation are declared on the record model that carries it, in `src/hyphae/extract/claude_code/records/`; document a new field there and run `mise run cogs`. A field declared without a citation fails the generator instead of printing an empty cell.
 
 What the fields mean together — which records start a turn, which timestamps were measured — is [reading transcript records](transcript-reading.md).
 
@@ -30,7 +30,7 @@ This document holds the fields that identify a record and the ones on system and
 
 ## Transcript records are typed JSON objects
 
-A transcript stores one JSON object per line. Each object has a `type`. `hyphae.extract.records.registry` names every type and subtype the corpus has shown, and a record outside it is archived verbatim and listed after `hp extract` rather than being skipped. Every line is validated against the model its type resolves to, so a field no model declares stops a test run and is listed the same way rather than passing unseen. The standing census is `tests/extract/test_records__census.py`: it reads every record of a live store through the model its type resolves to, and reports both the fields no model declares and the keys the models deliberately claim nothing about.
+A transcript stores one JSON object per line. Each object has a `type`. `hyphae.extract.claude_code.records.registry` names every type and subtype the corpus has shown, and a record outside it is archived verbatim and listed after `hp extract` rather than being skipped. Every line is validated against the model its type resolves to, so a field no model declares stops a test run and is listed the same way rather than passing unseen. The standing census is `tests/extract/claude_code/test_records__census.py`: it reads every record of a live store through the model its type resolves to, and reports both the fields no model declares and the keys the models deliberately claim nothing about.
 
 ### Record identity and session context
 

@@ -1,0 +1,249 @@
+{
+  "id": "2a952583-4316-48b5-a190-921fe201ff3d",
+  "headless": true,
+  "items": {
+    "agentHost:fileCheckpointsFromFirstTurn": {
+      "v": 1
+    },
+    "agentHost:listingProjection": {
+      "title": "Retry the upload",
+      "updatedAtMs": 1797960942420
+    },
+    "agentHost:owningClientInstanceId": "grok-tui",
+    "agentHost:sessionManifest": {
+      "sessionId": "2a952583-4316-48b5-a190-921fe201ff3d",
+      "origin": "host-native",
+      "createdAtMs": 1797960939870,
+      "migratedBlobCount": 0,
+      "manifestVersion": 1,
+      "latestRootBlobIdHex": {
+        "$ref": "state"
+      }
+    },
+    "agentHost:turnModel": {
+      "modelId": "grok-4.7",
+      "parameters": [
+        {
+          "id": "context",
+          "value": "256k"
+        },
+        {
+          "id": "reasoning_effort",
+          "value": "xhigh"
+        },
+        {
+          "id": "fast",
+          "value": "false"
+        }
+      ]
+    }
+  },
+  "blobs": {
+    "state": {
+      "pb": {
+        "1": [
+          {
+            "$ref": "message-1"
+          },
+          {
+            "$ref": "message-2"
+          },
+          {
+            "$ref": "message-3"
+          }
+        ],
+        "5": {},
+        "8": [
+          {
+            "$ref": "turn-1"
+          }
+        ],
+        "9": "file:///work/demo",
+        "10": 1,
+        "22": "ide",
+        "26": 1797960940927,
+        "27": "Etc/UTC",
+        "38": [
+          "32541b0f-f95d-4e37-94ec-c5e2a982f5c9"
+        ],
+        "39": 0,
+        "46": 1,
+        "52": {
+          "1": "0ab178dc-542d-49d7-aac5-31377a1fcd1a",
+          "2": 1,
+          "3": 1797960940859,
+          "5": 1,
+          "1000": 1797960940859421
+        }
+      }
+    },
+    "earlier-state": {
+      "pb": {
+        "22": "ide"
+      }
+    },
+    "turn-1-prompt": {
+      "pb": {
+        "1": "Add a retry to the upload script.",
+        "2": "32541b0f-f95d-4e37-94ec-c5e2a982f5c9",
+        "3": {},
+        "4": 1,
+        "10": {
+          "$ref": "earlier-state"
+        },
+        "25": 1797960940981,
+        "26": 1797960940981,
+        "1001": 1,
+        "1003": 1797960940981897,
+        "1004": 1797960940981897
+      }
+    },
+    "turn-1": {
+      "pb": {
+        "1": {
+          "1": {
+            "$ref": "turn-1-prompt"
+          },
+          "3": "0ab178dc-542d-49d7-aac5-31377a1fcd1a",
+          "5": 12,
+          "9": [
+            "Delete",
+            "Task"
+          ],
+          "10": "32541b0f-f95d-4e37-94ec-c5e2a982f5c9",
+          "1000": {
+            "1": "32541b0f-f95d-4e37-94ec-c5e2a982f5c9",
+            "2": "grok-4.7",
+            "4": 2328,
+            "5": {
+              "1": "0ab178dc-542d-49d7-aac5-31377a1fcd1a",
+              "2": 3,
+              "3": "Request blocked We are unable to complete this request because it was blocked under the model provider's usage guidelines. Try a less sensitive prompt.",
+              "4": {
+                "1": "ActionRequiredError",
+                "2": "Request blocked",
+                "3": "We are unable to complete this request because it was blocked under the model provider's usage guidelines. Try a less sensitive prompt.",
+                "4": 0,
+                "5": 3,
+                "7": "0ab178dc-542d-49d7-aac5-31377a1fcd1a",
+                "8": {
+                  "1": 13,
+                  "2": {
+                    "1": "Request blocked",
+                    "2": "We are unable to complete this request because it was blocked under the model provider's usage guidelines. Try a less sensitive prompt.",
+                    "4": 0,
+                    "10": {
+                      "$base64": "ChNjeWJlcl9wb2xpY3lfcmV2aWV3"
+                    }
+                  },
+                  "3": 1
+                },
+                "9": "cyber_policy_review"
+              },
+              "9": 1797960942402
+            },
+            "6": [
+              {
+                "1": "context",
+                "2": "256k"
+              },
+              {
+                "1": "reasoning_effort",
+                "2": "xhigh"
+              },
+              {
+                "1": "fast",
+                "2": "false"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "message-1": {
+      "json": {
+        "role": "system",
+        "content": "You are a coding agent.",
+        "providerOptions": {
+          "cursor": {
+            "systemPromptFingerprint": {
+              "content": "print",
+              "mode": "1",
+              "model": "grok-4.7",
+              "agentType": "ide",
+              "toolNames": "print",
+              "mcp": "print",
+              "rules": "print",
+              "featureFlags": "print",
+              "promptOptions": "false|false",
+              "toolTags": {
+                "ASK_QUESTION": "1:tag",
+                "EXECUTE": "1:tag"
+              }
+            }
+          }
+        }
+      }
+    },
+    "message-2": {
+      "json": {
+        "role": "user",
+        "content": "What Grok tells the model about the workspace.",
+        "providerOptions": {
+          "cursor": {
+            "requestContextCompleteness": {
+              "rules": true,
+              "env": true,
+              "repositoryInfo": true,
+              "customSubagents": true,
+              "agentSkills": true,
+              "gitRepos": true,
+              "gitStatus": true,
+              "mcp": true,
+              "mcpFileSystem": true
+            },
+            "userInfoSummarizationEpoch": 0,
+            "userInfoUserRulesFingerprint": "print",
+            "userInfoRenderedWorkspaceFolders": [
+              "print"
+            ],
+            "omitCloudWorkerProcedure": false,
+            "useProjectCoordinatorPrompting": false,
+            "userInfoPublishedCursorTools": [
+              {
+                "name": "AwaitShell",
+                "namespace": "cursor"
+              },
+              {
+                "name": "Delete",
+                "namespace": "cursor"
+              }
+            ],
+            "userInfoCursorCatalogSpan": {
+              "start": 38030,
+              "end": 46277
+            }
+          }
+        }
+      }
+    },
+    "message-3": {
+      "json": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Add a retry to the upload script."
+          }
+        ],
+        "providerOptions": {
+          "cursor": {
+            "requestId": "0ab178dc-542d-49d7-aac5-31377a1fcd1a",
+            "verbatimUserTurn": true
+          }
+        }
+      }
+    }
+  },
+  "events": []
+}

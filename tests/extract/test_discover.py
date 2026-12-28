@@ -10,10 +10,17 @@ from pathlib import Path
 import pytest
 
 from hyphae import settings
-from hyphae.extract.discover import ProjectDir, discover
+from hyphae.extract.claude_code.extractor import ClaudeCodeExtractor
+from hyphae.extract.discover import RecordedProject, discover
+from hyphae.models.harness import Harness
 from hyphae.projects import encode_project_path
 from tests.conftest import FIXTURES, MYCELIA, SPINE
-from tests.extract.test_layout import BENT_FIELD, REFUSED_SESSION, copy_fixture, refused_transcript
+from tests.extract.claude_code.test_layout import (
+    BENT_FIELD,
+    REFUSED_SESSION,
+    copy_fixture,
+    refused_transcript,
+)
 
 # A pinned clock, so "within seven days" is a fact about the fixture's mtime and not the run's.
 NOW = datetime(2026, 9, 15, 12, tzinfo=UTC)
@@ -28,6 +35,10 @@ def days_ago(days: int) -> datetime:
     return NOW - timedelta(days=days)
 
 
+def walk(root: Path) -> list[RecordedProject]:
+    return discover([ClaudeCodeExtractor(root=root)], now=NOW)
+
+
 def test_cwd_comes_from_the_first_record_carrying_one_in_the_newest_transcript(
     tmp_path: Path,
 ) -> None:
@@ -39,18 +50,18 @@ def test_cwd_comes_from_the_first_record_carrying_one_in_the_newest_transcript(
     copy_fixture(root / MYCELIA_DIR, SPINE, written_at=days_ago(2))
     copy_fixture(root / MYCELIA_DIR, OTHER, written_at=days_ago(1))
     # ...then the directory reads as `/repo`, and that is its label...
-    [row] = discover(root, now=NOW)
+    [row] = walk(root)
     assert (row.cwd, row.label) == (OTHER_CWD, str(OTHER_CWD))
     # ...and with `spine` written last, as the mycelia checkout.
     spine = copy_fixture(root / MYCELIA_DIR, SPINE, written_at=days_ago(0))
-    assert [row.cwd for row in discover(root, now=NOW)] == [Path(MYCELIA)]
+    assert [row.cwd for row in walk(root)] == [Path(MYCELIA)]
     # `spine/` records mycelia from line 6 and the `wk-triage` worktree over lines 25–32, so
     # a copy cut after line 32 ends on the worktree: the first sited record still decides.
     lines = spine.read_text().split("\n")
     assert json.loads(lines[31])["cwd"] == f"{MYCELIA}/.claude/worktrees/wk-triage"
     spine.write_text("\n".join(lines[:32]) + "\n")
     os.utime(spine, (days_ago(0).timestamp(), days_ago(0).timestamp()))
-    assert [row.cwd for row in discover(root, now=NOW)] == [Path(MYCELIA)]
+    assert [row.cwd for row in walk(root)] == [Path(MYCELIA)]
 
 
 def test_a_directory_whose_newest_transcript_has_no_cwd_is_labelled_by_name(
@@ -62,10 +73,10 @@ def test_a_directory_whose_newest_transcript_has_no_cwd_is_labelled_by_name(
     fork = "07a769d7-828c-4edb-b3ce-af51e2712aa3"
     copy_fixture(root / MYCELIA_DIR, fork, written_at=days_ago(1))
     # ...then the row has no working directory and no base, and is labelled by name.
-    [row] = discover(root, now=NOW)
-    assert row == ProjectDir(
-        name=MYCELIA_DIR,
-        directory=root / MYCELIA_DIR,
+    [row] = walk(root)
+    assert row == RecordedProject(
+        harness=Harness.CLAUDE_CODE,
+        key=MYCELIA_DIR,
         cwd=None,
         base=None,
         sessions=1,
@@ -81,7 +92,7 @@ def test_sessions_counts_top_level_transcripts_only(tmp_path: Path) -> None:
     transcript = copy_fixture(root / MYCELIA_DIR, SPINE, written_at=days_ago(1))
     assert len(list((transcript.with_suffix("") / "subagents").glob("*.jsonl"))) == 2
     # ...then the directory holds one session.
-    [row] = discover(root, now=NOW)
+    [row] = walk(root)
     assert (row.sessions, row.recent) == (1, 1)
 
 
@@ -98,7 +109,7 @@ def test_recent_counts_transcripts_written_within_seven_days(tmp_path: Path) -> 
             root / MYCELIA_DIR / f"copy-{name}.jsonl"
         )
     # ...then all four are sessions and three are recent: the boundary is inclusive.
-    [row] = discover(root, now=NOW)
+    [row] = walk(root)
     assert (row.sessions, row.recent) == (4, 3)
 
 
@@ -114,7 +125,7 @@ def test_base_is_the_repository_the_cwd_extends(tmp_path: Path) -> None:
     directory.mkdir(parents=True)
     (directory / "invented-worktree-session.jsonl").write_text(borrowed + "\n")
     # ...then the row's base is the repository above the worktree.
-    [row] = discover(root, now=NOW)
+    [row] = walk(root)
     assert (row.cwd, row.base) == (Path(worktree), Path(MYCELIA))
 
 
@@ -130,7 +141,7 @@ def test_rows_sort_by_recent_then_sessions_then_name(tmp_path: Path) -> None:
                 root / name / f"copy-{index}.jsonl"
             )
     # ...then `c` and `b` lead on recency, `b` before `c` by name, then `a`, then `d`.
-    assert [row.name for row in discover(root, now=NOW)] == ["-b", "-c", "-a", "-d"]
+    assert [row.key for row in walk(root)] == ["-b", "-c", "-a", "-d"]
 
 
 def test_a_refused_newest_transcript_yields_a_row_labelled_by_name_and_says_so(
@@ -146,18 +157,18 @@ def test_a_refused_newest_transcript_yields_a_row_labelled_by_name_and_says_so(
     refused_transcript(root / scratch, written_at=days_ago(1))
     copy_fixture(root / MYCELIA_DIR, SPINE, written_at=days_ago(2))
     with caplog.at_level(logging.WARNING):
-        mycelia, scratch_row = discover(root, now=NOW)
+        mycelia, scratch_row = walk(root)
     # ...then the scratch row has no working directory and still counts its session...
-    assert scratch_row == ProjectDir(
-        name=scratch,
-        directory=root / scratch,
+    assert scratch_row == RecordedProject(
+        harness=Harness.CLAUDE_CODE,
+        key=scratch,
         cwd=None,
         base=None,
         sessions=1,
         recent=1,
     )
     # ...the mycelia row is read as ever...
-    assert (mycelia.name, mycelia.cwd) == (MYCELIA_DIR, Path(MYCELIA))
+    assert (mycelia.key, mycelia.cwd) == (MYCELIA_DIR, Path(MYCELIA))
     # ...and one warning names the directory and the parser's reason, without record content.
     assert caplog.messages == [
         f"{scratch}: labelled by name, its newest transcript is refused: CustomTitleRecord in "
@@ -177,7 +188,7 @@ def test_an_unknown_record_kind_stops_the_read_only_where_a_test_would(
     copy_fixture(root / MYCELIA_DIR, "invented-unknown-type", written_at=days_ago(1))
     monkeypatch.setattr(settings, "UNIT_TESTING", strict)
     with caplog.at_level(logging.WARNING):
-        [row] = discover(root, now=NOW)
+        [row] = walk(root)
     # ...then the row has no `cwd` either way, and only the strict read says why.
     assert row.cwd is None
     refusal = (

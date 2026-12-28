@@ -11,6 +11,7 @@ absence is pinned here as well.
 import duckdb
 from fastapi.testclient import TestClient
 
+from hyphae.view.app import build_app
 from hyphae.view.nodes import Kind, meter
 from hyphae.view.text.format import ABSENT
 from tests.conftest import (
@@ -25,8 +26,16 @@ from tests.conftest import (
     SPINE_LEAF,
     SPINE_RUN,
 )
-from tests.view.conftest import SPAWNS, badges, fields, money, one, pages, values, washes
-from tests.view.pages.node.test_numbers import CHARGES, amount, charged, misread, popover, popped
+from tests.view.conftest import SPAWNS, Planter, badges, fields, money, one, pages, values, washes
+from tests.view.pages.node.test_numbers import (
+    CHARGES,
+    PRINTED_PLACE,
+    amount,
+    charged,
+    misread,
+    popover,
+    popped,
+)
 
 # The fields of the breakout, which only a node with agent runs below it draws: the two lines
 # and the share printed on the first of them.
@@ -240,3 +249,22 @@ def test_a_cache_write_with_no_ttl_on_it_is_charged_at_the_short_rate(
     # above what the call's own input came to.
     assert split.cache_write > 0
     assert amount(printed["new_input_usd"]) > split.input
+
+
+def test_the_charges_come_to_what_the_store_was_told(
+    client: TestClient, plant: Planter, store: duckdb.DuckDBPyConnection
+) -> None:
+    """A price can turn on one prompt's length, which a node's summed tokens no longer say.
+
+    So the charges are shares of the stored cost rather than prices of their own. Planted: the
+    spine's calls stored at twice the price, which is what a long prompt costs on some models.
+    """
+    path = plant(
+        ("UPDATE api_calls SET cost_usd = 2 * cost_usd WHERE session_id = ?", [SPINE]),
+    )
+    page, key = f"/session/{SPINE}", f"{Kind.SESSION}:{SPINE}"
+    before = popover(client, page, key)
+    with TestClient(build_app(path)) as doubled:
+        after = popover(doubled, page, key)
+    for name in (*CHARGES, "cost_usd"):
+        assert abs(amount(after[name]) - 2 * amount(before[name])) <= 2 * PRINTED_PLACE, name

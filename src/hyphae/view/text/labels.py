@@ -13,9 +13,10 @@ checks the registry against the facts the components and the panes actually ask 
 LABELS: dict[str, str] = {
     # What the thread was, and where it ran.
     "session_id": "Session",
+    "harness": "Harness",
     "run_id": "Run",
     "git_branch": "Branch",
-    # Claude Code's own version string, which is what pins a schema fact (`docs/schema.md`).
+    # The harness's own version string, which is what pins a schema fact (`docs/schema.md`).
     "version": "Version",
     "entrypoint": "Entrypoint",
     "continues_session_id": "Continues",
@@ -57,8 +58,8 @@ LABELS: dict[str, str] = {
     # What it cost, and how much of that our price table could not price.
     "cost_usd": "Cost",
     "unpriced_api_calls": "Unpriced calls",
-    # What Claude Code counted for itself, which includes requests no transcript records.
-    "reported_cost_usd": "Claude Code's total",
+    # What the harness counted for itself, which includes requests no transcript records.
+    "reported_cost_usd": "Harness's own total",
     "input_tokens": "Input tokens",
     "output_tokens": "Output tokens",
     # The share of the output that was thinking, and how long it took.

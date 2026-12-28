@@ -1,0 +1,91 @@
+{
+  "sessionId": "43e7dea5-d8a2-46f0-851a-71393e7d7baa",
+  "updatedAt": "2026-12-27T13:16:12.586802+00:00",
+  "session": {
+    "inputTokens": 1827881,
+    "outputTokens": 25184,
+    "cachedReadTokens": 1707065,
+    "cacheCreationTokens": 0,
+    "reasoningTokens": 15248,
+    "totalTokens": 1853065,
+    "modelCalls": 24,
+    "turnCount": 3,
+    "primaryModelId": "gemini-4-neon",
+    "modelUsage": {
+      "gemini-4-neon": {
+        "inputTokens": 1827881,
+        "outputTokens": 25184,
+        "cachedReadTokens": 1707065,
+        "cacheCreationTokens": 0,
+        "reasoningTokens": 15248,
+        "totalTokens": 1853065,
+        "modelCalls": 24
+      }
+    }
+  },
+  "turns": [
+    {
+      "turnNumber": 1,
+      "endedAt": "2026-12-27T12:54:35.725429+00:00",
+      "turnId": "bae23e45-5ace-4946-bdf7-18b172c8dce5",
+      "inputTokens": 1309746,
+      "outputTokens": 20707,
+      "cachedReadTokens": 1202957,
+      "cacheCreationTokens": 0,
+      "reasoningTokens": 13360,
+      "totalTokens": 1330453,
+      "modelCalls": 19,
+      "turnCount": 1,
+      "primaryModelId": "gemini-4-neon",
+      "modelUsage": {
+        "gemini-4-neon": {
+          "inputTokens": 1309746,
+          "outputTokens": 20707,
+          "cachedReadTokens": 1202957,
+          "cacheCreationTokens": 0,
+          "reasoningTokens": 13360,
+          "totalTokens": 1330453,
+          "modelCalls": 19
+        }
+      }
+    },
+    {
+      "turnNumber": 2,
+      "endedAt": "2026-12-27T13:15:00.895100+00:00",
+      "turnId": "4f9584c6-5dbd-4438-a528-3390cf4b5b37",
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedReadTokens": 0,
+      "cacheCreationTokens": 0,
+      "reasoningTokens": 0,
+      "totalTokens": 0,
+      "modelCalls": 0,
+      "turnCount": 1
+    },
+    {
+      "turnNumber": 3,
+      "endedAt": "2026-12-27T13:16:12.586802+00:00",
+      "turnId": "17235177-9ee7-4511-9a14-02ca3e9661bf",
+      "inputTokens": 518135,
+      "outputTokens": 4477,
+      "cachedReadTokens": 504108,
+      "cacheCreationTokens": 0,
+      "reasoningTokens": 1888,
+      "totalTokens": 522612,
+      "modelCalls": 5,
+      "turnCount": 1,
+      "primaryModelId": "gemini-4-neon",
+      "modelUsage": {
+        "gemini-4-neon": {
+          "inputTokens": 518135,
+          "outputTokens": 4477,
+          "cachedReadTokens": 504108,
+          "cacheCreationTokens": 0,
+          "reasoningTokens": 1888,
+          "totalTokens": 522612,
+          "modelCalls": 5
+        }
+      }
+    }
+  ]
+}

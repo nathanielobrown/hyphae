@@ -67,6 +67,13 @@ CREATE OR REPLACE TEMP MACRO context_added(call) AS
 call.cache_creation_tokens + call.input_tokens + call.output_tokens
 """
 
+# Whether a call's tokens say where it left the window. A placeholder reply reports none, and a
+# row covering several replies (Grok's, one per turn) reports their sum.
+_FILLS_WINDOW = """
+CREATE OR REPLACE TEMP MACRO fills_window(call) AS
+NOT call.synthetic AND call.requests = 1
+"""
+
 # The cut protocol itself: a value to the width its column prints, plus the one character
 # that says it was stopped rather than ended — what `view/text/format.py:cut` reads to mark it.
 # A name rather than a spelling, because the library wrote it out fifty times and a query
@@ -203,6 +210,7 @@ DEFINITIONS = {
     "context_fill": _CONTEXT_FILL,
     "context_added": _CONTEXT_ADDED,
     "context_window": _CONTEXT_WINDOW,
+    "fills_window": _FILLS_WINDOW,
     "tagged": _TAGGED,
     "notice_summary": _NOTICE_SUMMARY,
     **BOUNDING,

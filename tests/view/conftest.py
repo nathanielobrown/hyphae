@@ -371,7 +371,8 @@ def suggestions(page: str) -> list[str]:
     a pattern anchored on the tag's first attribute reads a box the browser fills as an empty
     one, and a leaf asserting that nothing is offered would pass on markup offering everything.
     """
-    return re.findall(r'<option\s[^>]*\bvalue="([^"]*)"', page)
+    offered = page.partition('id="project-names"')[2].partition("</datalist>")[0]
+    return re.findall(r'<option\s[^>]*\bvalue="([^"]*)"', offered)
 
 
 def values(html: str, attribute: str) -> list[str]:

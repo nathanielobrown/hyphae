@@ -1,5 +1,5 @@
 """The field tables in `docs/schema.md` and the `docs/schema-*.md` beside it, written from
-`extract/records/`.
+`extract/claude_code/records/`.
 
 Run by one cog block per table — `uv run python -m tools.gen_schema identity`, and so on for the
 others — because each sits under its own heading. Every meaning and every citation comes
@@ -15,8 +15,8 @@ import sys
 from collections.abc import Sequence
 from enum import StrEnum
 
-from hyphae.extract.records.evidence import Cited
-from hyphae.extract.records.field_tables import (
+from hyphae.extract.claude_code.records.evidence import Cited
+from hyphae.extract.claude_code.records.field_tables import (
     EVERY_RECORD,
     Documentation,
     documentation,

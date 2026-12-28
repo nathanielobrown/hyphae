@@ -1,0 +1,8 @@
+{"role": "user", "message": {"content": [{"type": "text", "text": "Add a retry to the upload script."}]}}
+{"role": "assistant", "message": {"content": [{"type": "tool_use", "id": "2_tool_095da51e-cc8e-410f-8f21-efbaa73bd", "name": "Read", "input": {"path": "/work/demo/file1.py"}}, {"type": "tool_use", "id": "4_tool_095da51e-cc8e-410f-8f21-efbaa73bd", "name": "Shell", "input": {"block_until_ms": 120000, "command": "python -m pytest", "description": "Run the tests"}}]}}
+{"role": "user", "message": {"content": [{"type": "text", "text": "Add a retry to the upload script."}]}}
+{"role": "assistant", "message": {"content": [{"type": "tool_use", "id": "0_tool_f509aa45-6957-45c3-9303-6d2ff3826", "name": "Shell", "input": {"command": "ls src", "description": "List the sources"}}]}}
+{"role": "user", "message": {"content": [{"type": "text", "text": "Stop, wrong file."}]}}
+{"role": "assistant", "message": {"content": [{"type": "tool_use", "id": "0_tool_b9a2f6bd-6e04-440d-9f9f-2def4285d", "name": "Read", "input": {"path": "/work/demo/file2.py"}}]}}
+{"role": "assistant", "message": {"content": [{"type": "tool_use", "id": "0_tool_a26427d1-7d53-4326-bfba-1bf42b1f3", "name": "Shell", "input": {"command": "python upload.py", "description": "Try the upload"}}]}}
+{"role": "assistant", "message": {"content": [{"type": "text", "text": "I will read the script first."}]}}

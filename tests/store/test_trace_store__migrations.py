@@ -122,9 +122,20 @@ def column_types(path: Path) -> dict[str, dict[str, str]]:
     return tables
 
 
+def nullable(path: Path) -> set[tuple[str, str]]:
+    """Every column of the store that may hold nothing."""
+    rows = stored_rows(
+        path,
+        "SELECT table_name, column_name FROM information_schema.columns"
+        " WHERE is_nullable = 'YES' AND table_schema = 'main'",
+    )
+    return {(table, column) for table, column in rows}
+
+
 def old_store(path: Path, *traces: SessionTrace) -> dict[str, list[str]]:
     """A store as schema 7 left it: `agent_runs.description`, no `replayed`, no `session_tags`,
-    no `interjections`, and none of `ADDED_AT_12`.
+    no `interjections`, none of `ADDED_AT_12`, and neither `sessions.harness` nor
+    `api_calls.requests`.
 
     Built by inverting every step rather than by checking out the old code. They are the whole
     difference between that version and this one, so the file this leaves is what a version-7
@@ -145,6 +156,11 @@ def old_store(path: Path, *traces: SessionTrace) -> dict[str, list[str]]:
         # A session that reported no time at all was stored as one that worked for none.
         aged.execute("UPDATE sessions SET active_ms = 0 WHERE active_ms IS NULL")
         aged.execute("ALTER TABLE sessions ALTER COLUMN active_ms SET NOT NULL")
+        # Only Claude Code was read, and every compaction said its size.
+        aged.execute("ALTER TABLE sessions DROP COLUMN harness")
+        aged.execute("ALTER TABLE api_calls DROP COLUMN requests")
+        for column in ("pre_tokens", "post_tokens", "duration_ms"):
+            aged.execute(f"ALTER TABLE compactions ALTER COLUMN {column} SET NOT NULL")
         aged.execute("UPDATE meta SET schema_version = ?", [OLDEST_MIGRATABLE])
     return shape(path)
 
@@ -225,8 +241,8 @@ def test_an_older_store_is_migrated_and_keeps_its_rows(db: Path, fixture_trace: 
 
     Version 8 renamed `agent_runs.description` to `brief`; version 9 gave a compaction the
     `replayed` flag every other copied row already carried; version 10 added `session_tags`,
-    version 11 `interjections`, and version 12 the columns of `ADDED_AT_12`. Opening a
-    version-7 store applies all five in place: the
+    version 11 `interjections`, version 12 the columns of `ADDED_AT_12`, and version 13
+    `sessions.harness`. Opening a version-7 store applies all six in place: the
     archive can hold the only copy of a session Claude Code has pruned, so a schema change has
     to move a store forward rather than ask for a fresh one.
     """
@@ -250,6 +266,10 @@ def test_an_older_store_is_migrated_and_keeps_its_rows(db: Path, fixture_trace: 
     # ...leaving every brief readable under the name the code now reads...
     stored = stored_rows(db, "SELECT brief FROM agent_runs WHERE session_id = ?", [SPINE])
     assert sorted(str(brief) for (brief,) in stored) == briefs
+    # ...every session named as the one harness an extract read back then...
+    assert stored_rows(db, "SELECT DISTINCT harness FROM sessions") == [("claude_code",)]
+    # ...every api call as one reply, which is how that harness writes them...
+    assert stored_rows(db, "SELECT DISTINCT requests FROM api_calls") == [(1,)]
     # ...and the copies flagged, which the migration has to derive from the rows alone: the
     # transcript line numbers the extractor reads are not in a store on disk. Against the
     # canonical store the rule it uses instead flags 4 of 1,367 compactions, the same 4 a
@@ -278,6 +298,8 @@ def test_an_older_store_is_migrated_and_keeps_its_rows(db: Path, fixture_trace: 
     fresh = db.with_name("fresh.duckdb")
     StoreExporter(fresh, wait=NO_WAIT)
     assert column_types(db) == column_types(fresh)
+    # ...and none refusing the nothing a fresh one takes: only some harnesses time a summary...
+    assert nullable(db) >= nullable(fresh)
     # ...where a run stored before a stop was recorded reads as not stopped, and one whose
     # caller may or may not have waited reads as neither...
     assert stored_rows(db, "SELECT DISTINCT background, stopped_by_user FROM agent_runs") == [

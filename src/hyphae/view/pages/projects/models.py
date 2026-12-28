@@ -9,6 +9,7 @@ import datetime as dt
 from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
+from hyphae.models.harness import Harness
 from hyphae.view.citation import Cited
 
 
@@ -23,6 +24,7 @@ class ProjectRow(NamedTuple):
 
     project_dir: str | None
     link: str | None
+    harnesses: Sequence[Harness]
     recent_sessions: int
     recent_cost: float | None
     recent_unpriced: int | None

@@ -1,0 +1,53 @@
+{
+  "sessionId": "14ac1337-5792-4016-9daa-6740bf9f4631",
+  "updatedAt": "2026-12-27T13:53:34.746995+00:00",
+  "session": {
+    "inputTokens": 1341202,
+    "outputTokens": 15249,
+    "cachedReadTokens": 1232157,
+    "cacheCreationTokens": 0,
+    "reasoningTokens": 10879,
+    "totalTokens": 1356451,
+    "modelCalls": 20,
+    "turnCount": 1,
+    "primaryModelId": "gemini-4-neon",
+    "modelUsage": {
+      "gemini-4-neon": {
+        "inputTokens": 1341202,
+        "outputTokens": 15249,
+        "cachedReadTokens": 1232157,
+        "cacheCreationTokens": 0,
+        "reasoningTokens": 10879,
+        "totalTokens": 1356451,
+        "modelCalls": 20
+      }
+    }
+  },
+  "turns": [
+    {
+      "turnNumber": 1,
+      "endedAt": "2026-12-27T13:53:34.746995+00:00",
+      "turnId": "0a2bddca-c4ce-411e-b42e-550a867df4fc",
+      "inputTokens": 1341202,
+      "outputTokens": 15249,
+      "cachedReadTokens": 1232157,
+      "cacheCreationTokens": 0,
+      "reasoningTokens": 10879,
+      "totalTokens": 1356451,
+      "modelCalls": 20,
+      "turnCount": 1,
+      "primaryModelId": "gemini-4-neon",
+      "modelUsage": {
+        "gemini-4-neon": {
+          "inputTokens": 1341202,
+          "outputTokens": 15249,
+          "cachedReadTokens": 1232157,
+          "cacheCreationTokens": 0,
+          "reasoningTokens": 10879,
+          "totalTokens": 1356451,
+          "modelCalls": 20
+        }
+      }
+    }
+  ]
+}

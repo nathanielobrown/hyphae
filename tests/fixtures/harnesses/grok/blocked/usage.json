@@ -1,0 +1,29 @@
+{
+  "sessionId": "2a952583-4316-48b5-a190-921fe201ff3d",
+  "updatedAt": "2026-12-22T17:35:42.410183+00:00",
+  "session": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cachedReadTokens": 0,
+    "cacheCreationTokens": 0,
+    "reasoningTokens": 0,
+    "totalTokens": 0,
+    "modelCalls": 0,
+    "turnCount": 1
+  },
+  "turns": [
+    {
+      "turnNumber": 1,
+      "endedAt": "2026-12-22T17:35:42.410183+00:00",
+      "turnId": "failed:0ab178dc-542d-49d7-aac5-31377a1fcd1a",
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cachedReadTokens": 0,
+      "cacheCreationTokens": 0,
+      "reasoningTokens": 0,
+      "totalTokens": 0,
+      "modelCalls": 0,
+      "turnCount": 1
+    }
+  ]
+}

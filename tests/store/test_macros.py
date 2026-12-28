@@ -130,3 +130,20 @@ def test_notice_summary_answers_the_sentence_inside_a_tasks_notice(
     for prompt, expected in cases.items():
         answer = installed.execute("SELECT notice_summary($p)", {"p": prompt}).fetchone()
         assert answer == (expected,), prompt
+
+
+@pytest.mark.parametrize(
+    ("synthetic", "requests", "fills"),
+    [(False, 1, True), (True, 1, False), (False, 3, False)],
+    ids=["one reply", "placeholder", "several replies in a row"],
+)
+def test_only_a_single_real_reply_says_how_full_the_window_was(
+    installed: duckdb.DuckDBPyConnection, synthetic: bool, requests: int, fills: bool
+) -> None:
+    """A Grok turn's row sums the prompts of every reply in it, which no one window held."""
+    answered = installed.execute(
+        "SELECT fills_window(call) FROM"
+        " (SELECT {'synthetic': $synthetic, 'requests': $requests} AS call)",
+        {"synthetic": synthetic, "requests": requests},
+    ).fetchall()
+    assert answered == [(fills,)]

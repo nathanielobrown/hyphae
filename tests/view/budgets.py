@@ -211,21 +211,21 @@ MEASURED_SESSION_ROW_MARKUP = 1_205
 # renders the stale tag — it joins what a pass wrote
 # and not the versions that would judge it — so this is the two tags and the block around them.
 MEASURED_LIST_ENRICHMENT_MARKUP = 300
-# What a list page weighs apart from its rows: the filter form, the project suggestions, the
-# table head and the two pagers. Measured through the app by the leaf at the bottom of this
-# file, with `&` planted in every suggestion and the box at its cap — 9,346 B, a worst case
-# rather than a corpus observation, because the box is bound in SQL like everything else.
+# What a list page weighs apart from its rows: the filter form, the project and harness
+# suggestions, the table head and the two pagers. Measured through the app by the leaf at the
+# bottom of this file, with `&` planted in every suggestion and the box at its cap — 9,759 B, a
+# worst case rather than a corpus observation, because the box is bound in SQL like everything else.
 # Pinned at what it measured rather than over it: `HYPHAE_PIN_EXACT=1` is what re-pins it.
-MEASURED_LIST_CHROME = 9_346
+MEASURED_LIST_CHROME = 9_759
 # What the markup around one row of the landing page costs, with the path it carries taken off,
 # and what that page weighs apart from its rows: the table head, and the line saying how many
 # projects it left out. Both re-measured through the app by the leaf at the bottom of this
 # file, every project path planted full of `&` and the store filled past the page's ceiling:
 # 1,994 B a row, of which 782 B is a planted path in its cell and in its link, leaving 1,212 B
-# of stacked window cells and the row around them — and 1,575 B of chrome, which is small
+# of stacked window cells and the row around them — and 1,603 B of chrome, which is small
 # because the page carries no form, no pager and no suggestions.
 MEASURED_PROJECT_ROW_MARKUP = 1_300
-MEASURED_PROJECTS_CHROME = 1_575
+MEASURED_PROJECTS_CHROME = 1_603
 # The same two for the page that lists where a session failed, whose row is a link to the
 # failed tool call's own page, the thread it ran on and a timestamp. Measured through the app
 # by the leaf at the bottom of this file, every title planted full of `&` and the session
@@ -328,11 +328,11 @@ DEAR_PANE_DETAILS = 3
 # page rather than once a level. The project step is the dear one — it prints a project path
 # and links to the session list narrowed by the whole of it, so the path is paid for twice,
 # once escaped and once URL-encoded.
-# Re-measured through the app by `test_bounds__node.py` at 18,100 B, which is what it is pinned
+# Re-measured through the app by `test_bounds__node.py` at 18,227 B, which is what it is pinned
 # at: `HYPHAE_PIN_EXACT=1` is what re-pins it. Up to five of its strings
 # are tree titles — the page title, and the two steppers under the pane — so it moves with
 # `bounds.NAV_TREE_WIDTHS.nav_chars`.
-MEASURED_NODE_CHROME = 18_100
+MEASURED_NODE_CHROME = 18_227
 
 # The parameter every truncated column of a run row is cut to. Counted per query rather than
 # listed, so a fourth column added to a chip shows up in the arithmetic instead of quietly

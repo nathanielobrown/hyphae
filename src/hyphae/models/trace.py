@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from hyphae.models.harness import Harness
+
 # The `source` value for records that came from the session's own transcript rather than
 # from a subagent's. Subagent records carry their agentId instead.
 MAIN_SOURCE = "main"
@@ -28,6 +30,7 @@ class Session:
 
     # The session UUID, taken from the transcript's filename.
     id: str
+    harness: Harness
     # From the first record carrying `cwd` — the file opens on bookkeeping records that
     # carry none. All four are None for a transcript that holds only such records.
     project_dir: str | None
@@ -158,10 +161,14 @@ class ApiCall:
     # total, never an addition to it. None when the reply did not say.
     thinking_tokens: int | None
     thinking_ms: int | None
-    # USD, from our own price table (`pricing.py`) — the transcript records no cost per call,
-    # only a total per session (`Session.reported_cost_usd`). None when the table does not
-    # price `model`, which is a gap in our list to fill, not a schema change.
+    # USD: the harness's own figure where it records one per call (Pi), and our price table's
+    # (`pricing.py`) everywhere else. None when the table does not price `model`, which is a
+    # gap in our list to fill, not a schema change.
     cost_usd: float | None
+    # How many model replies this row covers. 1 for every harness but Grok, which records usage
+    # once per turn, summed over every reply the turn took: the tokens are then a total billed
+    # and not where any one reply left the context window.
+    requests: int
     # A placeholder reply Claude Code wrote itself rather than a model response. It reports
     # zero tokens and costs nothing, so counting it as a call inflates call counts.
     synthetic: bool
@@ -307,10 +314,11 @@ class Compaction:
     timestamp: datetime
     # "auto" when the context window filled, "manual" for an explicit `/compact`.
     trigger: str
-    # Context size either side of the summary, in tokens.
-    pre_tokens: int
-    post_tokens: int
-    duration_ms: int
+    # Context size either side of the summary, in tokens. These three are None where the
+    # harness did not write them down; Claude Code always does.
+    pre_tokens: int | None
+    post_tokens: int | None
+    duration_ms: int | None
     # The request that wrote the summary, which is billed like any api call and is not one: no
     # transcript holds it. Claude Code recorded it only from 2.1.348, so None throughout means
     # the money was spent and nobody wrote down how much.
@@ -453,7 +461,7 @@ class SessionTrace:
     offload_files: list[OffloadFile]
     raw_records: list[RawRecord]
     # What the caller stamped on this extraction rather than anything the session recorded,
-    # which is why the extractor is handed them (`extract/claude_code.py`).
+    # which is why the extractor is handed them (`extract/claude_code/extractor.py`).
     session_tags: list[SessionTag]
 
     def live(self) -> LiveRows:

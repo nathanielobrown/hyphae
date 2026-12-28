@@ -42,8 +42,8 @@ class Numbers(NamedTuple):
     cost_usd: float | None
     subtree_usd: float | None
     session_usd: float | None
-    # One (model, usage) pair per group the query summed, for `spend` to price.
-    spent: tuple[tuple[str, TokenUsage], ...]
+    # One (model, usage, stored cost) per group the query summed, for `spend` to price.
+    spent: tuple[tuple[str, TokenUsage, float | None], ...]
 
 
 def breakout(own: float | None, under: float | None, whole: float | None) -> models.Breakout | None:
@@ -116,15 +116,19 @@ def wash(cost: float | None, whole: float | None) -> str:
     return meter(cost / whole if cost and whole else None)
 
 
-def spend(spent: Sequence[tuple[str, TokenUsage]]) -> CostSplit | None:
+def spend(spent: Sequence[tuple[str, TokenUsage, float | None]]) -> CostSplit | None:
     """The four charges a node's tokens come to, or None where nothing in it could be priced.
 
-    `spent` is `Numbers.spent` — one pair per model, with that model's tokens summed. A group
-    our price table lacks is left out rather than counted as zero, which is the same nothing
-    the badge above prints: the popover says how many calls went unpriced.
+    `spent` is `Numbers.spent` — per model, that model's tokens and stored cost summed. The
+    table says how the cost divides and the store says what it was, so the charges add up to
+    the badge even where a long prompt raised one call's rates or the harness named its own
+    price. A group our price table lacks is left out rather than counted as zero, which is the
+    same nothing the badge above prints: the popover says how many calls went unpriced.
     """
     priced = [
-        charged for model, usage in spent if (charged := split_cost(model, usage)) is not None
+        CostSplit(*(part * cost / split.total if split.total else 0.0 for part in split))
+        for model, usage, cost in spent
+        if cost is not None and (split := split_cost(model, usage)) is not None
     ]
     if not priced:
         return None

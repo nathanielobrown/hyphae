@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
 from hyphae.models.citation import ParamValue
+from hyphae.models.harness import Harness
 from hyphae.view.citation import Cited
 from hyphae.view.models import Count
 
@@ -19,6 +20,7 @@ from hyphae.view.models import Count
 HEADINGS: Mapping[str, str] = {
     "started_at": "Started",
     "title": "Session",
+    "harness": "Harness",
     "project_dir": "Project",
     "turns": "Turns",
     "api_calls": "Calls",
@@ -68,6 +70,7 @@ class SessionRow(NamedTuple):
     """
 
     session_id: str
+    harness: Harness
     started_at: dt.datetime | None
     title: str | None
     project_dir: str | None

@@ -21,7 +21,7 @@ WITH skill AS (
         max_by(context_fill(c), c."index") AS fill,
         max_by(context_window(c.model), c."index") AS window_tokens
     FROM live_api_calls c
-    WHERE c.session_id = $session_id AND c.source = 'main' AND NOT c.synthetic
+    WHERE c.session_id = $session_id AND c.source = 'main' AND fills_window(c)
 ), pr AS (
     SELECT coalesce(list_sort(list(DISTINCT p.pr_url)), []) AS urls
     FROM pr_links p
@@ -29,6 +29,7 @@ WITH skill AS (
 )
 SELECT
     s.id AS session_id,
+    s.harness,
     cut(s.title, $head_chars) AS title,
     cut(s.project_dir, $head_chars) AS project_dir,
     -- The same path, whole, for the one surface that filters by it rather than printing it:
@@ -41,12 +42,12 @@ SELECT
     cut(s.entrypoint, $head_chars) AS entrypoint,
     cut(s.continues_session_id, $head_chars) AS continues_session_id,
     cut(s.continues_via, $head_chars) AS continues_via,
-    -- Whether the session it carries on from has a page to link to: one Claude Code deleted
+    -- Whether the session it carries on from has a page to link to: one the harness deleted
     -- before an extract read it is named here and held nowhere.
     coalesce(s.continues_session_id IN (SELECT id FROM sessions), false) AS continues_held,
     r.started_at,
     r.ended_at,
-    -- Wall time counts the gaps the user spent away; `active_ms` is what Claude Code
+    -- Wall time counts the gaps the user spent away; `active_ms` is what the harness
     -- reported working. The page shows both, because the difference is the reading.
     r.wall_ms,
     r.active_ms,
@@ -59,7 +60,7 @@ SELECT
         WHERE t.session_id = s.id AND t.is_error) AS tool_errors,
     round(r.cost_usd, 4) AS cost_usd,
     r.unpriced_api_calls,
-    -- What Claude Code itself had counted when it last wrote a total, beside our own sum.
+    -- What the harness itself had counted when it last wrote a total, beside our own sum.
     round(s.reported_cost_usd, 4) AS reported_cost_usd,
     r.input_tokens,
     r.output_tokens,
