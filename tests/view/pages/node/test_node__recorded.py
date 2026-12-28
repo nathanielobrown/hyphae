@@ -37,6 +37,7 @@ NOTICE_TURN = "532b49a6-1d0f-4ecd-9b5f-c8eb7b140967"
 SUMMARY, BILLED_RUN = "2acec3c2-2a62-42fc-a67b-687cca771ec7", "a4da49012a0903e15"
 
 # A node of a new session, the same kind of node in an old one, and what only the first prints.
+# A yes that prints only where it happened reads as its own label (`parts.chip`).
 CASES = {
     "session": (
         f"/session/{CONTINUED}",
@@ -56,12 +57,12 @@ CASES = {
     "turn stopped": (
         f"/session/{INTERRUPTED}/thread/main/turn/{NOTICE_TURN}",
         f"/session/{SPINE}/thread/main/turn/{{turn}}",
-        {"origin": "task_notification", "interrupted": "True"},
+        {"origin": "task_notification", "interrupted": "Interrupted"},
     ),
     "run": (
         f"/session/{STOPPING}/run/{STOPPED_RUN}",
         f"/session/{SPINE}/run/ac461ef46b4bb8e32",
-        {"stopped_by_user": "True"},
+        {"stopped_by_user": "Stopped by user"},
     ),
     "call": (
         f"/session/{BILLED}/thread/main/call/msg_011CiGuvhGYohS4WfsCE4HnC",

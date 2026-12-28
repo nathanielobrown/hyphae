@@ -49,7 +49,7 @@ CUT = (
 
 def money(amount: float) -> str:
     """A cost as the pages print it."""
-    return f"${amount:.2f}"
+    return f"${amount:,.2f}"
 
 
 def viewer_css(client: TestClient) -> str:

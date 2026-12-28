@@ -26,7 +26,7 @@ from hyphae.view import bounds
 from hyphae.view.app import build_app
 from hyphae.view.enrichment import GLYPH, GLYPH_CLASS, LINES
 from hyphae.view.nodes import BODY_URL, Kind
-from hyphae.view.text.format import cut, when
+from hyphae.view.text.format import ELLIPSIS, cut, when
 from tests.conftest import SPINE, SPINE_RUN
 from tests.view.conftest import Planter, fields, inside, one, pages, reads, values
 from tests.view.pages.query.test_query import FRAGMENT_MOUNT, PAGE_MOUNT, bound
@@ -72,27 +72,38 @@ def enrichment_of(
     }
 
 
+def shown(said: str) -> str:
+    """A description as a page's text reads it: the planted markdown rendered rather than typed."""
+    return said.replace("`", "").replace("**", "")
+
+
+def read_through(page: str, kind: Kind, item_id: str) -> str:
+    """A description as the pane says it: the heading, and the block under it reading on.
+
+    A pane never prints the two halves as one string, so this is the join a reader makes.
+    """
+    title = fields(page, "data-body", kind)["title"]
+    rest = fields(page, "data-enrichment", item_id).get("description")
+    return f"{title} {rest}" if rest else title
+
+
 def test_a_session_page_shows_what_the_model_said_about_the_session(
     enriched_client: TestClient, enriched_store: duckdb.DuckDBPyConnection
 ) -> None:
     """A described session carries its own description, its category and its outcome."""
     page = enriched_client.get(f"/session/{SPINE}").text
     description, category, outcome = enrichment_of(enriched_store, Level.session, SPINE)[SPINE]
-    shown = fields(page, "data-enrichment", SPINE)
-    assert (shown["description"], shown["category"], shown["outcome"]) == (
-        description,
-        category,
-        outcome,
-    )
+    tagged = fields(page, "data-enrichment", SPINE)
+    assert (tagged["category"], tagged["outcome"]) == (category, outcome)
     # ...and the query behind it is cited like every other query the page ran.
     assert ENRICHMENT in fields(page, "id", "citation")
     # The pass's words head the pane once it has reached the session, and they are the only
-    # name on it: the pane prints no fact row for the name the session was recorded under, so
-    # a described session heads itself with what a model said it did and nothing repeats.
+    # name on it: the pane prints no fact row for the name the session was recorded under. The
+    # heading takes the first sentence and the block under it reads on, so nothing repeats.
     (recorded,) = one(enriched_store, "SELECT title FROM sessions WHERE id = ?", [SPINE])
     pane = fields(page, "data-body", "session")
     assert recorded and recorded != description
-    assert pane["title"] == description
+    assert read_through(page, Kind.SESSION, SPINE) == shown(description)
     assert "recorded_title" not in pane
 
 
@@ -122,7 +133,7 @@ def test_the_session_list_shows_what_the_model_said_about_each_session(
         row = fields(listing, "data-session-id", session_id)
         description, category, outcome = said[session_id]
         # ...each described row showing a head of what the pass wrote, and both its tags...
-        assert row["description"] == description[: bounds.LIST_WIDTHS.head_chars]
+        assert row["description"] == cut(description, bounds.LIST_WIDTHS.head_chars)
         assert (row["category"], row["outcome"]) == (category, outcome)
         # ...with a space before the first pill. A tag carries a right margin and no left one,
         # so without it the pill's border touches the last word of the description.
@@ -183,14 +194,21 @@ def test_every_described_node_carries_its_own_words_on_its_own_page(
     """
     for turn_id, said in enrichment_of(enriched_store, Level.turn, SPINE).items():
         page = enriched_client.get(f"/session/{SPINE}/thread/main/turn/{turn_id}").text
-        shown = fields(page, "data-enrichment", turn_id)
-        assert (shown["description"], shown["category"], shown["outcome"]) == said, turn_id
+        description, *tags = said
+        tagged = fields(page, "data-enrichment", turn_id)
+        assert [tagged["category"], tagged["outcome"]] == tags, turn_id
+        told = read_through(page, Kind.TURN, turn_id)
+        assert told.startswith(shown(description)[: len(told) - 1]), turn_id
         # And it is the only enrichment on the page: the NavTree rows beside it only name nodes.
         assert values(page, "data-enrichment") == [turn_id], turn_id
     for run_id, said in enrichment_of(enriched_store, Level.agent_run, SPINE).items():
         page = enriched_client.get(f"/session/{SPINE}/run/{run_id}").text
-        shown = fields(page, "data-enrichment", run_id)
-        assert (shown["description"], shown["category"], shown["outcome"]) == said, run_id
+        description, *tags = said
+        tagged = fields(page, "data-enrichment", run_id)
+        assert [tagged["category"], tagged["outcome"]] == tags, run_id
+        # A run's heading leads with the bracket saying which agent it was.
+        told = read_through(page, Kind.RUN, run_id).partition("] ")[2]
+        assert told.startswith(shown(description)[: len(told) - 1]), run_id
     # A pass writes as much as it wants to, so the two long fields ride the same cut-and-mark
     # protocol every other head does: the query answers one character past the width and the
     # pane marks what it left. An unmarked cut would read as the whole of what the model said,
@@ -219,7 +237,13 @@ def test_every_described_node_carries_its_own_words_on_its_own_page(
         ("UPDATE turn_enrichments SET description = ?, friction = ?", said_long),
         ("UPDATE agent_run_enrichments SET description = ?, friction = ?", said_long),
     )
-    marked = cut(words["description"], bounds.ENRICHMENT_WIDTHS.description_chars)
+    # The planted word never breaks, so the heading takes its width of it and the block under
+    # it has the rest of what the query returned, each marked where it was stopped.
+    left = bounds.ENRICHMENT_WIDTHS.description_chars - bounds.LEDE_CHARS
+    marked = {
+        "description": f"{ELLIPSIS}{'w' * left}{ELLIPSIS}",
+        "friction": cut(words["friction"], bounds.ENRICHMENT_WIDTHS.description_chars),
+    }
     with TestClient(build_app(path)) as planted:
         for url, item_id in (
             (f"/session/{SPINE}", SPINE),
@@ -227,8 +251,8 @@ def test_every_described_node_carries_its_own_words_on_its_own_page(
             *((f"/session/{SPINE}/run/{key}", key) for key in runs),
         ):
             page = planted.get(url).text
-            shown = fields(page, "data-enrichment", item_id)
-            assert shown["description"] == shown["friction"] == marked, url
+            block_fields = fields(page, "data-enrichment", item_id)
+            assert {name: block_fields[name] for name in marked} == marked, url
             # ...and the mark offers what it left, the way every other fat value a pane
             # previews does. A mark with no fetch behind it says there is more and gives a
             # reader nowhere to go for it, which is the one thing this page can't say.
@@ -266,12 +290,8 @@ def test_a_run_page_shows_the_runs_own_enrichment_beside_its_brief(
     description, category, outcome = enrichment_of(enriched_store, Level.agent_run, SPINE)[
         SPINE_RUN
     ]
-    shown = fields(page, "data-enrichment", SPINE_RUN)
-    assert (shown["description"], shown["category"], shown["outcome"]) == (
-        description,
-        category,
-        outcome,
-    )
+    tagged = fields(page, "data-enrichment", SPINE_RUN)
+    assert (tagged["category"], tagged["outcome"]) == (category, outcome)
     # The run's recorded task keeps its own place, among the pane's own values — what the run
     # was asked to do and what a pass said it did are two different sentences.
     assert values(page, "data-detail") == ["brief", "prompt", "result"]
@@ -282,7 +302,8 @@ def test_a_run_page_shows_the_runs_own_enrichment_beside_its_brief(
         enriched_store, "SELECT agent_type, brief FROM agent_runs WHERE id = ?", [SPINE_RUN]
     )
     assert brief and brief != description
-    assert fields(page, "data-body", "run")["title"] == f"[{agent_type}] {description}"
+    told = read_through(page, Kind.RUN, SPINE_RUN)
+    assert told.startswith(f"[{agent_type}] {shown(description)}"[: len(told) - 1])
 
 
 @pytest.mark.parametrize(("url", "mount"), READ_BOTH_WAYS)
@@ -322,7 +343,8 @@ def test_a_described_node_is_named_by_what_a_pass_said_where_its_parent_lists_it
     turns = enrichment_of(enriched_store, Level.turn, SPINE)
     assert turns, "the described corpus no longer describes this session's turns"
     for turn_id, (description, _, _) in turns.items():
-        assert fields(page, "data-child", f"{Kind.TURN}:{turn_id}")["title"] == description, turn_id
+        title = fields(page, "data-child", f"{Kind.TURN}:{turn_id}")["title"]
+        assert title == cut(shown(description), bounds.LEDE_CHARS), turn_id
     # And every bucket of runs the corpus holds, because the one this session has is empty:
     # the runs nothing spawned are listed by a log of their own, off a query of its own.
     listed = 0
@@ -335,7 +357,8 @@ def test_a_described_node_is_named_by_what_a_pass_said_where_its_parent_lists_it
             run_id = key.removeprefix(f"{Kind.RUN}:")
             if run_id not in said:
                 continue
-            assert fields(bucket, "data-child", key)["title"] == said[run_id][0], url
+            title = fields(bucket, "data-child", key)["title"]
+            assert title == cut(shown(said[run_id][0]), bounds.LEDE_CHARS), url
             listed += 1
     assert listed, "no unattached bucket in the described corpus lists a run a pass described"
 
@@ -522,7 +545,7 @@ def test_a_nav_tree_row_the_model_named_carries_a_bare_glyph(
     page = enriched_client.get(f"/session/{SPINE}").text
     # The described row is titled with what the pass said, cut to the width of the NavTree...
     assert fields(page, "data-nav-tree", f"turn:{turn_id}")["title"] == cut(
-        described[turn_id][0], bounds.NAV_TREE_WIDTHS.nav_chars
+        shown(described[turn_id][0]), bounds.NAV_TREE_WIDTHS.nav_chars
     )
     # ...and marked as the model's words, with nothing hanging off the mark.
     assert GLYPH_CLASS in inside(page, "data-nav-tree", f"turn:{turn_id}", "class")
@@ -535,7 +558,7 @@ def test_a_nav_tree_row_the_model_named_carries_a_bare_glyph(
     # that named the whole session rather than one of its turns.
     named = enrichment_of(enriched_store, Level.session, SPINE)
     assert fields(page, "data-nav-tree", f"session:{SPINE}")["title"] == cut(
-        named[SPINE][0], bounds.NAV_TREE_WIDTHS.nav_chars
+        shown(named[SPINE][0]), bounds.NAV_TREE_WIDTHS.nav_chars
     )
     assert GLYPH_CLASS in inside(page, "data-nav-tree", f"session:{SPINE}", "class")
     assert not inside(page, "data-nav-tree", f"session:{SPINE}", "title")
@@ -559,7 +582,7 @@ def test_a_nav_tree_row_the_model_named_carries_a_bare_glyph(
     )
     page = enriched_client.get(f"/session/{SPINE}/run/{run_id}").text
     assert fields(page, "data-nav-tree", f"run:{run_id}")["title"] == cut(
-        f"[{agent_type}] {ran[run_id][0]}", bounds.NAV_TREE_WIDTHS.nav_chars
+        f"[{agent_type}] {shown(ran[run_id][0])}", bounds.NAV_TREE_WIDTHS.nav_chars
     )
     assert GLYPH_CLASS in inside(page, "data-nav-tree", f"run:{run_id}", "class")
     assert not inside(page, "data-nav-tree", f"run:{run_id}", "title")
@@ -584,9 +607,9 @@ def test_a_model_written_description_is_escaped_like_any_other_transcript_text(
         page = planted.get(f"/session/{SPINE}").text
     # Nothing the model wrote opened a tag, in the pane or on the NavTree beside it...
     assert "<script>" not in page and "<b>bold</b>" not in page
-    # ...and the reader still sees the text it wrote, as the session's own summary...
-    shown = fields(page, "data-enrichment", SPINE)
-    assert shown["description"] == injected and shown["friction"] == injected
+    # ...and the reader still sees the text it wrote, as the session's own heading and friction...
+    assert fields(page, "data-body", Kind.SESSION)["title"] == injected
+    assert fields(page, "data-enrichment", SPINE)["friction"] == injected
     # ...and as the title of every turn row, which is the second surface and the second route.
     titled = [key for key in values(page, "data-nav-tree") if key.startswith("turn:")]
     assert titled, "the session that carries the fixture turn tree no longer opens one"

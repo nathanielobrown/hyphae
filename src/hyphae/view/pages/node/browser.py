@@ -23,7 +23,7 @@ from hyphae.view.enrichment import Descriptions, described, enrichment_lines
 from hyphae.view.nodes import Kind, Ref
 from hyphae.view.pages.node import models, nav_tree, reads, walk
 from hyphae.view.pages.node.columns import COLUMNS
-from hyphae.view.pages.node.kinds import EXPANDED, KINDS, Log, paged
+from hyphae.view.pages.node.kinds import EXPANDED, KINDS, KindSpec, Log, paged
 from hyphae.view.pages.node.knobs import Knobs, pager, preset_choices
 from hyphae.view.pages.node.models import Expansion, NavTreeRow, NodePage
 
@@ -125,8 +125,6 @@ def browse(db: Path, session_id: str, at: Ref, knobs: Knobs, page: int) -> NodeP
     # pages do not run this one.
     if failed is not None:
         ran.extend(failed.ran)
-    about = spec.describe(corpus.described, at) if spec.describe is not None else None
-    said = enrichment_lines(about, session_id, source)
     return NodePage(
         selection=selection,
         nav=models.Nav(
@@ -137,7 +135,7 @@ def browse(db: Path, session_id: str, at: Ref, knobs: Knobs, page: int) -> NodeP
         ),
         body=models.Body(
             facts=reads.node_facts(selection, found.row),
-            said=models.Said(about, said) if about and said else None,
+            said=_said(spec, corpus, at),
             details=spec.details(corpus, at, found.row, knobs.detail) if spec.details else [],
             # The bytes behind the node: the thread's transcript, and — for a turn — the
             # one line it was read from.
@@ -226,6 +224,7 @@ def opened(db: Path, session_id: str, at: Ref, log: int) -> Expansion:
     return Expansion(
         node=node,
         facts=reads.node_facts(node, found.row),
+        said=_said(spec, corpus, at),
         shape=spec.under,
         # What the full view would have listed, counted: the column beside the row, where
         # the kind has one to count.
@@ -237,6 +236,13 @@ def opened(db: Path, session_id: str, at: Ref, log: int) -> Expansion:
         # is what makes the width answerable from the child alone.
         span=len(COLUMNS[spec.listed_as]),
     )
+
+
+def _said(spec: KindSpec, corpus: nav_tree.Corpus, at: Ref) -> models.Said | None:
+    """What a pass wrote about one node, for either mount of its body; None where none did."""
+    about = spec.describe(corpus.described, at) if spec.describe is not None else None
+    lines = enrichment_lines(about, corpus.session_id, corpus.source)
+    return models.Said(about, lines) if about and lines else None
 
 
 def spilled(

@@ -80,6 +80,10 @@ def test_only_an_http_url_becomes_a_link() -> None:
     # What the reader sees is the URL itself: a link whose text says something else is one
     # they cannot check before following it.
     assert plain(render.link("https://example.test/pr/1")) == "https://example.test/pr/1"
+    # ...except a pull request, which reads as what a person calls it and still goes there.
+    pull = render.link("https://github.com/example/hyphae/pull/12")
+    assert plain(pull) == "hyphae#12"
+    assert 'href="https://github.com/example/hyphae/pull/12"' in pull
     # A quote in a URL cannot close the attribute it lands in.
     assert 'href="https://example.test/?q=&#34;' in render.link('https://example.test/?q="')
 

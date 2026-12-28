@@ -19,10 +19,10 @@ The viewer is server-rendered [htpy](https://htpy.dev) — one typed Python func
 
 A node's body is one function, `src/hyphae/view/pages/node/markup/body.py`'s `body`, mounted twice:
 
-- Its **full view**, `src/hyphae/view/pages/node/markup/page.py`, wraps the body with the NavTree, the crumbs above it, its enrichment, its previewed values, its children log, and prev/next
+- Its **full view**, `src/hyphae/view/pages/node/markup/page.py`, wraps the body with the NavTree, the crumbs above it, its previewed values, its children log, and prev/next
 - Its **expansion**, the same module's `expansion`, is the body alone — opened in a log row while the reader stays on the parent
 
-Render a node's facts in that function and nowhere else. A pane and a NavTree row that disagree tell a reader two stories about one node.
+Render a node's facts, and what a pass said about it, in that function and nowhere else. Rank each fact there too: a headline, a chip or a filed fact (`_sheet`), never two of them. A pane and a NavTree row that disagree tell a reader two stories about one node.
 
 An expansion stops one level down. An api call's lists the tools it called, through the same log function the page renders; every other kind stands a count and a link to its own page. No row inside an expansion opens another: an accordion of accordions is a page, and the node already has one.
 
@@ -226,8 +226,6 @@ Witnessed in a real Chromium on 2026-08-29 against `mise run gallery --port 8478
 - Saving `style.css` re-fetched both stylesheets 109ms later, with no document request and no page load: the sheets swap in place
 - Touching a component reloaded the page once, 4.4s after the save, at the URL it was on. That is uvicorn stopping the old worker and starting a new one, so a component save is the same restart a reader watches the page follow
 - The console carried one error and it was the dropped stream the restart caused, `ERR_INCOMPLETE_CHUNKED_ENCODING`: the loop runs under the same `default-src 'self'` as the pages it reloads
-
-The earlier runs of 2026-08-25 and 2026-08-26 were made against Jinja, which re-rendered an edited template on the next request. That bullet is gone with the engine; the second one above is what replaced it.
 
 # The gallery is the scenario list, opened
 

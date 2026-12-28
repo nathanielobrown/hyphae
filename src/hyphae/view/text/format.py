@@ -5,7 +5,9 @@ as None and an empty cell says less than a dash.
 """
 
 import datetime as dt
+import re
 from pathlib import Path, PurePosixPath
+from typing import NamedTuple
 
 # What a page prints where the store holds nothing. One character, so a column of them reads
 # as a gap rather than as a value.
@@ -14,6 +16,10 @@ ABSENT = "—"
 # What a page prints where it cut a value short. One character, and the only thing that tells
 # a value that ended from a value that was stopped.
 ELLIPSIS = "…"
+
+# Where one sentence stops and the next starts. A full stop inside a path or a version has no
+# space after it, and the few abbreviations a model writes mid-sentence are named.
+_SENTENCE = re.compile(r"(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bvs\.)(?<=[.!?])\s+(?=[A-Z0-9`\"“(\[/])")
 
 _MINUTE = 60_000
 _HOUR = 60 * _MINUTE
@@ -39,7 +45,7 @@ def utcnow() -> dt.datetime:
 
 def money(value: float | None) -> str:
     """A cost in dollars, at cent precision — the scale a session is read at."""
-    return ABSENT if value is None else f"${value:.2f}"
+    return ABSENT if value is None else f"${value:,.2f}"
 
 
 def count(value: int | None) -> str:
@@ -164,3 +170,30 @@ def share(part: float | None, whole: float | None) -> str:
     to take a share of, are things the store does not know rather than rates it recorded.
     """
     return ABSENT if part is None or not whole else percent(part / whole)
+
+
+class Lede(NamedTuple):
+    """A paragraph in two halves, so a heading and the text under it can share it."""
+
+    head: str
+    # What follows the head, or empty where the head was all of it.
+    rest: str
+    # Whether the head stopped short of a sentence's end, and so has to be marked.
+    stopped: bool
+
+
+def lede(text: str, size: int) -> Lede:
+    """`text` split after its first sentence, or after the last word that fits in `size`.
+
+    Never inside a code span or a bold run: half of one is a stray delimiter on both sides of
+    the split.
+    """
+    first = _SENTENCE.split(text, maxsplit=1)[0]
+    if len(first) <= size:
+        return Lede(first, text[len(first) :].lstrip(), stopped=False)
+    at = text.rfind(" ", 0, size + 1)
+    while at > 0 and (text.count("`", 0, at) % 2 or text.count("**", 0, at) % 2):
+        at = text.rfind(" ", 0, at)
+    # One unbroken run longer than the width has nowhere better to stop than the width.
+    at = at if at > 0 else size
+    return Lede(text[:at], text[at:].lstrip(), stopped=True)

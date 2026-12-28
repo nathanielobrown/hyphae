@@ -353,8 +353,11 @@ def reached_the_caps(split: list[Split]) -> None:
     assert any('data-field="is_error"' in row for row in found_rows(split, "nav_tree"))
     # The enrichment sits in the chrome, stale tag and all, so it is planted with the rest.
     described = fields(session, "data-enrichment", values(session, "data-enrichment")[0])
-    marked = "&" * bounds.ENRICHMENT_WIDTHS.description_chars + ELLIPSIS
-    assert described["description"] == described["friction"] == marked
+    # The heading took its width of the description, and the block under it reads on to the cap.
+    width = bounds.ENRICHMENT_WIDTHS.description_chars
+    assert described["friction"] == "&" * width + ELLIPSIS
+    rest = "&" * (width - bounds.LEDE_CHARS)
+    assert described["description"] == f"{ELLIPSIS}{rest}{ELLIPSIS}"
     assert described["stale"] == "stale"
 
 

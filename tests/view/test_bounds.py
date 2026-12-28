@@ -470,11 +470,9 @@ def test_every_page_fits_under_the_ceiling_it_is_priced_at() -> None:
         "PROJECTS",
         "ERRORS",
     }
-    # The same for the bounds that are not sizes a URL carries: how deep a chain opens, how many
-    # turn rows no cursor reaches, how long a value is marked up in its own syntax, what one row
-    # of the NavTree may weigh, and the one width no query binds — a crumb's. Public names only:
-    # a width two surfaces share is declared once under a leading underscore, and what a table
-    # cites is the surface that reads it, never the number underneath.
+    # The same for the bounds that are not sizes a URL carries. Public names only: a width two
+    # surfaces share is declared once under a leading underscore, and what a table cites is the
+    # surface that reads it, never the number underneath.
     assert {name for name, value in named if isinstance(value, int) and name[0] != "_"} == {
         "DEPTH",
         "CURSORLESS_TURNS",
@@ -483,6 +481,7 @@ def test_every_page_fits_under_the_ceiling_it_is_priced_at() -> None:
         "OPENED_RECORD_CHARS",
         "NAV_TREE_ROW_BYTES",
         "CRUMB_CHARS",
+        "LEDE_CHARS",
     }
 
 

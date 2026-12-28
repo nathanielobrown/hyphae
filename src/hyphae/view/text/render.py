@@ -18,6 +18,7 @@ The one place code meets prose is a fenced block, and `view/text/highlight.py` m
 value that is code whole never comes through here at all.
 """
 
+import re
 from collections.abc import MutableMapping, Sequence
 from typing import Any
 
@@ -37,6 +38,10 @@ _MARKDOWN = MarkdownIt("commonmark", {"html": False, "linkify": False})
 # there — `javascript:`, `data:`, `file:` — is shown as text instead. `view/text/inline_markdown.py`
 # reads it too: one answer to where a browser may be pointed.
 LINK_SCHEMES = ("http://", "https://")
+
+# A pull request as GitHub addresses one. Anything after the number is a view of it rather than
+# the request, so such a URL keeps its own words.
+_PULL_REQUEST = re.compile(r"https://github\.com/[^/]+/(?P<repo>[^/]+)/pull/(?P<number>\d+)")
 
 # The class an image placeholder wears, so the stylesheet paints one thing wherever it lands.
 IMAGE_CLASS = "image"
@@ -103,6 +108,9 @@ def markdown(text: str | None) -> Markup:
 def link(url: str | None) -> Markup:
     """A URL as a link when a browser should follow it, and as text when it should not.
 
+    A pull request reads as `repo#12`, which is what a person calls it; any other URL reads as
+    itself.
+
     The one value the viewer puts in an `href` is a PR URL, and a transcript wrote it. Escaping
     does not settle that: an escaped `javascript:` URL is still a `javascript:` URL in an
     attribute the browser acts on. Only `http` and `https` become links; the CSP header in
@@ -115,4 +123,6 @@ def link(url: str | None) -> Markup:
         return Markup()
     if not url.lower().startswith(LINK_SCHEMES) or url.endswith(ELLIPSIS):
         return escape(url)
-    return Markup(f'<a href="{escape(url)}">{escape(url)}</a>')  # noqa: S704 — escaped above
+    pull = _PULL_REQUEST.fullmatch(url)
+    words = f"{pull['repo']}#{pull['number']}" if pull else url
+    return Markup(f'<a href="{escape(url)}">{escape(words)}</a>')  # noqa: S704 — escaped above

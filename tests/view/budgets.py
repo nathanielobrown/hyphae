@@ -163,6 +163,7 @@ PAGE_BYTES = 500_000
 # Raised to 6,600,000 when a turn's page began listing the interjections it heard: eight
 # messages of 400 characters, each escaped and marked, under 2,983 B of senders, clocks and links
 # to their lines — 19,007 B once a page. The arithmetic comes to 6,583,694 B, with 16,306 B left.
+# A pass's two lines then grew from 200 characters to 500, 2,644 B once a page, out of that slack.
 NODE_BYTES = 6_600_000
 # What one expansion may weigh: a node's body opened in place, inside someone else's children
 # log. It is over `PAGE_BYTES` and declared here rather than derived against it, for the reason
@@ -170,11 +171,15 @@ NODE_BYTES = 6_600_000
 # expansion is a row of a hundred asking for the level under it, priced like the per-value
 # fetches a click starts, and what bounds it is the `?log=` cap the reader is already reading
 # under rather than a second cap under that. The arithmetic is `worst_expansion_bytes`: the
-# body's own chrome plus one page of log rows at the widest a row gets, 621,164 B, which leaves
-# 3,836 B over. A `bounds.LOG` ceiling raised past 100 spends it a row at a time — which is the
+# body's own chrome plus one page of log rows at the widest a row gets, 625,739 B, which leaves
+# 4,261 B over. A `bounds.LOG` ceiling raised past 100 spends it a row at a time — which is the
 # point of naming the number, because a page of rows nobody budgeted is what a click can afford
 # to hide.
-EXPANSION_BYTES = 625_000
+#
+# Raised from 625,000 when a body began carrying what a pass said about its node: a turn opened in
+# a log row now reads as its own page does, which is 4,575 B more than the api call that was the
+# dearest body before it.
+EXPANSION_BYTES = 630_000
 
 # Set this to read every measured pin below as the measurement itself rather than as a ceiling
 # over it. Everyday runs read them one-sidedly on purpose (`view/bounds.py`): a change that
@@ -239,10 +244,10 @@ MEASURED_ERRORS_CHROME = 1_628
 # page, and the queries it cites. The body's facts are read at `HEADER_CHARS` rather than at
 # the reader's `?detail=` — an expansion previews no fat value — so this is a fraction of the
 # chrome a page carries. Measured through the app by the leaf below over all three kinds a log
-# opens a body for, each planted at the caps its body reads: an api call's is the dearest at
-# 4,664 B, against a turn's 2,886 and a tool call's 2,386. A call's body is the one standing
-# above a table, and its title is the head of what the call said.
-MEASURED_EXPANSION_CHROME = 4_664
+# opens a body for, each planted at the caps its body reads: a turn's is the dearest at 9,239 B,
+# because its body carries what a pass said about it — a description and a friction line, each at
+# `ENRICHMENT_WIDTHS.description_chars` — against an api call's 4,809 and a tool call's 2,487.
+MEASURED_EXPANSION_CHROME = 9_239
 
 # What a row of the records browser really costs — the preview plus the row's own markup, most
 # of it the `hx-get` that fetches the record whole. Measured against `data/traces.duckdb` on
@@ -328,11 +333,12 @@ DEAR_PANE_DETAILS = 3
 # page rather than once a level. The project step is the dear one — it prints a project path
 # and links to the session list narrowed by the whole of it, so the path is paid for twice,
 # once escaped and once URL-encoded.
-# Re-measured through the app by `test_bounds__node.py` at 18,227 B, which is what it is pinned
-# at: `HYPHAE_PIN_EXACT=1` is what re-pins it. Up to five of its strings
-# are tree titles — the page title, and the two steppers under the pane — so it moves with
-# `bounds.NAV_TREE_WIDTHS.nav_chars`.
-MEASURED_NODE_CHROME = 18_227
+# Re-measured through the app by `test_bounds__node.py` at 20,871 B, which is what it is pinned
+# at: `HYPHAE_PIN_EXACT=1` is what re-pins it. It was 18,227 until a pass's two lines went from
+# 200 characters to 500, so that a description a pane once cut mid-sentence is read whole.
+# Up to five of its strings are tree titles — the page title, and the two steppers under the
+# pane — so it moves with `bounds.NAV_TREE_WIDTHS.nav_chars`.
+MEASURED_NODE_CHROME = 20_871
 
 # The parameter every truncated column of a run row is cut to. Counted per query rather than
 # listed, so a fourth column added to a chip shows up in the arithmetic instead of quietly

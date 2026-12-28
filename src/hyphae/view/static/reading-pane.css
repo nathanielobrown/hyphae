@@ -1,7 +1,14 @@
 /* The reading pane's furniture: the crumb chain above it, the children log, the facts and
    details of the node, and the walk on to the next one. */
-/* Where a node sits, above the node itself. Separators between the steps rather than around
-   them, so the trail reads as one line. */
+/* Where a node sits, above the node itself. One line whatever the depth: the NavTree beside it
+   spells the same path out in full, so a step gives up its width before the trail takes a
+   second line. Separators between the steps rather than around them. */
+.crumbs { display: flex; align-items: baseline; gap: var(--space-1); white-space: nowrap;
+  font-size: var(--type-label); padding: var(--space-2) 0; }
+.crumbs a { flex: 0 1 auto; min-width: 2.5rem; overflow: hidden; text-overflow: ellipsis;
+  text-decoration: none; }
+.crumbs a:hover { text-decoration: underline; }
+.crumbs a[data-crumb-head="home"], .crumbs .tag { flex: none; min-width: 0; }
 .crumbs a + a::before { content: "/"; color: var(--dim); margin: 0 var(--space-1); }
 /* The children log: a table of what is under the node, on the pane's full width. It reuses
    the session list's table rules (`listing.css`) — the same numbers right-aligned, the same two-line
@@ -38,9 +45,30 @@
 #reading-pane .log tr.expansion > td { background: color-mix(in srgb, var(--mark) 12%, transparent);
   box-shadow: inset 3px 0 var(--mark); padding: var(--space-2) var(--space-3); }
 
-/* The pane. A node's facts flow rather than stacking — a pane is one node, not four clusters
-   of them — and a fact reads the same on every kind's page: a dim label over the value it
-   names. Identifiers and paths break anywhere, because a session id has nowhere else to. */
+/* The node's name, over everything the pane says about it. A described node's runs to a
+   sentence or two, so it is set to be read rather than glanced at. */
+.body h1 { margin: var(--space-2) 0; line-height: 1.35; max-width: 62rem; overflow-wrap: anywhere;
+  text-wrap: pretty; }
+/* The few numbers a reader opened the node for: the value first and large, what it is under it.
+   Read as columns, so the label hangs below rather than leading. */
+.headline { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 var(--space-2); }
+.headline > div { display: flex; flex-direction: column-reverse; }
+.headline dt { color: var(--dim); font-size: var(--type-label); }
+.headline dd { margin: 0; font-size: var(--type-stat); font-weight: 600; line-height: 1.3;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.headline [data-field="tool_errors"], .headline [data-field="tool_errors"] a { color: var(--bad); }
+/* What went differently here. Filled rather than outlined, so an exception does not read as one
+   more of the tags a pass wrote. */
+.chips { margin: var(--space-2) 0; }
+.chip { display: inline-block; border-radius: var(--space-1); padding: 0 var(--space-2);
+  font-size: var(--type-label); font-weight: 600; overflow-wrap: anywhere;
+  background: color-mix(in srgb, currentColor 12%, transparent); }
+.chip[data-chip="denial_kind"], .chip[data-chip="hidden_failure"] { color: var(--bad); }
+/* Every other fact the store holds, folded away. They flow rather than stacking, and an
+   identifier or a path breaks anywhere because it has nowhere else to. */
+.filed { margin: var(--space-2) 0; }
+.filed > summary { cursor: pointer; color: var(--dim); font-size: var(--type-label); }
 .facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3);
   margin: var(--space-2) 0; }
 .facts dt { color: var(--dim); font-size: var(--type-label); }
@@ -70,7 +98,8 @@
 .detail.quoted .prose { border-left: 2px solid var(--line); padding-left: var(--space-2);
   margin: var(--space-1) 0; }
 /* The pull requests a session's commands touched — a list a reader follows off the page. */
-ul.prs { margin: var(--space-2) 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+ul.prs { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding: 0;
+  margin: var(--space-2) 0; list-style: none; overflow-wrap: anywhere; }
 /* The way down to the bytes: the thread's transcript, and the one line this node was read
    from. Quiet, because it is the exit from the page rather than the page. */
 .raw { color: var(--dim); }

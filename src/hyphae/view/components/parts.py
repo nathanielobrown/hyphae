@@ -9,7 +9,7 @@ from hyphae.view.components import Html
 from hyphae.view.detail import Detail
 from hyphae.view.enrichment import GLYPH, GLYPH_CLASS, Enrichment, EnrichmentLines
 from hyphae.view.models import Count, Pager
-from hyphae.view.text import cuts, highlight, render
+from hyphae.view.text import cuts, highlight, inline_markdown, render
 from hyphae.view.text import format as fmt
 from hyphae.view.text.labels import label
 
@@ -201,9 +201,10 @@ def tags(*, category: str, outcome: str, stale: bool) -> Html:
 
 
 def summary(*, enrichment: Enrichment, lines: EnrichmentLines) -> Html:
-    """What a pass said about the item whose page this is, beside the header counting what it did.
+    """What a pass said about the item whose page this is, past the sentence heading the pane.
 
-    Model-written from a private transcript, so it is text like any other the viewer renders.
+    The heading took the description's first sentence (`nodes.Node.pane_title`), so what stands
+    here reads on from it rather than saying it twice.
     """
     return htpy.section(".enrichment", data_enrichment=enrichment.item_id)[
         [
@@ -215,24 +216,37 @@ def summary(*, enrichment: Enrichment, lines: EnrichmentLines) -> Html:
                         title=enrichment.provenance,
                     )[GLYPH],
                     " ",
-                    enrichment_line(item=lines.description),
+                    tags(
+                        category=enrichment.category,
+                        outcome=enrichment.outcome,
+                        stale=enrichment.stale,
+                    ),
                 ]
             ],
-            htpy.p(".tags")[
-                tags(
-                    category=enrichment.category, outcome=enrichment.outcome, stale=enrichment.stale
-                )
-            ],
+            _read_on(item=lines.description),
             htpy.p(".friction")[enrichment_line(item=lines.friction)] if lines.friction else None,
         ]
     ]
 
 
+def _read_on(*, item: Detail | None) -> Html | None:
+    """A description from where the pane's heading left it, or nothing where that was all of it."""
+    if item is None:
+        return None
+    head = fmt.lede(item.head, bounds.LEDE_CHARS)
+    if not head.rest:
+        return None
+    # A heading stopped mid-sentence ends on the mark, and so the text that goes on from it
+    # opens on one.
+    said = fmt.ELLIPSIS + head.rest if head.stopped else head.rest
+    return htpy.p[enrichment_line(item=item._replace(head=said))]
+
+
 def enrichment_line(*, item: Detail | None) -> Html | None:
     """One line a pass wrote as the pane shows it: the head, and the fetch that brings the rest.
 
-    A pass answers in paragraphs, so nearly every line it writes about a run runs past the
-    width — the mark alone would say there is more and offer no way to it.
+    A pass answers in paragraphs, so a line can run past the width — the mark alone would say
+    there is more and offer no way to it.
 
     The link sits outside the labelled span and inside the block it swaps, which is what makes
     `closest .enrichment-line` land: the glyph and the provenance hanging off it stay put.
@@ -241,7 +255,7 @@ def enrichment_line(*, item: Detail | None) -> Html | None:
         return None
     return htpy.span(".enrichment-line", data_enrichment_line=item.name)[
         [
-            htpy.span(data_field=item.name)[item.head],
+            htpy.span(data_field=item.name)[inline_markdown.render(item.head, links=True)],
             [" ", _whole(item=item, target="closest .enrichment-line", classes=".more")]
             if item.cut
             else None,
@@ -297,6 +311,19 @@ def labelled(*, name: str, value: Html) -> Html:
     place decides what a labelled fact looks like whichever of the two wrote it.
     """
     return _pair(name, value)
+
+
+def chip(*, name: str, value: str | None) -> Html:
+    """One exception on a node: a flag that was raised, or a word recorded because it was.
+
+    A flag has no value beyond its own label, so the label is what its `data-field` holds; a
+    word stands after the label it answers to, like any other fact.
+    """
+    if value is None:
+        return htpy.span(".chip", data_field=name)[label(name)]
+    return htpy.span(".chip", data_chip=name)[
+        [label(name), " ", htpy.span(data_field=name)[cuts.head(value)]]
+    ]
 
 
 def _pair(name: str, value: object) -> Html:

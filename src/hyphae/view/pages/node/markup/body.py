@@ -10,7 +10,8 @@ that stopped returning a column is a type error rather than a fact that quietly 
 """
 
 from collections.abc import Mapping, Sequence
-from typing import assert_never
+from enum import StrEnum
+from typing import NamedTuple, assert_never
 from urllib.parse import quote
 
 import htpy
@@ -27,6 +28,7 @@ from hyphae.view.pages.node.models import (
     Facts,
     Logged,
     RunFacts,
+    Said,
     SessionFacts,
     ToolFacts,
     TurnFacts,
@@ -35,8 +37,11 @@ from hyphae.view.text import cuts, render
 from hyphae.view.text import format as fmt
 
 
-def body(*, node: Node, facts: Facts, suffix: str) -> Html:
-    """One node's title and the facts its kind reads, for either mount."""
+def body(*, node: Node, facts: Facts, suffix: str, said: Said | None) -> Html:
+    """One node's title, what a pass said about it and the facts its kind reads, for either mount.
+
+    What a pass said stands directly under the title because it reads on from it.
+    """
     return htpy.section(".body", data_body=node.kind)[
         [
             htpy.h1[
@@ -46,6 +51,7 @@ def body(*, node: Node, facts: Facts, suffix: str) -> Html:
                     htpy.span(data_field="title")[node.pane_title],
                 ]
             ],
+            parts.summary(enrichment=said.enrichment, lines=said.lines) if said else None,
             _facts(facts=facts, suffix=suffix),
         ]
     ]
@@ -55,6 +61,7 @@ def expansion(
     *,
     node: Node,
     facts: Facts,
+    said: Said | None,
     suffix: str,
     shape: Shape,
     children: int | None,
@@ -78,7 +85,7 @@ def expansion(
     return htpy.tr(".expansion", data_expansion=node.kind)[
         htpy.td(colspan=span)[
             [
-                body(node=node, facts=facts, suffix=suffix),
+                body(node=node, facts=facts, suffix=suffix, said=said),
                 log(
                     shape=shape,
                     rows=rows,
@@ -137,64 +144,147 @@ def _facts(*, facts: Facts, suffix: str) -> Html:
             assert_never(facts)
 
 
-def _fact(name: str, value: str | None) -> Html:
-    """One fact cut at the pane's width, which is what every fact but the composed one wants."""
-    return parts.fact(name=name, value=value, cut=True)
+class _Rank(StrEnum):
+    """How loudly a body says one fact. Every fact of a kind is printed at exactly one rank."""
+
+    # The few a reader opens the node for, in large type.
+    HEADLINE = "headline"
+    # An exception: printed only where it happened, so a chip on the pane is news.
+    CHIP = "chip"
+    # Everything else, in full behind one click: a zero and a dash are answers too.
+    FILED = "filed"
+
+
+class _Ranked(NamedTuple):
+    """One fact, and the rank it earned from its own value."""
+
+    rank: _Rank
+    shown: Html
+
+
+def _headline_fact(name: str, value: str | None) -> _Ranked:
+    """A fact the node is opened for, whatever it holds."""
+    return _Ranked(_Rank.HEADLINE, parts.fact(name=name, value=value, cut=True))
+
+
+def _counted_fact(name: str, value: int, *, href: str | None = None) -> _Ranked:
+    """A count that is a headline when there is something to count, and filed at zero.
+
+    `href` is where the things it counts are listed, for the counts that have such a page.
+    """
+    printed = fmt.count(value)
+    if not value:
+        return _filed_fact(name, printed)
+    return _Ranked(
+        _Rank.HEADLINE,
+        parts.labelled(name=name, value=htpy.a(href=href)[printed])
+        if href
+        else parts.fact(name=name, value=printed, cut=True),
+    )
+
+
+def _flag_fact(name: str, value: bool | None) -> _Ranked | None:
+    """A yes or no: a chip reading its own label when true, filed when false.
+
+    Nothing where the record never said, which is not the same as no.
+    """
+    if value is None:
+        return None
+    if value:
+        return _Ranked(_Rank.CHIP, parts.chip(name=name, value=None))
+    return _filed_fact(name, fmt.flag(value))
+
+
+def _noted_fact(name: str, value: str | None) -> _Ranked | None:
+    """A word recorded only when something went differently: a chip, or nothing at all."""
+    return _Ranked(_Rank.CHIP, parts.chip(name=name, value=value)) if value else None
+
+
+def _filed_fact(name: str, value: str | None) -> _Ranked:
+    """A fact for the reader who went looking for it."""
+    return _Ranked(_Rank.FILED, parts.fact(name=name, value=value, cut=True))
+
+
+def _recorded_fact(name: str, value: str | None) -> _Ranked | None:
+    """A filed fact older sessions never recorded: no line, where a dash would read as "none"."""
+    return _filed_fact(name, value) if value is not None else None
+
+
+def _sheet(*facts: _Ranked | None) -> Html:
+    """One node's facts by rank: the headlines, the exceptions, and the rest folded away.
+
+    Ranked here and nowhere else, so a kind lists its facts once, in the order it wants them
+    read, and never says where on the pane one lands.
+    """
+    held = [one for one in facts if one is not None]
+    ranked = {rank: [one.shown for one in held if one.rank is rank] for rank in _Rank}
+    chips: list[Html | str] = [piece for chip in ranked[_Rank.CHIP] for piece in (chip, " ")]
+    return htpy.fragment[
+        [
+            htpy.dl(".headline")[ranked[_Rank.HEADLINE]] if ranked[_Rank.HEADLINE] else None,
+            htpy.p(".chips")[chips] if chips else None,
+            htpy.details(".filed")[
+                [htpy.summary["More facts"], htpy.dl(".facts")[ranked[_Rank.FILED]]]
+            ]
+            if ranked[_Rank.FILED]
+            else None,
+        ]
+    ]
 
 
 def _session(*, facts: SessionFacts) -> Html:
     return htpy.fragment[
         [
-            htpy.dl(".facts")[
-                [
-                    _fact("session_id", facts.session_id),
-                    _fact("harness", facts.harness.label),
-                    _fact("git_branch", facts.git_branch),
-                    _fact("version", facts.version),
-                    _fact("entrypoint", facts.entrypoint),
-                    _continues(facts=facts),
-                    _fact("started_at", fmt.when(facts.started_at)),
-                    _fact("wall_ms", fmt.duration(facts.wall_ms)),
-                    _fact("active_ms", fmt.duration(facts.active_ms)),
-                    _fact("turns", fmt.count(facts.turns)),
-                    _fact("api_calls", fmt.count(facts.api_calls)),
-                    _fact("tool_calls", fmt.count(facts.tool_calls)),
-                    _fact("tool_errors", fmt.count(facts.tool_errors)),
-                    _fact("agent_runs", fmt.count(facts.agent_runs)),
-                    _fact("compactions", fmt.count(facts.compactions)),
-                    _fact("cost_usd", fmt.money(facts.cost_usd)),
-                    # Beside the cost rather than folded into it: a total missing calls our
-                    # price table could not price is not what the node cost.
-                    _fact("unpriced_api_calls", fmt.count(facts.unpriced_api_calls)),
-                    _fact("reported_cost_usd", fmt.money(facts.reported_cost_usd))
-                    if facts.reported_cost_usd is not None
-                    else None,
-                    _fact("output_tokens", fmt.count(facts.output_tokens)),
-                    _skills(facts=facts),
-                ]
-            ],
+            _sheet(
+                _headline_fact("cost_usd", fmt.money(facts.cost_usd)),
+                _headline_fact("active_ms", fmt.duration(facts.active_ms)),
+                _counted_fact("turns", facts.turns),
+                _counted_fact("agent_runs", facts.agent_runs),
+                _counted_fact("tool_calls", facts.tool_calls),
+                _counted_fact(
+                    "tool_errors",
+                    facts.tool_errors,
+                    href=f"/session/{quote(facts.session_id)}/errors",
+                ),
+                _counted_fact("compactions", facts.compactions),
+                # Beside the cost rather than folded into it: a total missing calls our
+                # price table could not price is not what the node cost.
+                _counted_fact("unpriced_api_calls", facts.unpriced_api_calls),
+                _headline_fact("started_at", fmt.when(facts.started_at)),
+                _filed_fact("session_id", facts.session_id),
+                _filed_fact("harness", facts.harness.label),
+                _filed_fact("version", facts.version),
+                _filed_fact("entrypoint", facts.entrypoint),
+                _filed_fact("git_branch", facts.git_branch),
+                *_continues(facts=facts),
+                _filed_fact("wall_ms", fmt.duration(facts.wall_ms)),
+                _filed_fact("api_calls", fmt.count(facts.api_calls)),
+                _filed_fact("output_tokens", fmt.count(facts.output_tokens)),
+                _filed_fact("reported_cost_usd", fmt.money(facts.reported_cost_usd))
+                if facts.reported_cost_usd is not None
+                else None,
+                _skills(facts=facts),
+            ),
             _prs(facts=facts),
         ]
     ]
 
 
-def _continues(*, facts: SessionFacts) -> Html | None:
+def _continues(*, facts: SessionFacts) -> tuple[_Ranked, ...]:
     """The session this one carries on from, linked where the store holds it, and how it came."""
     session = facts.continues_session_id
     if session is None:
-        return None
+        return ()
     link = htpy.a(href=f"/session/{quote(session)}")[session]
-    return htpy.fragment[
-        [
-            parts.labelled(name="continues_session_id", value=link)
-            if facts.continues_held
-            else _fact("continues_session_id", session),
-            _fact("continues_via", facts.continues_via),
-        ]
-    ]
+    return (
+        _Ranked(_Rank.FILED, parts.labelled(name="continues_session_id", value=link))
+        if facts.continues_held
+        else _filed_fact("continues_session_id", session),
+        _filed_fact("continues_via", facts.continues_via),
+    )
 
 
-def _skills(*, facts: SessionFacts) -> Html:
+def _skills(*, facts: SessionFacts) -> _Ranked:
     """The skills the session loaded, and the count of what its query left behind.
 
     Composed rather than printed, so the pane's own cut cannot take the count off the end of
@@ -202,15 +292,18 @@ def _skills(*, facts: SessionFacts) -> Html:
     member.
     """
     if not facts.skills:
-        return _fact("skills", None)
-    return parts.labelled(
-        name="skills",
-        value=htpy.span[
-            [
-                ", ".join(cuts.member(skill) for skill in facts.skills),
-                parts.more(cut=facts.skills_cut),
-            ]
-        ],
+        return _filed_fact("skills", None)
+    return _Ranked(
+        _Rank.FILED,
+        parts.labelled(
+            name="skills",
+            value=htpy.span[
+                [
+                    ", ".join(cuts.member(skill) for skill in facts.skills),
+                    parts.more(cut=facts.skills_cut),
+                ]
+            ],
+        ),
     )
 
 
@@ -240,77 +333,69 @@ def _turn(*, facts: TurnFacts) -> Html:
             ]
             if facts.command_name is not None
             else None,
-            htpy.dl(".facts")[
-                [
-                    _fact("turn_index", fmt.count(facts.turn_index)),
-                    _fact("origin", facts.origin) if facts.origin else None,
-                    _fact("started_at", fmt.clock(facts.started_at)),
-                    _fact("interrupted", fmt.flag(facts.interrupted))
-                    if facts.interrupted
-                    else None,
-                    _fact("replayed", fmt.flag(facts.replayed)),
-                    _fact("api_calls", fmt.count(facts.api_calls)),
-                    _fact("tool_calls", fmt.count(facts.tool_calls)),
-                    _fact("tool_errors", fmt.count(facts.tool_errors)),
-                    _fact("cost_usd", fmt.money(facts.cost_usd)),
-                    _fact("unpriced_api_calls", fmt.count(facts.unpriced_api_calls)),
-                ]
-            ],
+            _sheet(
+                _headline_fact("cost_usd", fmt.money(facts.cost_usd)),
+                _counted_fact("api_calls", facts.api_calls),
+                _counted_fact("tool_calls", facts.tool_calls),
+                _counted_fact("tool_errors", facts.tool_errors),
+                _counted_fact("unpriced_api_calls", facts.unpriced_api_calls),
+                _headline_fact("started_at", fmt.clock(facts.started_at)),
+                # A session older than the field reads as false too, so only a yes is printed.
+                _flag_fact("interrupted", facts.interrupted or None),
+                _flag_fact("replayed", facts.replayed),
+                _filed_fact("turn_index", fmt.count(facts.turn_index)),
+                _recorded_fact("origin", facts.origin),
+            ),
         ]
     ]
 
 
 def _run(*, facts: RunFacts) -> Html:
-    return htpy.dl(".facts")[
-        [
-            _fact("run_id", facts.run_id),
-            _fact("agent_type", facts.agent_type),
-            _fact("model", facts.model),
-            _fact("spawn_depth", fmt.count(facts.spawn_depth)),
-            _fact("is_fork", fmt.flag(facts.is_fork)),
-            _fact("background", fmt.flag(facts.background))
-            if facts.background is not None
-            else None,
-            _fact("stopped_by_user", fmt.flag(facts.stopped_by_user))
-            if facts.stopped_by_user
-            else None,
-            _fact("started_at", fmt.clock(facts.started_at)),
-            _fact("wall_ms", fmt.duration(facts.wall_ms)),
-            _fact("turns", fmt.count(facts.turns)),
-            _fact("api_calls", fmt.count(facts.api_calls)),
-            _fact("tool_calls", fmt.count(facts.tool_calls)),
-            _fact("tool_errors", fmt.count(facts.tool_errors)),
-            _fact("compactions", fmt.count(facts.compactions)),
-            _fact("cost_usd", fmt.money(facts.cost_usd)),
-            _fact("unpriced_api_calls", fmt.count(facts.unpriced_api_calls)),
-            _fact("output_tokens", fmt.count(facts.output_tokens)),
-        ]
-    ]
+    return _sheet(
+        _headline_fact("cost_usd", fmt.money(facts.cost_usd)),
+        _headline_fact("wall_ms", fmt.duration(facts.wall_ms)),
+        _headline_fact("model", facts.model),
+        _counted_fact("api_calls", facts.api_calls),
+        _counted_fact("tool_calls", facts.tool_calls),
+        _counted_fact("tool_errors", facts.tool_errors),
+        _counted_fact("compactions", facts.compactions),
+        _counted_fact("unpriced_api_calls", facts.unpriced_api_calls),
+        _headline_fact("started_at", fmt.clock(facts.started_at)),
+        # Only a yes, for the reason a turn's `interrupted` is.
+        _flag_fact("stopped_by_user", facts.stopped_by_user or None),
+        _flag_fact("is_fork", facts.is_fork),
+        _flag_fact("background", facts.background),
+        _filed_fact("run_id", facts.run_id),
+        _filed_fact("agent_type", facts.agent_type),
+        _filed_fact("spawn_depth", fmt.count(facts.spawn_depth)),
+        _filed_fact("turns", fmt.count(facts.turns)),
+        _filed_fact("output_tokens", fmt.count(facts.output_tokens)),
+    )
 
 
 def _call(*, facts: CallFacts) -> Html:
-    return htpy.dl(".facts")[
-        [
-            _fact("call_index", fmt.count(facts.call_index)),
-            _fact("model", facts.model),
-            _fact("fallback_from", facts.fallback_from) if facts.fallback_from else None,
-            _fact("effort", facts.effort),
-            _fact("stop_reason", facts.stop_reason),
-            _fact("attribution_skill", facts.attribution_skill),
-            _fact("started_at", fmt.clock(facts.started_at)),
-            _fact("tool_calls", fmt.count(facts.tool_calls)),
-            _fact("input_tokens", fmt.count(facts.input_tokens)),
-            _fact("output_tokens", fmt.count(facts.output_tokens)),
-            _fact("thinking_tokens", fmt.count(facts.thinking_tokens))
-            if facts.thinking_tokens
-            else None,
-            _fact("thinking_ms", fmt.duration(facts.thinking_ms)) if facts.thinking_ms else None,
-            _fact("cache_read_tokens", fmt.count(facts.cache_read_tokens)),
-            _fact("cache_creation_tokens", fmt.count(facts.cache_creation_tokens)),
-            _fact("cost_usd", fmt.money(facts.cost_usd)),
-            _fact("unpriced_api_calls", fmt.count(facts.unpriced_api_calls)),
-        ]
-    ]
+    return _sheet(
+        _headline_fact("cost_usd", fmt.money(facts.cost_usd)),
+        _headline_fact("model", facts.model),
+        _headline_fact("output_tokens", fmt.count(facts.output_tokens)),
+        _counted_fact("thinking_tokens", facts.thinking_tokens)
+        if facts.thinking_tokens is not None
+        else None,
+        _counted_fact("tool_calls", facts.tool_calls),
+        _counted_fact("unpriced_api_calls", facts.unpriced_api_calls),
+        _headline_fact("started_at", fmt.clock(facts.started_at)),
+        _noted_fact("fallback_from", facts.fallback_from),
+        _filed_fact("call_index", fmt.count(facts.call_index)),
+        _filed_fact("effort", facts.effort),
+        _filed_fact("stop_reason", facts.stop_reason),
+        _filed_fact("attribution_skill", facts.attribution_skill),
+        _filed_fact("input_tokens", fmt.count(facts.input_tokens)),
+        _filed_fact("cache_read_tokens", fmt.count(facts.cache_read_tokens)),
+        _filed_fact("cache_creation_tokens", fmt.count(facts.cache_creation_tokens)),
+        _filed_fact("thinking_ms", fmt.duration(facts.thinking_ms))
+        if facts.thinking_ms is not None
+        else None,
+    )
 
 
 def _tool(*, facts: ToolFacts, suffix: str) -> Html:
@@ -326,25 +411,19 @@ def _tool(*, facts: ToolFacts, suffix: str) -> Html:
             ]
             if facts.run_id
             else None,
-            htpy.dl(".facts")[
-                [
-                    _fact("tool_index", fmt.count(facts.tool_index)),
-                    _fact("name", facts.name),
-                    _fact("server_side", fmt.flag(facts.server_side)),
-                    _fact("is_error", fmt.flag(facts.is_error)),
-                    _fact("incomplete", fmt.flag(facts.incomplete)),
-                    _fact("hidden_failure", facts.hidden_failure) if facts.hidden_failure else None,
-                    _fact("denial_kind", facts.denial_kind) if facts.denial_kind else None,
-                    _fact("permission_source", facts.permission_source)
-                    if facts.permission_source
-                    else None,
-                    _fact("permission_reason", facts.permission_reason)
-                    if facts.permission_reason
-                    else None,
-                    _fact("started_at", fmt.clock(facts.started_at)),
-                    _fact("wall_ms", fmt.duration(facts.wall_ms)),
-                ]
-            ],
+            _sheet(
+                _headline_fact("name", facts.name),
+                _headline_fact("wall_ms", fmt.duration(facts.wall_ms)),
+                _headline_fact("started_at", fmt.clock(facts.started_at)),
+                _flag_fact("is_error", facts.is_error),
+                _noted_fact("hidden_failure", facts.hidden_failure),
+                _noted_fact("denial_kind", facts.denial_kind),
+                _flag_fact("incomplete", facts.incomplete),
+                _flag_fact("server_side", facts.server_side),
+                _filed_fact("tool_index", fmt.count(facts.tool_index)),
+                _recorded_fact("permission_source", facts.permission_source),
+                _recorded_fact("permission_reason", facts.permission_reason),
+            ),
             # A result too large for the transcript was written to a file beside it, and that
             # file has a page of its own — so the pane says where it went rather than showing
             # an empty result.
@@ -364,34 +443,30 @@ def _tool(*, facts: ToolFacts, suffix: str) -> Html:
 
 
 def _compaction(*, facts: CompactionFacts) -> Html:
-    return htpy.dl(".facts")[
-        [
-            _fact("trigger", facts.trigger),
-            _fact("timestamp", fmt.clock(facts.timestamp)),
-            _fact("pre_tokens", fmt.count(facts.pre_tokens)),
-            _fact("post_tokens", fmt.count(facts.post_tokens)),
-            _fact("duration_ms", fmt.duration(facts.duration_ms)),
-            *(_summary_request(facts=facts) if facts.model else ()),
-        ]
-    ]
+    return _sheet(
+        _headline_fact("pre_tokens", fmt.count(facts.pre_tokens)),
+        _headline_fact("post_tokens", fmt.count(facts.post_tokens)),
+        _headline_fact("duration_ms", fmt.duration(facts.duration_ms)),
+        *(_summary_request(facts=facts) if facts.model else ()),
+        _headline_fact("timestamp", fmt.clock(facts.timestamp)),
+        _filed_fact("trigger", facts.trigger),
+    )
 
 
-def _summary_request(*, facts: CompactionFacts) -> tuple[Html, ...]:
+def _summary_request(*, facts: CompactionFacts) -> tuple[_Ranked, ...]:
     """What the model was paid to write the summary, on a compaction that recorded it."""
     return (
-        _fact("model", facts.model),
-        _fact("input_tokens", fmt.count(facts.input_tokens)),
-        _fact("output_tokens", fmt.count(facts.output_tokens)),
-        _fact("cache_read_tokens", fmt.count(facts.cache_read_tokens)),
-        _fact("cache_creation_tokens", fmt.count(facts.cache_creation_tokens)),
-        _fact("cost_usd", fmt.money(facts.cost_usd)),
+        _headline_fact("cost_usd", fmt.money(facts.cost_usd)),
+        _filed_fact("model", facts.model),
+        _filed_fact("input_tokens", fmt.count(facts.input_tokens)),
+        _filed_fact("output_tokens", fmt.count(facts.output_tokens)),
+        _filed_fact("cache_read_tokens", fmt.count(facts.cache_read_tokens)),
+        _filed_fact("cache_creation_tokens", fmt.count(facts.cache_creation_tokens)),
     )
 
 
 def _bucket(*, facts: BucketFacts) -> Html:
-    return htpy.dl(".facts")[
-        [
-            _fact("cost_usd", fmt.money(facts.cost_usd)),
-            _fact("unpriced_api_calls", fmt.count(facts.unpriced_api_calls)),
-        ]
-    ]
+    return _sheet(
+        _headline_fact("cost_usd", fmt.money(facts.cost_usd)),
+        _counted_fact("unpriced_api_calls", facts.unpriced_api_calls),
+    )

@@ -121,8 +121,12 @@ What each page shows and cites: `docs/viewer.md`. One package per page under `sr
 - **Reading pane** — the right column, displaying one node in full
 - **Body** — one node's rendered content (title, facts, enrichment, details), shown in the reading pane or an expansion
 - **Crumb chain** — the navigation line above the reading pane: home, the session's harness, project, and every ancestor down to the node
-- **Facts** — the labelled store fields under the title; labels live in `src/hyphae/view/text/labels.py`
-- **Enrichment block** — what a pass wrote about the node (description, tags, friction), marked with `✨`
+- **Facts** — the labelled store fields under the title, each printed at one rank: *headline*, *chip* or *filed*; labels live in `src/hyphae/view/text/labels.py`
+- **Headline** — a fact in large type: one of the few a reader opens the node for; a count earns it only above zero
+- **Chip** — a fact printed only because an exception happened, such as a failed call or an interrupted turn
+- **Filed fact** — any other fact, zeros and dashes included, folded under "More facts"
+- **Lede** — the first sentence of a pass's description, which heads the pane; the enrichment block reads on from it (`view/text/format.py:lede`)
+- **Enrichment block** — what a pass wrote about the node past its lede (tags, the rest of the description, friction), marked with `✨`
 - **Detail** — a large value previewed in the reading pane, cut at 4,000 characters with the rest fetched on demand (`?detail=`)
 - **Detail spec** — the declaration of a Detail (name, full-fetch function, route, and writer); node specs live in `src/hyphae/view/detail.py:DETAILS`, pass lines in `src/hyphae/view/enrichment.py:LINES`
 - **Children log** — the paged table of one child kind under the details (`?log=`)
