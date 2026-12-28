@@ -9,6 +9,7 @@ declares, and the gallery, which serves each entry as a page you can open. A reg
 import re
 from enum import StrEnum
 from typing import NamedTuple
+from urllib.parse import quote
 
 from hyphae.view.citation import QUERY_URL
 from tests.conftest import (
@@ -27,6 +28,7 @@ from tests.conftest import (
     GIT_DIFF,
     HEREDOC,
     MAIN,
+    MYCELIA,
     OFFLOAD_FILE,
     RESUME,
     SENDERS,
@@ -70,7 +72,8 @@ class Scenario(NamedTuple):
     """The route the app declares for this URL, where the key is that route with a slot filled
     or renamed.
 
-    Empty for every entry whose key is the route itself, which is all of them but the node page.
+    Empty for every entry whose key is the route itself, which is all of them but the node page
+    and the narrowed session list.
     """
 
 
@@ -112,6 +115,20 @@ NODE_PAGE = "/session/{session_id}/thread/{source}/{kind}/{node_id}"
 SCENARIOS: dict[str, Scenario] = {
     "/": Scenario("/", "Projects", Group.PAGES),
     "/sessions": Scenario("/sessions", "Session list", Group.PAGES),
+    # The list as a reader narrows it: ranked by a column, and down to one project.
+    "/sessions?sort={sort}": Scenario(
+        "/sessions?sort=tool_errors",
+        "Session list, most errors first",
+        Group.PAGES,
+        served="/sessions",
+    ),
+    "/sessions?project={project}": Scenario(
+        f"/sessions?project={quote(MYCELIA, safe='')}",
+        "Session list, one project's",
+        Group.PAGES,
+        note="One harness recorded every row, so the page says so once instead of on each.",
+        served="/sessions",
+    ),
     # The three pages that are not nodes: where a session failed, a thread's raw transcript,
     # and a file a tool wrote.
     "/session/{session_id}/errors": Scenario(
@@ -371,7 +388,8 @@ SCENARIOS: dict[str, Scenario] = {
 }
 
 # Every route template the app has to declare to serve the list, which is one per key but for
-# the node page's four. The completeness leaves compare against this rather than the keys.
+# the node page's four and the session list's two. The completeness leaves compare against this
+# rather than the keys.
 SERVED_ROUTES = {scenario.served or key for key, scenario in SCENARIOS.items()}
 
 

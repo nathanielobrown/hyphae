@@ -135,10 +135,10 @@ def test_the_session_list_shows_what_the_model_said_about_each_session(
         # ...each described row showing a head of what the pass wrote, and both its tags...
         assert row["description"] == cut(description, bounds.LIST_WIDTHS.head_chars)
         assert (row["category"], row["outcome"]) == (category, outcome)
-        # ...with a space before the first pill. A tag carries a right margin and no left one,
-        # so without it the pill's border touches the last word of the description.
+        # ...the tags first, because the line stops where the column ends and the description is
+        # what can lose its tail, and a space between each two.
         assert reads(listing, "data-enrichment", session_id) == " ".join(
-            f"{row['description']} {row['category']} {row['outcome']}".split()
+            f"{row['category']} {row['outcome']} {row['description']}".split()
         )
     # ...and a session the pass never reached carrying nothing at all beside it.
     assert values(listing, "data-enrichment") == described
@@ -156,17 +156,16 @@ def test_the_session_list_shows_what_the_model_said_about_each_session(
     assert row["description"] == cut(sentence, bounds.LIST_WIDTHS.head_chars)
 
 
-def test_the_work_cell_counts_the_turn_categories_a_pass_described(
+def test_a_row_counts_the_turn_categories_a_pass_described(
     enriched_client: TestClient,
     enriched_store: duckdb.DuckDBPyConnection,
     client: TestClient,
 ) -> None:
     """A row says what kind of work its session's turns were, ranked and cut.
 
-    The one column of the list a pass writes rather than the store reads: a session's turn
-    categories say what it spent its time on, which no count of turns or tools does. It is
-    absent from a store no pass has run over — an empty column would be a claim the store
-    cannot support.
+    A session's turn categories say what it spent its time on, which no count of turns or
+    tools does. They are absent from a store no pass has run over: naming none would be a
+    claim the store cannot support.
     """
     row = fields(enriched_client.get("/sessions").text, "data-session-id", SPINE)
     kinds = enriched_store.execute(
@@ -176,7 +175,7 @@ def test_the_work_cell_counts_the_turn_categories_a_pass_described(
     ).fetchall()
     assert kinds, "the described corpus no longer describes this session's turns"
     assert row["work"] == ", ".join(f"{name} ×{turns}" for name, turns in kinds)
-    # A store with no enrichment tables at all renders the same row without the column.
+    # A store with no enrichment tables at all renders the same row without them.
     assert "work" not in fields(client.get("/sessions").text, "data-session-id", SPINE)
 
 

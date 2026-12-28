@@ -42,6 +42,7 @@ from hyphae.store.trace_store import StoreExporter
 from hyphae.view import bounds
 from hyphae.view.enrichment import enriched
 from tests.conftest import INVENTED_PROJECT_SESSION, MYCELIA, NO_WAIT, SPINE
+from tests.planted import PLANTED_LONG_PROJECT
 
 # One expensive store, built once per worker: every leaf here reads the enriched corpus.
 pytestmark = pytest.mark.xdist_group("corpus_store")
@@ -266,7 +267,7 @@ def test_the_projects_the_filter_box_suggests(repository: SessionRepository) -> 
         Project("/Users/nob/repos/mac_settings", 1),
         Project("/Users/nob/repos/writer", 1),
         Project("/home/user/project", 1),
-        Project("/invented/project", 1),
+        Project(PLANTED_LONG_PROJECT, 1),
         Project("/repo", 1),
     ]
 

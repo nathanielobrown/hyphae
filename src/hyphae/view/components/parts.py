@@ -51,29 +51,21 @@ def stacked(
     secondary_field: str,
     secondary: str,
     unit: str | None,
-    primary_mark: Html | None,
-    secondary_mark: Html | None,
 ) -> Html:
     """One two-line cell: the value a reader scans a column for, and the texture under it.
 
     Both halves are labelled, so a test reads either without matching prose, and the unit word
     sits outside the labelled span — what a reader sees is a number and a word, what a
     `data-field` carries is the value the store holds.
-
-    A mark hangs off whichever line owns what it qualifies, which is why there are two slots:
-    the session list stacks output tokens under a cost and marks the cost, the projects landing
-    stacks a cost under a count and marks the cost again.
     """
     return htpy.fragment[
         [
             htpy.span(data_field=field, class_="primary")[primary],
-            primary_mark,
             htpy.span(".secondary")[
                 [
                     htpy.span(data_field=secondary_field)[secondary],
-                    secondary_mark,
                     # The space before the unit is a child of its own: htpy emits none between
-                    # elements, and this one is the difference between `0 errors` and `0errors`.
+                    # elements, and this one is the difference between `4m active` and `4mactive`.
                     [" ", unit] if unit else None,
                 ]
             ],
@@ -121,10 +113,10 @@ def pager(*, name: str, pages: Pager) -> Html:
 
 
 def badge(*, step: str, field: str, value: float) -> Html:
-    """One half of a NavTree row's cost: the number, and the step standing for its share.
+    """A cost on the ground its share earns: the number, and the step standing for the share.
 
-    Written once because a row with agent runs under it draws two of them, its own spend and
-    its subtree's, and each takes the step its own share earns. This is the markup the ceiling
+    A NavTree row with agent runs under it draws two of them, its own spend and its subtree's,
+    and a row of the session list one. This is the markup the ceiling
     in `view/bounds.py` is measured over.
     """
     return htpy.span(class_=f"badge {step}", data_field=field)[fmt.money(value)]

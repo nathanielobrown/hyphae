@@ -1,8 +1,19 @@
 """The frame every page is served in, and the three slots a page fills."""
 
+from enum import StrEnum
+
 import htpy
 
 from hyphae.view.components import Html
+from hyphae.view.links import LIST_URL
+
+
+class Section(StrEnum):
+    """The two pages the masthead links from everywhere, each worth the URL it is served at."""
+
+    PROJECTS = "/"
+    SESSIONS = LIST_URL
+
 
 # The dev reload client, which `hp view --dev` alone puts on a page: it listens on
 # `/dev/reload` and reloads when a stylesheet or a component is saved (`view/dev.py`). Built
@@ -33,13 +44,15 @@ def page(
     main: Html,
     footer: Html | None,
     dev: bool,
+    section: Section | None = None,
 ) -> Html:
     """One whole document: `tab_title` in the tab, `main` under the masthead, `footer` last.
 
     `scripts` is what a page needs beyond htmx — only the node page has any. `footer` is the
     citation frame, which the node page leaves `None` and stands inside its reading pane
     instead, because that page's scrollers are its two columns and a document footer under them
-    would never come into view.
+    would never come into view. `section` is which of the masthead's own pages this is, for the
+    two that are one.
     """
     return htpy.html(lang="en")[
         [
@@ -72,10 +85,28 @@ def page(
             ],
             htpy.body[
                 [
-                    htpy.nav(id="masthead")[htpy.a(href="/")["hyphae"]],
+                    _masthead(section=section),
                     htpy.main[main],
                     footer,
                 ]
+            ],
+        ]
+    ]
+
+
+def _masthead(*, section: Section | None) -> Html:
+    """The one line across the top of every page: the way home, and the two lists."""
+    return htpy.nav(id="masthead")[
+        [
+            htpy.a(".brand", href=Section.PROJECTS)["hyphae"],
+            [
+                [
+                    " ",
+                    htpy.a(href=where, aria_current="page" if where is section else None)[
+                        where.name.capitalize()
+                    ],
+                ]
+                for where in Section
             ],
         ]
     ]

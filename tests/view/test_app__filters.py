@@ -12,6 +12,7 @@ import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
+from hyphae.models.harness import Harness
 from hyphae.store.sessions import FILTERS
 from hyphae.view.app import build_app
 from hyphae.view.pages.sessions.routes import LIST_KEYS
@@ -24,7 +25,9 @@ from tests.view.conftest import (
     CUT,
     Planter,
     fields,
+    inside,
     one,
+    reads,
     values,
 )
 
@@ -83,8 +86,17 @@ def test_a_row_and_a_node_page_name_the_harness_that_recorded_the_session(
     # If one session of the corpus is Codex's, then the filter finds it alone...
     page = mixed.get("/sessions", params={"harness": "codex"}).text
     assert values(page, "data-session-id") == [SPINE]
-    # ...under its own name...
-    assert fields(page, "data-session-id", SPINE)["harness"] == "Codex"
+    # ...under its own name, said once over the table since every row of the page shares it...
+    assert fields(page, "id", "list-head")["harness"] == "Codex"
+    assert "harness" not in fields(page, "data-session-id", SPINE)
+    # ...where a page of both names each row's own...
+    both = mixed.get("/sessions").text
+    assert "harness" not in fields(both, "id", "list-head")
+    assert fields(both, "data-session-id", SPINE)["harness"] == "Codex"
+    named = [
+        fields(both, "data-session-id", row)["harness"] for row in values(both, "data-session-id")
+    ]
+    assert set(named) == {"Claude Code", "Codex"}
     # ...the project it ran in says both ran there...
     landing = mixed.get("/").text
     assert fields(landing, "data-project", MYCELIA)["harnesses"] == "Claude Code, Codex"
@@ -176,6 +188,33 @@ def test_a_form_submitted_with_every_key_filled_in_is_still_a_narrowing(
     assert set(shown) < set(values(client.get("/sessions").text, "data-session-id"))
 
 
+def test_the_form_comes_back_showing_what_is_in_force(client: TestClient) -> None:
+    """The filters the URL carried are marked and filled in, and the ones it did not are not."""
+    bare = client.get("/sessions").text
+    asked = client.get("/sessions", params={"harness": "claude_code", "errors": "2"}).text
+
+    def marked(page: str) -> list[str]:
+        return re.findall(r'<label data-filter="([^"]*)" class="on">', page)
+
+    assert (marked(bare), marked(asked)) == ([], ["harness", "errors"])
+    # Nothing in force is nothing to clear.
+    assert ">clear</a>" not in bare and ">clear</a>" in asked
+    # A box says what it takes...
+    assert "min errors" in reads(bare, "data-filter", "errors")
+    assert inside(asked, "data-filter", "errors", "value") == ["2"]
+    # ...and the one closed set is picked from rather than typed: every harness there is...
+    assert inside(bare, "data-filter", "harness", "value") == [*Harness]
+
+    def selected(page: str) -> list[str]:
+        return re.findall(r'<option value="([^"]*)" selected>', page)
+
+    assert (selected(bare), selected(asked)) == ([""], ["claude_code"])
+    # ...with one this build does not know offered back, or an empty list would read "any".
+    unknown = client.get("/sessions", params={"harness": "emacs"}).text
+    assert values(unknown, "data-session-id") == []
+    assert selected(unknown) == ["emacs"]
+
+
 def test_a_filter_rides_the_links_and_the_citation(client: TestClient) -> None:
     """A filter survives re-sorting and paging, and the footer says the list was filtered."""
     page = client.get(
@@ -183,6 +222,7 @@ def test_a_filter_rides_the_links_and_the_citation(client: TestClient) -> None:
     ).text
     # Every heading link and every pager link carries the filter, so changing the order or
     # turning the page does not quietly widen the list back to the corpus...
+    # The masthead's own way back to the whole list is the one that does not.
     links = re.findall(r'href="(/sessions\?[^"]*)"', page)
     assert links
     for link in links:

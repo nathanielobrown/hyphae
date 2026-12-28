@@ -10,6 +10,7 @@ import datetime as dt
 import re
 from collections.abc import Mapping
 from html import unescape
+from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 import pytest
@@ -21,6 +22,7 @@ from hyphae.store.sessions import DIRECTIONS, SESSIONS, SORTS
 from hyphae.view import bounds
 from hyphae.view.app import build_app
 from hyphae.view.links import DEFAULT_DIRECTION, DEFAULT_SORT
+from hyphae.view.nodes import STEPS
 from hyphae.view.pages.sessions.models import HEADINGS
 from hyphae.view.pages.sessions.routes import ARIA_SORT
 from hyphae.view.text import format as fmt
@@ -63,41 +65,91 @@ def sessions(store: duckdb.DuckDBPyConnection) -> list[str]:
 def test_the_list_holds_every_session_with_its_own_numbers(
     client: TestClient, store: duckdb.DuckDBPyConnection
 ) -> None:
-    """The list is one row per session, its counts stacked two to a cell over that session's
-    rollup — the primary someone scans for, and the texture under it."""
+    """The list is one row per session, its numbers that session's own rollup — and a zero
+    among them is an empty cell, so the numbers a row does print are the ones worth reading."""
     page = client.get("/sessions").text
     # Every session gets a row, and the default order is newest first...
     assert values(page, "data-session-id") == sessions(store)
-    # ...whose cells are that session's rollup, not a number computed anywhere else.
+    # ...whose cells are that session's rollup, not a number computed anywhere else. Every row
+    # rather than one, because the corpus's zeros are spread across it.
+    plain_counts = ("turns", "api_calls", "tool_calls", "agent_runs", "compactions")
+    rollups = store.execute(
+        f"SELECT session_id, {', '.join(plain_counts)}, round(cost_usd, 4), unpriced_api_calls,"
+        " wall_ms, active_ms, started_at FROM session_rollups"
+    ).fetchall()
+    printed: set[str] = set()
+    for session_id, *numbers, cost, unpriced, wall, active, started in rollups:
+        row = fields(page, "data-session-id", session_id)
+        for name, number in zip(plain_counts, numbers, strict=True):
+            assert row[name] == (counted(number) if number else ""), (session_id, name)
+            printed |= {f"{name} {'some' if number else 'none'}"}
+        assert row["cost_usd"] == (money(cost) if cost or unpriced else ""), session_id
+        assert row["started_at"] == fmt.when(started)
+        # How much of the clock was work is a second line only where it reads apart from the
+        # first: a row saying `1m 47s` twice has said one thing.
+        assert row["wall_ms"] == fmt.duration(wall)
+        apart = active is not None and fmt.duration(active) != fmt.duration(wall)
+        assert row.get("active_ms") == (fmt.duration(active) if apart else None), session_id
+        # The unit word stands off the number under it, which no `data-field` carries.
+        if apart:
+            assert f"{fmt.duration(active)} active" in reads(page, "data-session-id", session_id)
+        printed |= {"apart" if apart else "alike"}
+    # The corpus really did hold both arms of each of those choices.
+    assert {"apart", "alike"} <= printed
+    assert {f"{name} {arm}" for name in plain_counts for arm in ("some", "none")} <= printed
+
+
+def test_a_row_tells_a_repeated_time_and_an_unpriced_zero_apart_from_a_blank(
+    plant: Planter,
+) -> None:
+    """The two choices the corpus records no session for, planted on the spine.
+
+    INVENTED numbers on a recorded session: it worked the whole time it was open, and called
+    only models the price table lacks.
+    """
+    path = plant(
+        (
+            "UPDATE sessions SET active_ms ="
+            " (SELECT wall_ms FROM session_rollups WHERE session_id = ?) WHERE id = ?",
+            [SPINE, SPINE],
+        ),
+        ("UPDATE api_calls SET cost_usd = NULL WHERE session_id = ?", [SPINE]),
+    )
+    with TestClient(build_app(path)) as planted:
+        page = planted.get("/sessions").text
     row = fields(page, "data-session-id", SPINE)
-    turns, api_calls, tool_calls, compactions, cost, tokens, wall, active, started = one(
-        store,
-        "SELECT turns, api_calls, tool_calls, compactions, cost_usd, output_tokens,"
-        " wall_ms, active_ms, started_at FROM session_rollups WHERE session_id = ?",
-        [SPINE],
+    # The same words twice would say one thing twice.
+    assert row["wall_ms"] and "active_ms" not in row
+    # Nothing priced is not nothing spent, so this zero prints where a free session's does not.
+    assert row["cost_usd"] == money(0)
+    assert any(
+        "price table lacks" in said for said in inside(page, "data-session-id", SPINE, "title")
     )
-    (errors,) = one(
-        store,
-        "SELECT count(*) FROM live_tool_calls WHERE session_id = ? AND is_error",
-        [SPINE],
-    )
-    # The four plain counts, each through the same formatter every count on the page uses...
-    assert row["turns"] == counted(turns)
-    assert row["api_calls"] == counted(api_calls)
-    assert row["tool_calls"] == counted(tool_calls)
-    assert row["compactions"] == counted(compactions)
-    # ...the stacked cells, whose secondary is the texture the recompose demoted rather than
-    # dropped: what the errors were a rate of, what the spend bought, how long of the wall
-    # clock was work. `tests/view/text/test_format.py` owns what each of these strings looks like;
-    # this leaf owns which of the session's values reaches which cell.
-    assert (row["error_rate"], row["tool_errors"]) == (fmt.share(errors, tool_calls), str(errors))
-    assert (row["cost_usd"], row["output_tokens"]) == (money(cost), counted(tokens))
-    assert (row["wall_ms"], row["active_ms"]) == (fmt.duration(wall), fmt.duration(active))
-    assert row["started_at"] == fmt.when(started)
-    # ...and the unit word stands off the number under it, which is the one thing on this row
-    # no `data-field` carries: `0 errors`, never `0errors`. The space is written as an
-    # expression because a literal one is the formatter's to drop (`_parts.html`).
-    assert f"{errors} errors" in reads(page, "data-session-id", SPINE)
+
+
+def test_a_cost_is_grounded_by_its_share_of_the_dearest_on_the_page(
+    client: TestClient, store: duckdb.DuckDBPyConnection
+) -> None:
+    """Every cost a row prints wears the NavTree's badge, deeper the dearer, the dearest deepest."""
+    dear = [
+        row[0]
+        for row in store.execute(
+            "SELECT session_id FROM session_rollups WHERE cost_usd > 0 ORDER BY cost_usd DESC"
+        ).fetchall()
+    ]
+    page = client.get("/sessions").text
+
+    def depth(session_id: str) -> int:
+        (step,) = (
+            int(found.removeprefix("badge s"))
+            for found in inside(page, "data-session-id", session_id, "class")
+            if found.startswith("badge s")
+        )
+        return step
+
+    depths = [depth(session_id) for session_id in dear]
+    assert depths == sorted(depths, reverse=True)
+    assert depths[0] == STEPS > depths[-1]
 
 
 @pytest.mark.xdist_group("corpus_sweep")
@@ -143,10 +195,10 @@ def test_the_list_reads_the_clock_at_render_rather_than_at_startup(
     assert elapsed(dt.timedelta(days=3)) == "3d ago"
 
 
-def test_the_errors_cell_shows_a_rate_over_the_count_it_sorts_by(
+def test_the_errors_cell_shows_the_count_it_sorts_by_over_its_rate(
     client: TestClient, store: duckdb.DuckDBPyConnection
 ) -> None:
-    """A row's errors read as a share of the tools it ran, over the count itself.
+    """A row's errors read as a count, linked to the failures, over their share of its tools.
 
     Both recorded failing-tool sessions, because the pair is what makes the rate worth
     showing: one error in five calls and one in seven are the same count and different rates.
@@ -163,6 +215,19 @@ def test_the_errors_cell_shows_a_rate_over_the_count_it_sorts_by(
         row = fields(page, "data-session-id", session_id)
         assert row["error_rate"] == fmt.share(errors, tool_calls)
         assert row["tool_errors"] == counted(errors)
+        # The number leads to what it counted.
+        (link,) = (
+            href
+            for href in inside(page, "data-session-id", session_id, "href")
+            if href.endswith("/errors")
+        )
+        assert len(values(client.get(link).text, "data-error")) == errors
+    # A session nothing failed in says nothing, rather than `0` and `0.0%` on most rows.
+    clean = set(sessions(store)) - {row[0] for row in failing}
+    assert clean
+    for session_id in clean:
+        row = fields(page, "data-session-id", session_id)
+        assert row["tool_errors"] == "" and "error_rate" not in row
     # The rates differ, so a cell showing the count where the rate belongs would fail above.
     assert len({fields(page, "data-session-id", row[0])["error_rate"] for row in failing}) > 1
 
@@ -195,15 +260,15 @@ def test_every_number_a_list_row_prints_carries_its_separators(
     )
     with TestClient(build_app(path)) as planted:
         row = fields(planted.get("/sessions").text, "data-session-id", SPINE)
-    # Every number the row prints is either grouped in threes or the dash a NULL prints...
-    counts = ("turns", "api_calls", "tool_calls", "compactions", "tool_errors", "output_tokens")
+    # Every number the row prints is either grouped in threes or the blank a zero prints...
+    counts = ("turns", "api_calls", "tool_calls", "agent_runs", "compactions", "tool_errors")
     for field in counts:
-        assert re.fullmatch(r"\d{1,3}(,\d{3})*|—", row[field]), f"{field} prints {row[field]!r}"
+        assert re.fullmatch(r"(\d{1,3}(,\d{3})*)?", row[field]), f"{field} prints {row[field]!r}"
     # ...and the plant really did push two of them past the point where that is a claim.
     assert "," in row["turns"] and "," in row["api_calls"]
 
 
-def test_the_subagents_cell_counts_the_runs_of_each_agent_type(
+def test_a_row_counts_the_runs_of_each_agent_type(
     client: TestClient, store: duckdb.DuckDBPyConnection
 ) -> None:
     """A row says which agent types the session spawned and how many runs of each.
@@ -221,7 +286,7 @@ def test_the_subagents_cell_counts_the_runs_of_each_agent_type(
     assert row["agent_types"] == ", ".join(f"{name} ×{runs}" for name, runs in kinds)
 
 
-def test_the_subagents_cell_ranks_by_count_and_says_what_it_cut(plant: Planter) -> None:
+def test_a_rows_agent_types_rank_by_count_and_says_what_it_cut(plant: Planter) -> None:
     """The list is ordered by runs descending and cut like the skills beside it.
 
     Planted twice over: no fixture session runs one agent type twice, and none spawns more
@@ -292,7 +357,7 @@ def test_a_sort_and_its_reverse_are_exact_opposites(
     way the reader asked; the rows that do carry a value are the ones reversal is about.
     """
     # Which sessions carry no value in this column, asked of the query the list ranks rather
-    # than of a table beside it: two of the eleven keys are the query's own arithmetic.
+    # than of a table beside it: two of the keys are the query's own arithmetic.
     listing = library.load("view_sessions").strip().rstrip(";")
     widths = dict.fromkeys(manifest.describe("view_sessions").params, bounds.LIST_WIDTHS.item_chars)
     empty = {
@@ -319,8 +384,13 @@ def test_a_sort_and_its_reverse_are_exact_opposites(
 
 
 @pytest.mark.parametrize("direction", sorted(DIRECTIONS))
+@pytest.mark.parametrize(
+    ("sort", "column"),
+    # A column of its own, and one of the three that share the session's.
+    [("cost_usd", "cost_usd"), ("project_dir", "title")],
+)
 def test_the_sorted_heading_says_which_way_in_arias_own_words(
-    direction: str, client: TestClient
+    sort: str, column: str, direction: str, client: TestClient
 ) -> None:
     """The column in force is the only one marked `aria-sort`, in the words ARIA defines.
 
@@ -328,9 +398,19 @@ def test_the_sorted_heading_says_which_way_in_arias_own_words(
     a screen reader reads. An invalid token is not read as "unsorted" — it is read as nothing
     at all, which is the one thing the mark exists to prevent.
     """
-    page = client.get("/sessions", params={"sort": "cost_usd", "direction": direction}).text
+    page = client.get("/sessions", params={"sort": sort, "direction": direction}).text
     marked = re.findall(r'<th[^>]*\bdata-column="([^"]*)"[^>]*\baria-sort="([^"]*)"', page)
-    assert marked == [("cost_usd", ARIA_SORT[direction])]
+    assert marked == [(column, ARIA_SORT[direction])]
+    # A heading holding three sorts says which of them it is.
+    (head,) = re.findall(r"<thead>.*?</thead>", page, re.DOTALL)
+    assert re.findall(r'aria-current="true">([^<]*)<', head) == [HEADINGS[sort]]
+    # And every sort there is stays a click away, whichever is in force, this one reversed.
+    offered = [
+        parse_qs(urlsplit(unescape(url)).query) for url in re.findall(r'href="([^"]*)"', head)
+    ]
+    assert {link["sort"][0] for link in offered} == set(SORTS)
+    (reverse,) = (link["direction"][0] for link in offered if link["sort"] == [sort])
+    assert reverse != direction
     # And the vocabulary is ARIA's, not a rewording of ours that happens to be longer.
     assert ARIA_SORT[direction] in {"ascending", "descending"}
 

@@ -536,6 +536,10 @@ class _Element(HTMLParser):
         if not self.depth:
             return
         self.attributes.append(found)
+        # Never closed, so it holds nothing and must not hold this element open either.
+        if tag in VOID:
+            self.depth -= 1
+            return
         if (name := found.get("data-field")) is not None:
             self.field = name
             self.field_depth = self.depth
@@ -562,6 +566,8 @@ class _Element(HTMLParser):
 
     @override
     def handle_endtag(self, tag: str) -> None:
+        if tag in VOID:
+            return
         if self.field is not None and self.depth > self.field_depth:
             self.markup[self.field].append(f"</{tag}>")
         if self.depth <= self.field_depth:

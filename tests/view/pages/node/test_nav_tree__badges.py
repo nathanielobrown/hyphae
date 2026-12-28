@@ -296,6 +296,8 @@ def test_a_cost_badge_deepens_at_every_step_and_washes_nothing_but_the_cost(
 ) -> None:
     """What a step is drawn as: a warm wash behind the dollar value, deeper the dearer the node.
 
+    One ladder for the NavTree and the session list, so a depth means the same on both.
+
     The ladder itself is unchanged — the same ten classes `nodes.meter` has always minted — so
     what this reads is only what a step paints, and which element wears it: the class sits on
     the badge and not on the row, because a row draws two badges at two depths. Off the served

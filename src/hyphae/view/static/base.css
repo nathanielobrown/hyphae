@@ -21,12 +21,16 @@ a { color: var(--mark); }
    long list would push the column past the viewport and take the document's scrollbar back. */
 main { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--space-3) var(--space-4); }
 #masthead {
+  display: flex;
+  gap: var(--space-3);
   flex: none;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line);
-  font-weight: 600;
 }
 #masthead a { text-decoration: none; }
+#masthead .brand { font-weight: 600; }
+#masthead [aria-current] { color: var(--ink); text-decoration: underline 2px var(--mark);
+  text-underline-offset: var(--space-2); }
 h1 { font-size: var(--type-title); }
 h2 { font-size: var(--type-head); }
 

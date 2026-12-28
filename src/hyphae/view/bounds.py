@@ -98,8 +98,9 @@ CHUNK = Bound(default=50_000, ceiling=60_000)
 # whichever one sorted second, and from 104 when every string a transcript wrote in a row began
 # saying where it was cut. Raised to 113 when the pages became htpy components: nothing is
 # written between two elements now, so a row costs its markup and its content and none of the
-# whitespace a template's own shape used to leave between a row's cells. A row that costs more
-# is a row a page holds fewer of.
+# whitespace a template's own shape used to leave between a row's cells. Held there when a row
+# began naming its harness and linking its failures, by styling its cells by place rather
+# than by a class on each. A row that costs more is a row a page holds fewer of.
 SESSIONS = Bound(default=113, ceiling=113)
 # The landing page, which a corpus grows the way it grows sessions — one row per project it
 # holds, worktrees folded in. Not a size a URL carries: a reader picks a project rather than

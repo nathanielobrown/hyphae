@@ -130,9 +130,7 @@ def sessions_markup(ask: ListAsk, page: SessionsRead, viewer: ViewerDep) -> Html
     }
     return markup.sessions_page(
         page=page,
-        # One heading per sortable column, in `SORTS` order, each carrying the link that
-        # re-sorts by it.
-        headings=[markup.Heading(key, HEADINGS[key], links[key]) for key in SORTS],
+        headings={key: markup.Heading(HEADINGS[key], links[key]) for key in SORTS},
         sort=ask.sort,
         direction=ask.direction,
         # The same ordering in ARIA's vocabulary, for the heading that marks it: the form and
