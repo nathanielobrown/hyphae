@@ -342,11 +342,11 @@ def node_rows() -> list[Row]:
         Row(
             "Previewed values",
             f"{text.count(budgets.DEAR_PANE_DETAILS)} rendered at "
-            f"{text.count(budgets.worst_rendered_detail_bytes())}: "
+            f"{text.count(budgets.worst_pane_detail_bytes())}: "
             f"{text.count(budgets.worst_details_bytes())}",
             (
                 "budgets.DEAR_PANE_DETAILS",
-                "budgets.worst_rendered_detail_bytes",
+                "budgets.worst_pane_detail_bytes",
                 "budgets.worst_details_bytes",
             ),
         ),

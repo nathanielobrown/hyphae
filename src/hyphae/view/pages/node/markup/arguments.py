@@ -1,19 +1,35 @@
-"""A tool call's arguments as the pane lays them out, and as the fetch behind it brings the rest.
+"""The values a node previews, and a tool call's arguments as one of them.
 
-One layout, two mounts: `section` is the head a pane prints and `whole` is every character of it,
-and both draw `view/arguments.py:Passed` through `_laid_out`.
+A call's arguments are one layout in two mounts: `section` is the head a pane prints and `whole`
+is every character of it, and both draw `view/arguments.py:Passed` through `_laid_out`.
 """
 
+from collections.abc import Sequence
 from typing import assert_never
 
 import htpy
 
 from hyphae.view.arguments import Block, Caption, Edit, Passed, Repeat
 from hyphae.view.components import Html, parts
+from hyphae.view.detail import Detail
 from hyphae.view.pages.node.models import Whole
 from hyphae.view.text import format as fmt
 from hyphae.view.text import highlight
 from hyphae.view.text.labels import label
+
+
+def previews(*, details: Sequence[Detail | Passed]) -> Html:
+    """Every value a kind previews, each with the way to the whole of it.
+
+    For either mount of a node's body: the page and the expansion differ in how much of a value
+    they were handed, never in how it is printed.
+    """
+    return htpy.fragment[
+        [
+            section(passed=item) if isinstance(item, Passed) else parts.detail(item=item)
+            for item in details
+        ]
+    ]
 
 
 def section(*, passed: Passed) -> Html:

@@ -146,15 +146,16 @@ NODE_BYTES = 6_650_000
 # expansion is a row of a hundred asking for the level under it, priced like the per-value
 # fetches a click starts, and what bounds it is the `?log=` cap the reader is already reading
 # under rather than a second cap under that. The arithmetic is `worst_expansion_bytes`: the
-# body's own chrome plus one page of log rows at the widest a row gets, 625,739 B, which leaves
-# 4,261 B over. A `bounds.LOG` ceiling raised past 100 spends it a row at a time — which is the
+# body's own chrome, the values it previews and one page of log rows at the widest a row gets.
+# A `bounds.LOG` ceiling raised past 100 spends what is left over a row at a time — which is the
 # point of naming the number, because a page of rows nobody budgeted is what a click can afford
 # to hide.
 #
 # Raised from 625,000 when a body began carrying what a pass said about its node: a turn opened in
 # a log row now reads as its own page does, which is 4,575 B more than the api call that was the
-# dearest body before it.
-EXPANSION_BYTES = 630_000
+# dearest body before it. And from 630,000 when an expansion began previewing its node's own
+# values, a thousand characters of each: three at the marked-up price are 91,650 B.
+EXPANSION_BYTES = 720_000
 
 # Set this to read every measured pin below as the measurement itself rather than as a ceiling
 # over it. Everyday runs read them one-sidedly on purpose (`view/bounds.py`): a change that
@@ -216,14 +217,12 @@ MEASURED_PROJECTS_CHROME = 2_012
 MEASURED_ERROR_ROW_MARKUP = 700
 MEASURED_ERRORS_CHROME = 37_351
 
-# What an expansion carries outside the rows it lists: the node's own body, the link to its
-# page, and the queries it cites. The body's facts are read at `HEADER_CHARS` rather than at
-# the reader's `?detail=` — an expansion previews no fat value — so this is a fraction of the
-# chrome a page carries. Measured through the app by the leaf below over all three kinds a log
-# opens a body for, each planted at the caps its body reads: a turn's is the dearest at 9,169 B,
-# because its body carries what a pass said about it — a description and a friction line, each at
-# `ENRICHMENT_WIDTHS.description_chars` — against an api call's 4,809 and a tool call's 2,487.
-MEASURED_EXPANSION_CHROME = 9_169
+# What an expansion carries outside the rows it lists and the values it previews: the node's own
+# body, the link to its page, and the queries it cites. Measured through the app by the leaf
+# below over all three kinds a log opens a body for, each planted at the caps its body reads: a
+# turn's is the dearest, because its body carries what a pass said about it — a description and a
+# friction line, each at `ENRICHMENT_WIDTHS.description_chars`.
+MEASURED_EXPANSION_CHROME = 9_306
 
 # What a row of the records browser really costs — the preview plus the row's own markup, most
 # of it the `hx-get` that fetches the record whole. Measured against `data/traces.duckdb` on
@@ -494,7 +493,7 @@ def worst_stored_detail_bytes() -> int:
     return MEASURED_DETAIL_MARKUP + bounds.DETAIL.ceiling * ESCAPED_CHAR_BYTES
 
 
-def worst_rendered_detail_bytes() -> int:
+def worst_rendered_detail_bytes(chars: int) -> int:
     """What one previewed value the page marks up can weigh: its markup, and a preview whose
     every character costs an element.
 
@@ -503,7 +502,12 @@ def worst_rendered_detail_bytes() -> int:
     lexers through a fenced block, and every other construct markdown has — a heading, a list,
     a quote — costs its tags once a line rather than once a character.
     """
-    return MEASURED_DETAIL_MARKUP + bounds.DETAIL.ceiling * MARKED_CHAR_BYTES
+    return MEASURED_DETAIL_MARKUP + chars * MARKED_CHAR_BYTES
+
+
+def worst_pane_detail_bytes() -> int:
+    """The same at the widest preview a node's own page may be asked for."""
+    return worst_rendered_detail_bytes(bounds.DETAIL.ceiling)
 
 
 def nav_tree_rows() -> int:
@@ -535,7 +539,7 @@ def worst_log_bytes() -> int:
 def worst_details_bytes() -> int:
     """What the values one reading pane previews can weigh, each priced by how it is printed."""
     return (PANE_DETAILS - DEAR_PANE_DETAILS) * worst_stored_detail_bytes() + (
-        DEAR_PANE_DETAILS * worst_rendered_detail_bytes()
+        DEAR_PANE_DETAILS * worst_pane_detail_bytes()
     )
 
 
@@ -594,10 +598,12 @@ def worst_expansion_bytes() -> int:
     A body where the page has its NavTree and its crumbs, and under it the level the node's own
     page lists — the same log, at the same `?log=` cap and one column narrower, because no row
     inside an expansion opens another. So an expansion prices as a page of log rows plus a
-    body, and the cap that bounds the log on a page is what bounds it here. `EXPANSION_BYTES`
-    is what this is checked against.
+    body, and the cap that bounds the log on a page is what bounds it here. The values it previews
+    are priced as the page's are, at the expansion's own width. `EXPANSION_BYTES` is what this is
+    checked against.
     """
-    return MEASURED_EXPANSION_CHROME + worst_log_bytes()
+    previews = PANE_DETAILS * worst_rendered_detail_bytes(bounds.EXPANSION_WIDTHS.detail_chars)
+    return MEASURED_EXPANSION_CHROME + previews + worst_log_bytes()
 
 
 def worst_session_list_bytes() -> int:

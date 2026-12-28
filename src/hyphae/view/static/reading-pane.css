@@ -44,6 +44,12 @@
    sentence or two, so it is set to be read rather than glanced at. */
 .body h1 { margin: var(--space-2) 0; line-height: 1.35; max-width: 62rem; overflow-wrap: anywhere;
   text-wrap: pretty; }
+/* Opened in a log, that name is already on the row above, so it only heads what is under it. */
+.expansion .body h1 { font-size: var(--type-head); }
+/* An opened row folds under the word its column is headed by. The View button that opened it is
+   spent — it fetches once — so it stops offering. */
+.opened > summary { cursor: pointer; color: var(--dim); font-size: var(--type-label); }
+tr[data-child]:has(+ tr.expansion) [data-view] { color: var(--dim); pointer-events: none; }
 /* The few numbers a reader opened the node for: the value first and large, what it is under it.
    Read as columns, so the label hangs below rather than leading. */
 .headline { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4);

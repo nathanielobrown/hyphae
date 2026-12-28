@@ -59,8 +59,8 @@ ol.records li:target { background: color-mix(in srgb, var(--mark) 12%, transpare
 /* Footers and error pages. */
 #citation { border-top: 1px solid var(--line); padding: var(--space-2) var(--space-3);
   color: var(--dim); }
-/* Both lists: the page's own citations, and the ones its map swaps in beside them. Full page
-   width, because a citation is a line someone copies whole and the map's column would wrap a
-   session id three times. */
-#citation ul { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+/* Both lists: the page's own citations, and the ones an opened log row brings with it. */
+#citation ul, .citations ul { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.citations { color: var(--dim); font-size: var(--type-label); }
+.citations > summary { cursor: pointer; }
 #error p { max-width: 40rem; }

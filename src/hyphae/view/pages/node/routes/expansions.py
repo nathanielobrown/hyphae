@@ -55,6 +55,7 @@ def expanding(selects: Callable[..., Ref]) -> Callable[..., Html]:
             node=read.node,
             facts=read.facts,
             said=read.said,
+            details=read.details,
             suffix=knobs.suffix,
             shape=read.shape,
             children=read.children,

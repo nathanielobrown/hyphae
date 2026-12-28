@@ -229,6 +229,12 @@ def opened(db: Path, session_id: str, at: Ref, log: int) -> Expansion:
         node=node,
         facts=reads.node_facts(node, found.row),
         said=_said(spec, corpus, at),
+        # At the expansion's own width rather than the reader's `?detail=`, which sizes the pane.
+        details=(
+            spec.details(corpus, at, found.row, bounds.EXPANSION_WIDTHS.detail_chars)
+            if spec.details
+            else []
+        ),
         shape=spec.under,
         # What the full view would have listed, counted: the column beside the row, where
         # the kind has one to count.

@@ -16,10 +16,13 @@ from urllib.parse import quote
 
 import htpy
 
+from hyphae.view.arguments import Passed
 from hyphae.view.citation import Cited
 from hyphae.view.components import Html, citation, parts
+from hyphae.view.detail import Detail
 from hyphae.view.nodes import Node, run_url
 from hyphae.view.pages.node.columns import Shape
+from hyphae.view.pages.node.markup import arguments
 from hyphae.view.pages.node.markup.logs import log
 from hyphae.view.pages.node.models import (
     BucketFacts,
@@ -62,6 +65,7 @@ def expansion(
     node: Node,
     facts: Facts,
     said: Said | None,
+    details: Sequence[Detail | Passed],
     suffix: str,
     shape: Shape,
     children: int | None,
@@ -72,10 +76,11 @@ def expansion(
     """One node's body alone, for a log row on somebody else's page.
 
     The same section a node page wraps, with the way to the node's own page where the page has
-    the NavTree and the crumbs. A call lists the tools it called under its facts, through the
-    log the page itself renders; every other kind stands a count and a link in the list's
-    place. Either way the nesting stops here — an expansion that opened an expansion is an
-    accordion of accordions, and the node already has a page.
+    the NavTree and the crumbs. Under it stands the head of each value the node's page previews,
+    shorter than the page cuts it. A call lists the tools it called under those, through the log
+    the page itself renders; every other kind stands a count and a link in the list's place.
+    Either way the nesting stops here — an expansion that opened an expansion is an accordion of
+    accordions, and the node already has a page.
 
     A row of the log's own table, swapped in after the row that asked for it, spanning every
     column that row fills. `span` is that count, passed in rather than worked out here: the
@@ -84,22 +89,28 @@ def expansion(
     """
     return htpy.tr(".expansion", data_expansion=node.kind)[
         htpy.td(colspan=span)[
-            [
-                body(node=node, facts=facts, suffix=suffix, said=said),
-                log(
-                    shape=shape,
-                    rows=rows,
-                    total=children,
-                    suffix=suffix,
-                    pager=None,
-                    opens=False,
-                )
-                if rows
-                else None,
-                _way_out(node=node, suffix=suffix, shape=shape, children=children, rows=rows),
-                # What the fragment ran, beside what it rendered — the same provenance a page's
-                # footer carries, on the element that was swapped in.
-                citation.listed(citations=citations),
+            # Open as it arrives, and the reader's to fold: the View button that fetched it is
+            # spent, and a row nobody can put away again is one they learn not to open.
+            htpy.details(".opened", open=True)[
+                [
+                    htpy.summary["Body"],
+                    body(node=node, facts=facts, suffix=suffix, said=said),
+                    arguments.previews(details=details),
+                    log(
+                        shape=shape,
+                        rows=rows,
+                        total=children,
+                        suffix=suffix,
+                        pager=None,
+                        opens=False,
+                    )
+                    if rows
+                    else None,
+                    _way_out(node=node, suffix=suffix, shape=shape, children=children, rows=rows),
+                    # What the fragment ran, beside what it rendered — the same provenance a
+                    # page's footer carries, on the element that was swapped in.
+                    citation.listed(citations=citations),
+                ]
             ]
         ]
     ]
@@ -116,9 +127,12 @@ def _way_out(
     counted = children is not None and not rows
     return htpy.p(".children", data_children=node.kind)[
         htpy.a(href=f"{node.url}{suffix}")[
-            [htpy.span(data_field="children")[fmt.count(children)], f" {shape}"]
-            if counted
-            else "its own page"
+            [
+                "Open its page",
+                [" · ", htpy.span(data_field="children")[fmt.count(children)], f" {shape}"]
+                if counted
+                else None,
+            ]
         ]
     ]
 

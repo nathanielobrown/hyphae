@@ -566,6 +566,7 @@ class Expansion(NamedTuple):
     node: Node
     facts: Facts
     said: Said | None
+    details: Sequence[Detail | Passed]
     shape: Shape
     # What the full view would have listed, counted, where the kind has a column to count it.
     children: int | None

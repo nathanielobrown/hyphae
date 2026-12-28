@@ -76,6 +76,9 @@ PRICED_ROWS = {
     "breakdown": r'<section class="breakdown".*?</section>',
 }
 
+# Every previewed value, what a tool was passed included.
+PREVIEWED = PRICED_ROWS["detail"]
+
 
 # The sizes that make every link on a node page longest, which is what `worst_knob_bytes`
 # prices. Written as a request rather than derived from `knobs`, so the leaf below fails if the
@@ -329,7 +332,9 @@ def marked_up(split: list[Split]) -> tuple[list[str], list[str], list[str]]:
     previews = found_rows(split, "detail")
     dear = [row for row in previews if 'class="code ' in row or 'class="prose"' in row]
     assert dear
-    assert max(len(row.encode()) for row in dear) <= worst_rendered_detail_bytes()
+    assert max(len(row.encode()) for row in dear) <= worst_rendered_detail_bytes(
+        bounds.DETAIL.ceiling
+    )
     # And the plant reached a lexer, so that budget is being held rather than merely not
     # approached: the dearest preview costs more than escaping every character of it would,
     # which is the whole of the difference between the two.
@@ -480,8 +485,12 @@ DEAR_ARGUMENTS: dict[str, tuple[str, dict[str, object]]] = {
 }
 
 
+# At the width the pane previews a value at, and at the width an expansion does.
+@pytest.mark.parametrize("size", [bounds.DETAIL.ceiling, bounds.EXPANSION_WIDTHS.detail_chars])
 @pytest.mark.parametrize("dear", DEAR_ARGUMENTS)
-def test_what_a_call_was_passed_costs_no_more_than_one_marked_up_preview(dear: str) -> None:
+def test_what_a_call_was_passed_costs_no_more_than_one_marked_up_preview(
+    dear: str, size: int
+) -> None:
     """However a call's arguments are laid out, the section weighs what one preview is allowed."""
     tool, asked = DEAR_ARGUMENTS[dear]
     widths = bounds.HEADER_WIDTHS
@@ -490,16 +499,16 @@ def test_what_a_call_was_passed_costs_no_more_than_one_marked_up_preview(dear: s
         macro_connection()
         .execute(
             "SELECT tool_arguments(?, ?, ?, ?)",
-            [json.dumps(asked), widths.head_arguments, widths.item_chars, bounds.DETAIL.ceiling],
+            [json.dumps(asked), widths.head_arguments, widths.item_chars, size],
         )
         .fetchall()
     )
-    laid_out = passed(tool, listed, size=bounds.DETAIL.ceiling, url="/fragment/input/" + "x" * 200)
+    laid_out = passed(tool, listed, size=size, url="/fragment/input/" + "x" * 200)
     section = str(arguments.section(passed=laid_out))
     # ...and past what a pane shows of it wherever the shape has more, so the cap is what is
     # being weighed.
     assert laid_out.cut or laid_out.dropped or "edit" in dear
-    assert len(section.encode()) <= worst_rendered_detail_bytes()
+    assert len(section.encode()) <= worst_rendered_detail_bytes(size)
 
 
 def test_a_second_page_of_a_level_costs_what_the_ceiling_budgets(
@@ -555,6 +564,9 @@ def test_an_expansion_weighs_a_body_and_the_one_page_of_rows_it_lists(
     fat = "&" * (bounds.LOG_WIDTHS.log_chars + 1)
     # The body's own strings are cut at the width a title is, not at the reader's `?detail=`.
     head = "&" * (bounds.EXPANSION_WIDTHS.head_chars + 1)
+    # And each value it previews opens on that head, so the title read off it is as dear as one
+    # gets, then runs past the preview's own cut on the pair every lexer here makes two spans of.
+    value = f"{head}\n```sql\n" + "&;" * bounds.EXPANSION_WIDTHS.detail_chars
     session_id, source, api_call_id, recorded = one(
         store,
         "SELECT session_id, source, api_call_id, count(*) FROM live_tool_calls"
@@ -589,13 +601,11 @@ def test_an_expansion_weighs_a_body_and_the_one_page_of_rows_it_lists(
         # And the facts the bodies themselves print, planted past the cut each is read at: a
         # call's model and what it fell back from, a turn's ask and the command it was typed
         # as. A body reads them at `HEADER_CHARS`, not at the reader's `?detail=`.
-        # What it said and what it thought go in too: a body previews neither, but the head of
-        # what a call said is what its title falls back to.
         (
             "UPDATE api_calls SET model = ?, fallback_from = ?, text = ?, thinking = ?",
-            [head] * 4,
+            [head, head, value, value],
         ),
-        ("UPDATE turns SET prompt = ?, command_name = ?", [head, head]),
+        ("UPDATE turns SET prompt = ?, command_name = ?", [value, head]),
         # And every turn heard a message past what its section lists, each past the width.
         *heard(
             bounds.INTERJECTIONS_WIDTHS.interjections + 1,
@@ -621,11 +631,20 @@ def test_an_expansion_weighs_a_body_and_the_one_page_of_rows_it_lists(
     # The fragment weighs its rows and a body, and neither part is over what it is budgeted...
     assert len(served.content) <= worst_expansion_bytes()
     assert max(len(row.encode()) for row in rows) <= worst_log_row_bytes()
-    bodies = [re.sub(PRICED_ROWS["log"], "", served.text, flags=re.DOTALL)]
     for other in others:
         assert other.status_code == 200
         assert not re.findall(PRICED_ROWS["log"], other.text, flags=re.DOTALL), "it listed a level"
-        bodies.append(other.text)
+    # ...and nor is a value it previews, at the width an expansion cuts one to...
+    texts = [served.text, *(other.text for other in others)]
+    previews = [row for text in texts for row in re.findall(PREVIEWED, text, flags=re.DOTALL)]
+    assert previews
+    assert max(len(row.encode()) for row in previews) <= worst_rendered_detail_bytes(
+        bounds.EXPANSION_WIDTHS.detail_chars
+    )
+    # ...which leaves the body around both.
+    bodies = [
+        re.sub(f"{PRICED_ROWS['log']}|{PREVIEWED}", "", text, flags=re.DOTALL) for text in texts
+    ]
     assert fits(
         measured=max(len(body.encode()) for body in bodies), budget=MEASURED_EXPANSION_CHROME
     ), [len(body.encode()) for body in bodies]

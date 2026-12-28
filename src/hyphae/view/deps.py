@@ -16,6 +16,7 @@ is a route's job: a presenter is callable without a request, and a module that i
 same way, one page in (`view/pages/node/routes/knobs.py`).
 """
 
+import re
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,10 @@ from hyphae.store.handle import Store, open_store
 from hyphae.store.trace_store import PAGE_WAIT
 from hyphae.view.components import Html
 from hyphae.view.components import error as error_markup
+
+# Half of a character JSON writes as two escapes. A harness that cut a value between them stored
+# text that decodes, and that no response can be encoded from.
+_HALVES = re.compile("[\ud800-\udfff]")
 
 
 @dataclass(frozen=True)
@@ -44,7 +49,7 @@ class Viewer:
         the markup above a failure before it knew, leaving a reader a page that looks finished
         (`tests/view/test_lifecycle.py`).
         """
-        return HTMLResponse(str(element), status_code=status)
+        return HTMLResponse(_HALVES.sub("\ufffd", str(element)), status_code=status)
 
     def error(self, status: int, message: str) -> HTMLResponse:
         """The error page, which is what every handler in `build_app` answers with."""

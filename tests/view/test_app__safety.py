@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from hyphae.view import nodes
 from hyphae.view.app import CSP, build_app
+from hyphae.view.nodes import BODY_URL
 from tests.conftest import (
     ANCESTOR,
     BASH_TOOL,
@@ -33,6 +34,7 @@ from tests.view.conftest import (
     MISSING,
     Planter,
     inside,
+    plain,
     values,
 )
 
@@ -169,6 +171,20 @@ def test_a_pr_link_is_a_link_only_when_a_browser_should_follow_it(plant: Planter
     # ...and the other reaches no href at all, while still being shown for what it is.
     assert inside(page, "data-pr", unfollowable, "href") == []
     assert "javascript:alert(&#39;planted&#39;)" in page
+
+
+def test_half_a_character_in_what_a_tool_was_asked_is_a_mark_on_its_page(plant: Planter) -> None:
+    """JSON can spell half of an emoji, where a harness cut a value short, and a page cannot.
+
+    INVENTED: the input is planted on the recorded `Bash` call.
+    """
+    halved = json.dumps({"command": "echo \ud83c done"})
+    path = plant(("UPDATE tool_calls SET input = ? WHERE id = ?", [halved, BASH_TOOL]))
+    url = f"/session/{SPINE}/thread/{MAIN}/tool/{BASH_TOOL}"
+    with TestClient(build_app(path)) as planted:
+        # The page, and the body of it a log row opens.
+        for mount in (url, f"{BODY_URL}{url}"):
+            assert "echo \ufffd done" in plain(planted.get(mount).text), mount
 
 
 @pytest.mark.parametrize("odd", ["call_1|fc_2", "call#1?a=b"])
