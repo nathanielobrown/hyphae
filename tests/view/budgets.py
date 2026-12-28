@@ -193,10 +193,10 @@ MEASURED_SESSION_ROW_MARKUP = 1_188
 MEASURED_LIST_ENRICHMENT_MARKUP = 300
 # What a list page weighs apart from its rows: the filter form, the project
 # suggestions, the table head and the two pagers. Measured through the app by the leaf at the
-# bottom of this file, with `&` planted in every suggestion and the box at its cap — 9,903 B, a
+# bottom of this file, with `&` planted in every suggestion and the box at its cap — 9,913 B, a
 # worst case rather than a corpus observation, because the box is bound in SQL like everything else.
 # Pinned at what it measured rather than over it: `HYPHAE_PIN_EXACT=1` is what re-pins it.
-MEASURED_LIST_CHROME = 9_903
+MEASURED_LIST_CHROME = 9_913
 # What the markup around one row of the landing page costs, with the path it carries taken off,
 # and what that page weighs apart from its rows: the table head, and the line saying how many
 # projects it left out. Both re-measured through the app by the leaf at the bottom of this

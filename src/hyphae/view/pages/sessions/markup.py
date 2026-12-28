@@ -11,12 +11,13 @@ from typing import NamedTuple
 import htpy
 
 from hyphae.models.harness import Harness
+from hyphae.view import bounds
 from hyphae.view.components import Html, citation, layout, parts
 from hyphae.view.links import LIST_URL
 from hyphae.view.models import Pager, Step
 from hyphae.view.nodes import meter, session_url
 from hyphae.view.pages.sessions.models import Described, SessionRow, SessionsPage
-from hyphae.view.text import cuts
+from hyphae.view.text import cuts, inline_markdown
 from hyphae.view.text import format as fmt
 
 # What each filter's box is called, saying what it takes where the key alone does not.
@@ -94,7 +95,8 @@ def sessions_page(
     turning = _turning(pages)
     recorded_by = {row.harness for row in page.rows}
     # Said once over the table when one harness recorded every row, which is most pages of most
-    # stores: a word on every line that never changes is a word nobody reads.
+    # stores: a word on every line that never changes is a word nobody reads. It speaks for this
+    # page alone, since the read stops there and a later one may hold another harness.
     shared = recorded_by.pop() if len(recorded_by) == 1 else None
     dearest = max((row.cost_usd for row in page.rows), default=0.0)
     return layout.page(
@@ -107,7 +109,7 @@ def sessions_page(
                     [
                         htpy.h1["Sessions"],
                         htpy.p(".texture")[
-                            ["all from ", htpy.span(data_field="harness")[shared.label]]
+                            ["this page all from ", htpy.span(data_field="harness")[shared.label]]
                         ]
                         if shared
                         else None,
@@ -247,7 +249,7 @@ def _session(*, row: SessionRow, names_harness: bool, dearest: float) -> Html:
                     htpy.div[
                         [
                             htpy.a(data_field="title", href=session_url(row.session_id))[
-                                cuts.short(row.title or row.session_id)
+                                _line(row.title or row.session_id)
                             ],
                             _texture(row=row),
                         ]
@@ -275,6 +277,12 @@ def _session(*, row: SessionRow, names_harness: bool, dearest: float) -> Html:
             _cost(row=row, dearest=dearest),
         ]
     ]
+
+
+def _line(text: str) -> str:
+    """A title or a description at a row's width, without the Markdown it was written in."""
+    width = bounds.LIST_WIDTHS.head_chars
+    return inline_markdown.plain(text, width, source_cap=width)
 
 
 def _count(*, field: str, value: int) -> Html:
@@ -390,7 +398,7 @@ def _described(*, session_id: str, said: Described | None) -> Html | None:
                 [
                     parts.tags(category=said.category, outcome=said.outcome, stale=False),
                     " ",
-                    htpy.span(data_field="description")[cuts.short(said.description)],
+                    htpy.span(data_field="description")[_line(said.description)],
                 ]
             ],
         ]

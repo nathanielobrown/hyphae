@@ -99,6 +99,17 @@ def test_the_list_holds_every_session_with_its_own_numbers(
     assert {f"{name} {arm}" for name in plain_counts for arm in ("some", "none")} <= printed
 
 
+def test_every_cell_stands_under_the_heading_that_names_it(client: TestClient) -> None:
+    """A number is read by the heading over it, so the two are drawn in one order."""
+    page = client.get("/sessions").text
+    columns = re.findall(r'<th[^>]*\bdata-column="([^"]*)"', page)
+    assert columns
+    for session_id, row in re.findall(r'<tr data-session-id="([^"]*)">(.*?)</tr>', page, re.DOTALL):
+        cells = re.findall(r"<td.*?</td>", row, re.DOTALL)
+        for column, cell in zip(columns, cells, strict=True):
+            assert f'data-field="{column}"' in cell, (session_id, column)
+
+
 def test_a_row_tells_a_repeated_time_and_an_unpriced_zero_apart_from_a_blank(
     plant: Planter,
 ) -> None:

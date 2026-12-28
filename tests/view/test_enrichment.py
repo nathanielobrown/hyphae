@@ -133,7 +133,10 @@ def test_the_session_list_shows_what_the_model_said_about_each_session(
         row = fields(listing, "data-session-id", session_id)
         description, category, outcome = said[session_id]
         # ...each described row showing a head of what the pass wrote, and both its tags...
-        assert row["description"] == cut(description, bounds.LIST_WIDTHS.head_chars)
+        # (the query's cut counts the Markdown a row then drops, so a stopped line can run short)
+        width = bounds.LIST_WIDTHS.head_chars
+        mark = ELLIPSIS if len(description) > width else ""
+        assert row["description"] == shown(description[: width + 1])[:width] + mark
         assert (row["category"], row["outcome"]) == (category, outcome)
         # ...the tags first, because the line stops where the column ends and the description is
         # what can lose its tail, and a space between each two.
@@ -154,6 +157,14 @@ def test_the_session_list_shows_what_the_model_said_about_each_session(
     with TestClient(build_app(path)) as planted:
         row = fields(planted.get("/sessions").text, "data-session-id", described[0])
     assert row["description"] == cut(sentence, bounds.LIST_WIDTHS.head_chars)
+    # Both of a row's lines are written in Markdown, and a row prints what it says, bare.
+    path = enriched_plant(
+        ("UPDATE session_enrichments SET description = ?", ["Cut `a & b` in **two**."]),
+        ("UPDATE sessions SET title = ?", ["Split the `spine`"]),
+    )
+    with TestClient(build_app(path)) as planted:
+        row = fields(planted.get("/sessions").text, "data-session-id", described[0])
+    assert (row["title"], row["description"]) == ("Split the spine", "Cut a & b in two.")
 
 
 def test_a_row_counts_the_turn_categories_a_pass_described(
