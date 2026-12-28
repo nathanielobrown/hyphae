@@ -181,12 +181,11 @@ def test_a_call_row_says_what_the_call_said_and_which_tools_it_called(
 ) -> None:
     """A turn's calls log carries each call's own words and the tools that call went on to make.
 
-    A page of api calls used to be a page of model names and counts: every row said the same
-    model, and the only way to learn what a call did was to open it. The row now carries the
-    head of what the call itself said — its own text, not a description of it — and the titles
-    of the tool calls it made, in the order it made them, under the count that says how many.
-    The titles are the shared derivation the tools log reads, so a call's row and the log
-    inside it name the same tool the same way.
+    The row is titled by what the call itself said — its own text, not a description of it —
+    over the titles of the tool calls it made, in the order it made them, beside the count that
+    says how many. A call that said nothing is titled by the first tool it called, and the line
+    under it lists the rest. The titles are the shared derivation the tools log reads, so a
+    call's row and the log inside it name the same tool the same way.
 
     The call is picked from a turn whose other calls made tool calls too, and its two tools are
     dressed in reverse order of their index. A row that named the turn's tools rather than the
@@ -259,18 +258,18 @@ def test_a_call_row_says_what_the_call_said_and_which_tools_it_called(
     with TestClient(build_app(dressed)) as planted:
         page = planted.get(f"/session/{session_id}/thread/{source}/turn/{turn_id}").text
     row = fields(page, "data-child", f"call:{call_id}")
-    # What the call said stands in the row beside the model that said it...
-    assert row["text"] == said
-    # ...and the tools it called are named, in the order it called them and no others: what
-    # the re-indexed call asked for last comes last, under the count of them. Each is named by
+    # What the call said titles the row...
+    assert row["title"] == f"💭 {said}"
+    # ...and the tools it called are named under it, in the order it called them and no others: what
+    # the re-indexed call asked for last comes last, beside the count of them. Each is named by
     # its own tool's rule, glyph and all, so the words here and the words on the tool's own row
     # are one derivation (`view/text/tool_names.py`) — the `Bash` row says what it was called.
-    assert row["tool_titles"] == "⚡ Read the tree, 📖 src/hyphae/view/app.py"
+    assert row["about"] == "⚡ Read the tree, 📖 src/hyphae/view/app.py"
     assert row["tool_calls"] == "2"
 
-    # The same column over the recording rather than a plant, because a plant can only show
+    # The same row over the recording rather than a plant, because a plant can only show
     # what this test dressed: `SPINE` holds one api call that asked for two different tools at
-    # once, and each is named under its own tool's glyph rather than the first one's
+    # once and said nothing, and each is named under its own tool's glyph
     # (`tests/fixtures/spine/README.md`).
     recorded_turn, recorded_call = one(
         store,
@@ -280,11 +279,13 @@ def test_a_call_row_says_what_the_call_said_and_which_tools_it_called(
         [SEARCH_TOOL],
     )
     served = client.get(f"/session/{SPINE}/thread/{MAIN}/turn/{recorded_turn}").text
-    named = fields(served, "data-child", f"call:{recorded_call}")["tool_titles"]
-    # The description it was given leads, because that is the order it asked in, and the search
-    # reads as what was searched for — the field the registry names a `ToolSearch` call by.
-    assert named.startswith("⚡ Verify report and all three grilling docs exist")
-    assert named.endswith(", 🧰 select:PushNotification")
+    recorded_row = fields(served, "data-child", f"call:{recorded_call}")
+    # The first it asked for titles the row, and the line under it names only what that title
+    # leaves out: the search, by what was searched for.
+    assert recorded_row["title"] == (
+        "⚡ Verify report and all three grilling docs exist +1(ToolSearch)"
+    )
+    assert recorded_row["about"] == "🧰 select:PushNotification"
 
     # Both are cut to the column's width and marked where they were cut, like every other
     # string a row of a hundred prints: a call that talked for a page and called forty tools
@@ -302,65 +303,49 @@ def test_a_call_row_says_what_the_call_said_and_which_tools_it_called(
     with TestClient(build_app(reach)) as planted:
         wide = planted.get(f"/session/{session_id}/thread/{source}/turn/{turn_id}").text
     cut = fields(wide, "data-child", f"call:{call_id}")
-    assert cut["text"] == long_said[: bounds.LOG_WIDTHS.log_chars] + ELLIPSIS
-    assert cut["tool_titles"] == f"📖 {long_path}"[: bounds.LOG_WIDTHS.log_chars] + ELLIPSIS
+    assert cut["title"] == "💭 " + long_said[: bounds.LOG_WIDTHS.log_chars - 2] + ELLIPSIS
+    assert cut["about"] == f"📖 {long_path}"[: bounds.LOG_WIDTHS.log_chars] + ELLIPSIS
 
-    # A call that answered with tool calls and no text prints nothing rather than the dash a
-    # missing value takes: `api_calls.text` is NOT NULL, so a call that said nothing holds the
-    # empty string, and the column beside it already names what answered.
-    silent = plant(("UPDATE api_calls SET text = '' WHERE id = ?", [call_id]))
-    with TestClient(build_app(silent)) as planted:
-        quiet = planted.get(f"/session/{session_id}/thread/{source}/turn/{turn_id}").text
-    assert fields(quiet, "data-child", f"call:{call_id}")["text"] == ""
+    # And a call that called nothing has no second line to give.
+    ended = plant(
+        (
+            "UPDATE tool_calls SET api_call_id = 'elsewhere'"
+            " WHERE session_id = ? AND api_call_id = ?",
+            [session_id, call_id],
+        )
+    )
+    with TestClient(build_app(ended)) as planted:
+        alone = planted.get(f"/session/{session_id}/thread/{source}/turn/{turn_id}").text
+    assert "about" not in fields(alone, "data-child", f"call:{call_id}")
 
 
-def test_the_two_prose_columns_of_a_calls_log_are_bounded_by_the_stylesheet(
-    client: TestClient,
-) -> None:
-    """What a call said and which tools it called are held to their columns by CSS alone.
+def test_what_a_calls_row_prints_past_its_title_is_held_to_one_line(client: TestClient) -> None:
+    """The tools a call went on to make and the model that answered take one line of a row each.
 
-    Both columns carry model prose in a table a browser sizes by its content, and neither the
-    query nor the template can bound what that does to a row: the cut those two values arrive
-    under is 300 characters, which is four lines of a wide column and a row as tall as a
-    paragraph. So the shape is the stylesheet's, and nothing renders CSS — a rule dropped here
-    is a page that still serves, still passes, and reads like a wall.
-
-    The floor under the words is the half of this a fixture cannot show. Most api calls say
-    nothing at all, so a column sized by its content collapses to the width of the few rows
-    that filled it, and the two lines it is meant to show arrive one word wide. Found in a
-    browser; pinned here.
+    Neither the query nor the markup can bound what 300 characters of tool titles do to a table
+    a browser sizes by its content, so the shape is the stylesheet's, and nothing renders CSS —
+    a rule dropped here is a page that still serves, still passes, and reads like a wall.
     """
-    # A turn page whose calls log has both columns, read the way a browser reads them: by the
-    # class the cell carries.
+    # A turn page whose calls log draws both, read the way a browser reads them: by class.
     page = client.get(TURN).text
-    assert 'class="said"' in page and 'class="called"' in page
+    assert 'class="secondary"' in page and 'class="model"' in page
     style = re.sub(r"/\*.*?\*/", "", viewer_css(client), flags=re.DOTALL)
-    rules = [
-        (selector.strip(), body)
-        for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", style)
-        if "td.said" in selector or "td.called" in selector
-    ]
 
     def declared(cell: str) -> dict[str, str]:
-        """Every property the sheet sets on one of the two columns, or on the span inside it."""
+        """Every property the sheet sets on one part of a log's row."""
         return {
             name.strip(): value.strip()
-            for selector, body in rules
-            if f"td.{cell}" in selector
+            for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", style)
+            if any(one.strip() == f"#reading-pane .log {cell}" for one in selector.split(","))
             for name, _, value in (part.partition(":") for part in body.split(";"))
             if name.strip()
         }
 
-    said, called = declared("said"), declared("called")
-    # Both are capped, so a column of prose cannot push the numbers a reader counts by off
-    # the side of the pane, and both are dim, so the row still scans as a row.
-    assert said["max-width"] == called["max-width"] == "26rem"
-    assert said["color"] == called["color"] == "var(--dim)"
-    # The words wrap and stop at two lines, however long the 300 characters run...
-    assert said["display"] == "-webkit-box" and said["overflow"] == "hidden"
-    assert said["-webkit-line-clamp"] == said["line-clamp"] == "2"
-    # ...they never collapse to the width of the calls that said nothing...
-    assert said["min-width"] == "16rem"
-    # ...and the list of tool titles is one line, cut with an ellipsis rather than wrapped.
-    assert called["white-space"] == "nowrap"
-    assert called["text-overflow"] == "ellipsis" and called["overflow"] == "hidden"
+    # The tools stop at the first line, however many a call made...
+    tools = declared("td.what .secondary")
+    assert (tools["display"], tools["overflow"]) == ("-webkit-box", "hidden")
+    assert tools["-webkit-line-clamp"] == tools["line-clamp"] == "1"
+    # ...and a model's name neither wraps nor pushes the numbers beside it off the pane.
+    model = declared("td.model")
+    assert (model["white-space"], model["overflow"]) == ("nowrap", "hidden")
+    assert model["max-width"] == "11rem"

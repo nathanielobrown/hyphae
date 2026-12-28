@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from hyphae.models.breakdown import ModelSpend, ToolTally
 from hyphae.models.harness import Harness
 from hyphae.models.trace import Sender
 from hyphae.view.arguments import Passed
@@ -203,24 +204,23 @@ class LoggedTurn(NamedTuple):
     turn_index: int
     api_calls: int
     tool_calls: int
+    tool_errors: int
     started_at: dt.datetime | None
 
 
 class LoggedCall(NamedTuple):
     """One api call as its turn's log prints it.
 
-    `called` is the tools it went on to call, named the way their own rows name them: composed
-    at the route from the rows the query shipped, because naming a tool call is Python's
-    (`view/text/tool_names.py`).
+    `called` is the tools it went on to call that its title leaves out, named the way their own
+    rows name them: composed at the route from the rows the query shipped, because naming a
+    tool call is Python's (`view/text/tool_names.py`).
     """
 
     node: Node
     call_index: int
     model: str | None
-    text: str | None
     tool_calls: int
     called: str
-    text_chars: int
     started_at: dt.datetime | None
 
 
@@ -442,6 +442,33 @@ class Heard(NamedTuple):
     total: int
 
 
+class Costliest(NamedTuple):
+    """The dearest nodes under one node, and how many they were picked from."""
+
+    nodes: Sequence[Node]
+    total: int
+    # What was ranked, in the plural the heading prints.
+    noun: str
+
+
+class Tallied(NamedTuple):
+    """One tool of a breakdown, and the way to its failures where a page lists them."""
+
+    tool: ToolTally
+    errors_url: str | None
+
+
+class Breakdown(NamedTuple):
+    """Where a node's spend and calls went: its dearest children, its tools and its models."""
+
+    # None where the node holds no more children than the ranking would show.
+    costliest: Costliest | None
+    tools: Sequence[Tallied]
+    tools_cut: int
+    models: Sequence[ModelSpend]
+    models_cut: int
+
+
 class Nav(NamedTuple):
     """The NavTree side: the preset control, the one open path, and the thread it was read for.
 
@@ -519,6 +546,8 @@ class NodePage(NamedTuple):
     nav: Nav
     body: Body
     bearings: Bearings
+    # None for a kind that holds nothing to rank: a call, a tool call, a compaction, a bucket.
+    breakdown: Breakdown | None
     children: Children
     citations: Mapping[str, Cited]
     suffix: str

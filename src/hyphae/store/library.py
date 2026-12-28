@@ -150,6 +150,7 @@ PARAM_TYPES: dict[str, ParamType] = {
     **dict.fromkeys(
         (
             "after",
+            "breakdown_rows",
             "error_tools",
             "errors",
             "first_line",

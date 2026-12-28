@@ -211,7 +211,7 @@ def bound_rows() -> list[Row]:
             "A session's errors",
             f"{text.count(bounds.ERRORS.default)} failed tool calls; each title is cut to "
             f"{text.count(bounds.ERRORS_WIDTHS.nav_chars)} characters and what the call said to "
-            f"{text.count(bounds.ERRORS_WIDTHS.error_chars)}. The breakdown names "
+            f"{text.count(bounds.ERRORS_WIDTHS.error_chars)}. The tally names "
             f"{text.count(bounds.ERRORS_WIDTHS.error_tools)} tools",
             (
                 "bounds.ERRORS.default",
@@ -226,6 +226,12 @@ def bound_rows() -> list[Row]:
             f"{text.count(bounds.DEPTH)} levels deep, each title cut to "
             f"{text.count(bounds.NAV_TREE_WIDTHS.nav_chars)} characters",
             ("bounds.KIN.default", "bounds.DEPTH", "bounds.NAV_TREE_WIDTHS.nav_chars"),
+        ),
+        Row(
+            "Breakdown",
+            f"{text.count(bounds.BREAKDOWN_WIDTHS.breakdown_rows)} rows in each of its lists, "
+            f"each name cut to {text.count(bounds.BREAKDOWN_WIDTHS.nav_chars)} characters",
+            ("bounds.BREAKDOWN_WIDTHS.breakdown_rows", "bounds.BREAKDOWN_WIDTHS.nav_chars"),
         ),
         Row(
             "Children log",
@@ -355,6 +361,17 @@ def node_rows() -> list[Row]:
                 "bounds.INTERJECTIONS_WIDTHS.interjection_chars",
                 "budgets.MEASURED_HEARD_MARKUP",
                 "budgets.worst_heard_bytes",
+            ),
+        ),
+        Row(
+            "A node's breakdown",
+            f"{text.count(bounds.BREAKDOWN_WIDTHS.breakdown_rows)} rows in each of three lists, "
+            f"over {text.count(budgets.MEASURED_BREAKDOWN_MARKUP)} of markup: "
+            f"{text.count(budgets.worst_breakdown_bytes())}",
+            (
+                "bounds.BREAKDOWN_WIDTHS.breakdown_rows",
+                "budgets.MEASURED_BREAKDOWN_MARKUP",
+                "budgets.worst_breakdown_bytes",
             ),
         ),
         Row(

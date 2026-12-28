@@ -490,13 +490,15 @@ class Node:
         Wider than a NavTree row's because the log is a table and the column is the width of the
         pane: a description cut to a NavTree row's width is the reason a reader opens a node to
         find out what it was. The words alone — a log that leads a column with a word heads
-        that column with it too (`lead`).
+        that column with it too (`lead`) — but for an api call, whose lead is the tool it
+        called and which no column of its log names.
         """
         return self._at(
             # A description arrives at the pane's width, which is a paragraph in a table cell.
             min(bounds.LOG_WIDTHS.log_chars, bounds.LEDE_CHARS)
             if self.enriched
             else bounds.LOG_WIDTHS.log_chars,
+            self.lead if self.kind is Kind.CALL else "",
             self.words,
             links=False,
             source_cap=self._cut_at(bounds.LOG_WIDTHS.log_chars),

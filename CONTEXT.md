@@ -112,7 +112,7 @@ What each page shows and cites: `docs/viewer.md`. One package per page under `sr
 - **NavTree** — the left column showing the one open path through the session (never "sidebar")
 - **Presets** — the NavTree's depth choices and the control that picks one: full, no api calls, agents only (`?nav=`)
 - **Knob** — one of the four parameters a node-page URL may set (the preset and three sizes); every generated link preserves non-default values (`docs/viewer-bounds.md`)
-- **Cost badge** — the warm background behind a NavTree row's dollar value, deepening with its share of session spend; rows with child agent runs show `$own/$total`
+- **Cost badge** — the warm background behind a node's dollar value in the NavTree, the breakdown and the children log, deepening with its share of session spend; nodes with child agent runs show `$own/$total`
 - **Compaction badge** — the count on an agent run's NavTree row of how often its thread compacted, styled in the alarm colour rather than a wash
 - **Context bar** — the line under a NavTree row showing how full the model's context window was when the node ended, in nested bands coloured by kind (a turn runs dark to bright ending on what it added; a session or run is flat gray)
 - **Band** — one span of a context bar: initial session context, prior context, what the node added, a thread's full window, or what a compaction freed
@@ -131,6 +131,7 @@ What each page shows and cites: `docs/viewer.md`. One package per page under `sr
 - **Caption** — a tool call's argument short enough to print on one line beside the others; a longer one is a block in its own syntax (`src/hyphae/view/arguments.py`)
 - **Difference** — an edit's two sides as one block of lines, removed and added with a few unchanged ones around them, computed from the call's arguments rather than read from a diff the harness printed (`src/hyphae/view/text/difference.py`)
 - **Detail spec** — the declaration of a Detail (name, full-fetch function, route, and writer); node specs live in `src/hyphae/view/detail.py:DETAILS`, pass lines in `src/hyphae/view/enrichment.py:LINES`
+- **Breakdown** — what a session's, a run's or a turn's headline totals are made of: its costliest children, its tools and its models, six of each (`src/hyphae/view/pages/node/breakdown.py`)
 - **Children log** — the paged table of one child kind under the details (`?log=`)
 - **Expansion** — a child's body opened in place from a log row's View button
 - **Walk** — the prev / next controls stepping along the node's own level

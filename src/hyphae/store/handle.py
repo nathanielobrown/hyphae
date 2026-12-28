@@ -21,6 +21,7 @@ import duckdb
 from hyphae.models.citation import ParamValue
 from hyphae.store import macros
 from hyphae.store.analysis import AnalysisRepository
+from hyphae.store.breakdowns import BreakdownRepository
 from hyphae.store.enrichment import EnrichmentRepository
 from hyphae.store.failures import FailureRepository
 from hyphae.store.nav import NavRepository
@@ -71,6 +72,11 @@ class Store:
     def failures(self) -> FailureRepository:
         """The errors page and the error stepper: every failed tool call of one session."""
         return FailureRepository(self)
+
+    @cached_property
+    def breakdowns(self) -> BreakdownRepository:
+        """What a node's calls, tools and models came to, the biggest of each first."""
+        return BreakdownRepository(self)
 
     @cached_property
     def analysis(self) -> AnalysisRepository:

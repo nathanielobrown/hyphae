@@ -31,6 +31,7 @@ from tests.view.budgets import (
     PANE_DETAILS,
     exact_pins,
     fits,
+    worst_breakdown_bytes,
     worst_crumb_bytes,
     worst_expansion_bytes,
     worst_heard_bytes,
@@ -71,6 +72,8 @@ PRICED_ROWS = {
     # The messages a turn heard, once a page: the section is the row, since what it holds is
     # capped rather than paged.
     "heard": r'<section class="interjections".*?</section>',
+    # Where the node's spend and calls went, once a page and capped the same way.
+    "breakdown": r'<section class="breakdown".*?</section>',
 }
 
 
@@ -95,7 +98,7 @@ def priced(html: str) -> tuple[str, dict[str, list[str]]]:
     # twice, and a wrapper taken out hides part of the page this measures.
     assert not values(html, "data-crumb") and not values(html, "data-nav-tree")
     assert not values(html, "data-child") and not values(html, "data-detail")
-    assert not values(html, "data-interjection")
+    assert not values(html, "data-interjection") and not values(html, "data-breakdown")
     assert 'id="nav-tree-rows"' in html and 'id="reading-pane"' in html
     return html, rows
 
@@ -288,6 +291,8 @@ def weighed(split: list[Split], *, widest_of: frozenset[str]) -> None:
         # No knob reaches the section — its links carry no suffix — so every sweep renders
         # the widest one and every sweep holds it exactly under the exact-pin mode.
         ("heard", worst_heard_bytes(), exact_pins()),
+        # Weighed at every cap by `test_bounds__breakdown.py`: no recorded node has names enough.
+        ("breakdown", worst_breakdown_bytes(), False),
     ):
         found = found_rows(split, name)
         assert found, name
@@ -381,8 +386,7 @@ def test_a_node_page_at_the_sizes_a_reader_gets_costs_what_the_ceiling_budgets(
 ) -> None:
     """Every part of a node page at the default sizes weighs no more than the arithmetic gives it.
 
-    The defaults are where the NavTree holds a row of every kind there is, and where the chrome —
-    the page apart from the rows the arithmetic prices — is widest of the three sweeps.
+    The defaults are where the NavTree holds a row of every kind there is.
     """
     split = swept(escaped_client, pages(store), {}, paged=False)
     weighed(split, widest_of=frozenset())
@@ -400,10 +404,9 @@ def test_a_node_page_at_the_sizes_a_reader_gets_costs_what_the_ceiling_budgets(
     assert max(sum(row in dear for row in rows["detail"]) for _, rows in split) == (
         DEAR_PANE_DETAILS
     )
-    # ...and what the page carries whatever it holds fits the allowance the ceiling gives it,
-    # which this sweep is the one to spend in full.
+    # ...and what the page carries whatever it holds fits the allowance the ceiling gives it.
     widest = max((chrome for chrome, _ in split), key=lambda page: len(page.encode()))
-    assert fits(measured=len(widest.encode()), budget=MEASURED_NODE_CHROME), len(widest.encode())
+    assert len(widest.encode()) <= MEASURED_NODE_CHROME, len(widest.encode())
     reached_the_caps(split)
 
 
@@ -413,7 +416,8 @@ def test_a_node_page_at_the_widest_knobs_costs_what_the_ceiling_budgets(
     """Every part of a node page at the sizes that lengthen every link on it fits its budget.
 
     A reader who narrows a page pays for the query string on every row of it, so this is the
-    sweep that holds the widest crumb and the widest NavTree row.
+    sweep that holds the widest crumb, the widest NavTree row and the widest chrome — the page
+    apart from the rows the arithmetic prices.
     """
     split = swept(escaped_client, pages(store), WORST_KNOBS, paged=False)
     weighed(split, widest_of=frozenset({"crumb", "nav_tree"}))
@@ -426,8 +430,9 @@ def test_a_node_page_at_the_widest_knobs_costs_what_the_ceiling_budgets(
     assert max(sum(row in dear for row in rows["detail"]) for _, rows in split) == (
         DEAR_PANE_DETAILS
     )
+    # The chrome's own links carry the knobs too, so this sweep spends its allowance in full.
     widest = max((chrome for chrome, _ in split), key=lambda page: len(page.encode()))
-    assert len(widest.encode()) <= MEASURED_NODE_CHROME, len(widest.encode())
+    assert fits(measured=len(widest.encode()), budget=MEASURED_NODE_CHROME), len(widest.encode())
     reached_the_caps(split)
 
 

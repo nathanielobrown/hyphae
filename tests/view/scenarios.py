@@ -85,6 +85,9 @@ DESCRIBED_TURN = "818588ad-3849-48fe-a546-573163768e04"
 # The one turn of the agent run in `interjection/af7e1907` (`tests/conftest.py:SENDERS_RUN`),
 # which heard a task's notice, its coordinator, then a second notice while it ran.
 INTERJECTED_TURN = "a77c360d-c02d-45a8-89c9-5ded4c9c2f55"
+# The same session's second turn on `main`, which recorded no api call: the one the gallery
+# gives ten of them (`tests/view/plants.py:busy`).
+BUSY_TURN = "bc846857-b679-41ce-996f-4ff1d319da0c"
 
 # The two reasons more than one scenario carries, said once each. Both are about the 404 the
 # other URL would have served: a pass writes about some items and not others, and only the
@@ -151,6 +154,14 @@ SCENARIOS: dict[str, Scenario] = {
         Group.NODES,
         note="An agent run's one turn, which heard a task's notice, its coordinator and a "
         "second notice, so the section listing them can be read off a page.",
+        served=NODE_PAGE,
+    ),
+    "/session/{session_id}/thread/main/turn/{busy_turn}": Scenario(
+        f"/session/{SENDERS}/thread/{MAIN}/turn/{BUSY_TURN}",
+        "Turn, ranking what its calls cost",
+        Group.NODES,
+        note="Given ten api calls by the gallery (`tests/view/plants.py:ANSWERED`), because a "
+        "breakdown ranks only a level longer than the list it shows.",
         served=NODE_PAGE,
     ),
     "/session/{session_id}/run/{run_id}": Scenario(

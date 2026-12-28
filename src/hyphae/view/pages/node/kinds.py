@@ -35,10 +35,10 @@ from hyphae.view.citation import Ran
 from hyphae.view.detail import Detail, details, preview
 from hyphae.view.enrichment import Descriptions, Enrichment
 from hyphae.view.nodes import Kind, Node, Ref, Row
-from hyphae.view.pages.node import nav_tree, reads
+from hyphae.view.pages.node import breakdown, nav_tree, reads
 from hyphae.view.pages.node.columns import Shape
 from hyphae.view.pages.node.knobs import skipped
-from hyphae.view.pages.node.models import Heard, Interjection, Logged
+from hyphae.view.pages.node.models import Breakdown, Heard, Interjection, Logged
 
 
 class Read(NamedTuple):
@@ -87,6 +87,7 @@ Logs = Callable[[Store, nav_tree.Corpus, Ref, int, int], Log]
 Details = Callable[[nav_tree.Corpus, Ref, Row, int], Sequence[Detail | Passed]]
 Record = Callable[[Store, nav_tree.Corpus, Ref], tuple[int | None, Ran]]
 Hears = Callable[[Store, nav_tree.Corpus, Ref], tuple[Heard, Ran]]
+Breaks = Callable[[Store, nav_tree.Corpus, Ref], tuple[Breakdown, Ran]]
 Titled = Callable[[nav_tree.Corpus, Ref, Row], Node]
 Describe = Callable[[Descriptions, Ref], Enrichment | None]
 
@@ -122,6 +123,8 @@ class KindSpec(NamedTuple):
     # The messages delivered into the node while it ran — a turn's alone, since a message is
     # filed into the turn that heard it.
     heard: Hears | None
+    # What its totals are made of, on the three kinds that hold more calls than a log row says.
+    breakdown: Breaks | None
     # The pane's own node, named from its own header rather than from the NavTree row it stands
     # on: a NavTree row is cut to a third of what a title has to spend (`nodes.Node.pane_title`).
     # None where no cut reaches the name — a session is read from its own header already, a
@@ -487,6 +490,7 @@ KINDS: dict[Kind, KindSpec] = {
         details=None,
         record=None,
         heard=None,
+        breakdown=breakdown.of_session,
         titled=None,
         describe=lambda descriptions, at: descriptions.session,
         listed_as=None,
@@ -503,6 +507,7 @@ KINDS: dict[Kind, KindSpec] = {
         details=_turn_details,
         record=_turn_record,
         heard=_turn_heard,
+        breakdown=breakdown.of_turn,
         titled=_turn_titled,
         describe=lambda descriptions, at: descriptions.turns.get(at.node_id),
         listed_as=Shape.TURNS,
@@ -519,6 +524,7 @@ KINDS: dict[Kind, KindSpec] = {
         details=_run_details,
         record=None,
         heard=None,
+        breakdown=breakdown.of_run,
         titled=_run_titled,
         describe=lambda descriptions, at: descriptions.runs.get(at.node_id),
         listed_as=Shape.RUNS,
@@ -535,6 +541,7 @@ KINDS: dict[Kind, KindSpec] = {
         details=_call_details,
         record=None,
         heard=None,
+        breakdown=None,
         titled=_call_titled,
         describe=None,
         listed_as=Shape.CALLS,
@@ -551,6 +558,7 @@ KINDS: dict[Kind, KindSpec] = {
         details=_tool_details,
         record=None,
         heard=None,
+        breakdown=None,
         titled=_tool_titled,
         describe=None,
         listed_as=Shape.TOOLS,
@@ -567,6 +575,7 @@ KINDS: dict[Kind, KindSpec] = {
         details=None,
         record=None,
         heard=None,
+        breakdown=None,
         titled=None,
         describe=None,
         listed_as=None,
@@ -583,6 +592,7 @@ KINDS: dict[Kind, KindSpec] = {
         details=None,
         record=None,
         heard=None,
+        breakdown=None,
         titled=None,
         describe=None,
         listed_as=None,
@@ -599,6 +609,7 @@ KINDS: dict[Kind, KindSpec] = {
         details=None,
         record=None,
         heard=None,
+        breakdown=None,
         titled=None,
         describe=None,
         listed_as=None,

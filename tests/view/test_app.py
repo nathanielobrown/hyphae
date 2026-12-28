@@ -79,6 +79,15 @@ def test_a_node_page_cites_every_query_it_ran(client: TestClient) -> None:
             f"-- queries/session_timeline.sql session_id={SPINE}"
             f" log_chars={bounds.NAV_TREE_WIDTHS.log_chars}"
         ),
+        # The breakdown under the facts, over every thread the headline counts.
+        "view_tool_tally": (
+            f"-- queries/view_tool_tally.sql session_id={SPINE} source=NULL turn_id=NULL"
+            " nav_chars=110 breakdown_rows=6"
+        ),
+        "view_model_spend": (
+            f"-- queries/view_model_spend.sql session_id={SPINE} source=NULL turn_id=NULL"
+            " nav_chars=110 breakdown_rows=6"
+        ),
     }
 
 

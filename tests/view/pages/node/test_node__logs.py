@@ -244,9 +244,11 @@ def test_every_children_log_heads_the_columns_its_rows_fill(
     # number and keeps a time on one line. Read off the served cells against `COLUMNS`, so a
     # cell given a class the column table does not give it fails here rather than quietly
     # stopping being aligned.
-    assert dict(CELL.findall(page)) == {
-        column.field: column.css for column in COLUMNS[Shape(shape)]
-    }, url
+    worn = {field: css.removesuffix(" none") for field, css in CELL.findall(page)}
+    assert worn == {column.field: column.css for column in COLUMNS[Shape(shape)]}, url
+    # ...with a count of zero alone wearing one more, which is what greys it...
+    for field, css in CELL.findall(page):
+        assert not css.endswith(" none") or "number" in css, (url, field)
     # ...and every row fills every one of them, so no cell sits under a heading not its own.
     children = values(page, "data-child")
     assert children, url

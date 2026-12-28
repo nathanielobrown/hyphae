@@ -125,36 +125,8 @@ PAGE_BYTES = 500_000
 # added, and where its dollars went. The arithmetic comes to 6,435,557 B, and the 29,443 B over
 # it is what the next thing a row grows by is measured against.
 #
-# Raised again from 6,465,000 when the templates went under djLint (`docs/ui-development.md`).
-# The formatter writes each attribute of a tag on its own line and indents every block it
-# opens, and Jinja renders that whitespace into the page: a NavTree row went from 1,681 B to
-# 1,866 B, which over 3,217 rows is 595,145 B, and a log row, the chrome and the crumbs
-# together add 18,000 B more. It is the second dearest thing the NavTree has ever grown, and a
-# reader gets nothing at all for it — what the repo gets is one formatter over the templates
-# and an editor whose output `check` agrees with. The arithmetic comes to 7,047,702 B, and the
-# 32,298 B over it is what the next thing a row grows by is measured against.
-#
-# The row then grew 4 B when its key attribute became `data-nav-tree`, which over 3,217 rows
-# is 12,868 B.
-#
-# Raised again from 7,080,000 for the dual cost badge: a row with agent runs under it draws two
-# numbers rather than one, and the wash moved off the row onto the value it washes, so each half
-# carries a step class of its own. The dearest row draws both, which is 55 B, and over 3,217 rows
-# 176,935 B. What a reader gets is what a turn drove beside what it spent, without opening it.
-# The arithmetic comes to 7,233,105 B, and the 26,895 B over it is what the next thing a row
-# grows by is measured against.
-#
-# The row then grew 4 B for the context bar's third band class, which stands a turn's own growth
-# apart from the context it opened on (`view/nodes.py`): 12,868 B over 3,217 rows, spent out of
-# that slack rather than by raising the ceiling. The arithmetic then came to 7,245,973 B, with
-# 14,027 B left.
-#
-# Cut to 6,500,000 when the pages became htpy components. htpy writes nothing between two
-# elements, so the whitespace a formatted template put on every row of the page went with the
-# templates: a NavTree row fell from 1,929 B to 1,703 B, which over 3,217 rows is 727,042 B, and
-# the chrome, the crumbs, the log rows and the previews give back 34,635 B more. The arithmetic
-# comes to 6,483,912 B, once the crumb's own markup is re-measured rather than carried, and the
-# 16,088 B over it is what the next thing a row grows by is measured against.
+# Raised to 7,260,000 in steps for Jinja's whitespace and the dual cost badge, then cut to
+# 6,500,000 when the pages became htpy components, which write nothing between two elements.
 #
 # Raised to 6,580,000 when a fixture first answered in a model the price table lacks: a NavTree
 # row's cost then carries the unpriced mark, 25 B the row always drew and no sweep had weighed,
@@ -164,7 +136,10 @@ PAGE_BYTES = 500_000
 # messages of 400 characters, each escaped and marked, under 2,983 B of senders, clocks and links
 # to their lines — 19,007 B once a page. The arithmetic comes to 6,583,694 B, with 16,306 B left.
 # A pass's two lines then grew from 200 characters to 500, 2,644 B once a page, out of that slack.
-NODE_BYTES = 6_600_000
+#
+# Raised to 6,650,000 when a session, a run and a turn began saying where their spend and calls
+# went: three lists of six names, once a page, priced by `worst_breakdown_bytes`.
+NODE_BYTES = 6_650_000
 # What one expansion may weigh: a node's body opened in place, inside someone else's children
 # log. It is over `PAGE_BYTES` and declared here rather than derived against it, for the reason
 # `bounds.OPENED_RECORD_CHARS` draws the same line the other way — a reader clicked. An
@@ -263,20 +238,18 @@ MEASURED_RECORD_BYTES = 800
 # link, the `hx-get` behind it, and the mount the View button opens through — the swap the link
 # performs, the numbers that tell two children apart, and the row around them. Re-measured
 # through the app by the leaf at the bottom of this file, every cap full of `&` and every knob
-# at its longest — 6,112 B on an api call's row, of which 4,515 B is content at those caps and
-# 150 B the knobs, leaving 1,447 B. A string at its cap is 300 escapes and the mark that says
+# at its longest — 6,052 B on an api call's row, of which 4,515 B is content at those caps and
+# 150 B the knobs, leaving 1,387 B. A string at its cap is 300 escapes and the mark that says
 # it was cut; the arithmetic below charges the 301 escapes the cut selected, which is 2 B a
-# string more than a row can really carry. The dearest row moved from a tool call's to an api
-# call's when a call's row began saying what the call said and which tools it called: nine
-# columns against a tool row's seven, and the same three strings.
+# string more than a row can really carry. An api call's is the dearest row: both halves of a
+# washed cost with the unpriced mark beside them, and three strings to a tool row's two.
 MEASURED_LOG_ROW_MARKUP = 1_500
 # How many strings one row of a children log prints, each cut to the log's width and selected a
-# character past it. Three is the widest row there is: an api call's row is the model that
-# answered, the head of what it said, and the tools it went on to call; a tool row is the
-# tool's name, the head of what it was asked, and the command that head describes. A turn row
-# prints one and a run two. Listed rather than counted off
-# `view/pages/node/columns.py:COLUMNS`, because most of those columns are a number or a stamp;
-# what keeps the number honest is the leaf at the bottom of this file, which plants every
+# character past it. Three is the widest row there is: an api call's is what it said, the tools it
+# went on to call, and the model that answered; a tool row is the tool's name, the head of what it
+# was asked, and what that was for. A turn row prints one and a run two. Listed rather than
+# counted off `view/pages/node/columns.py:COLUMNS`, because most of those columns are a number or
+# a stamp; what keeps the number honest is the leaf at the bottom of this file, which plants every
 # string a row can print past its cut and weighs the row.
 LOG_ROW_STRINGS = 3
 # What the control under a children log costs, with both of its links rendered: the nav around
@@ -293,6 +266,10 @@ MEASURED_PAGER_BYTES = 565
 # the line saying how many it left off. Measured through the app by `test_bounds__node.py` on
 # turns planted a message past the cap, each past the width.
 MEASURED_HEARD_MARKUP = 2_983
+# What a node's breakdown costs with every name taken off: three headings, six rows in each list,
+# the link and the two washed costs of a dear child, a tool's link to its failures, and the line
+# saying how many a list left off. Measured through the app by `test_bounds__breakdown.py`.
+MEASURED_BREAKDOWN_MARKUP = 6_260
 # And what the markup around one crumb of the chain down to the selection costs: the link, the
 # node's key, the mark saying what kind of node the step is, and the glyph saying who named it.
 # Measured the same way — 556 B less 200 B of title at `CRUMB_CHARS` and 50 B of knobs, leaving
@@ -331,13 +308,12 @@ DEAR_PANE_DETAILS = 3
 # page rather than once a level. The project step is the dear one — it prints a project path
 # and links to the session list narrowed by the whole of it, so the path is paid for twice,
 # once escaped and once URL-encoded.
-# Re-measured through the app by `test_bounds__node.py` at 20,872 B, which is what it is pinned
-# at: `HYPHAE_PIN_EXACT=1` is what re-pins it. It was 18,227 until a pass's two lines went from
-# 200 characters to 500, so that a description a pane once cut mid-sentence is read whole, and
-# a byte less until the error stepper's citation said it reads no words of a failure.
+# Re-measured through the app by `test_bounds__node.py` at 21,728 B, which is what it is pinned
+# at: `HYPHAE_PIN_EXACT=1` is what re-pins it. It was 20,872 until a breakdown's three reads
+# joined the footer that cites them.
 # Up to five of its strings are tree titles — the page title, and the two steppers under the
 # pane — so it moves with `bounds.NAV_TREE_WIDTHS.nav_chars`.
-MEASURED_NODE_CHROME = 20_872
+MEASURED_NODE_CHROME = 21_728
 
 # The parameter every truncated column of a run row is cut to. Counted per query rather than
 # listed, so a fourth column added to a chip shows up in the arithmetic instead of quietly
@@ -571,14 +547,30 @@ def worst_heard_bytes() -> int:
     return MEASURED_HEARD_MARKUP + widths.interjections * message
 
 
+def worst_breakdown_bytes() -> int:
+    """What a node's breakdown can weigh: its markup, every name at its cut, and the knobs each
+    dear child's link carries twice.
+
+    A child's title is printed once. A model's name is printed and keys its row, and so is a
+    tool's, which its failures' link then spells percent-encoded.
+    """
+    widths = bounds.BREAKDOWN_WIDTHS
+    title, model = ESCAPED_CHAR_BYTES, 2 * ESCAPED_CHAR_BYTES
+    tool = model + ENCODED_CHAR_BYTES
+    return MEASURED_BREAKDOWN_MARKUP + widths.breakdown_rows * (
+        (widths.nav_chars + 1) * (title + model + tool) + 2 * worst_knob_bytes()
+    )
+
+
 def worst_node_bytes() -> int:
     """The largest node page any sizes a URL can carry produce.
 
     A page is its chrome, the crumbs down to the selection, the NavTree beside it, the values the
-    pane previews, the messages a turn heard, and the log under it. The NavTree is the part that
-    multiplies: every level of the open path admits `KIN` children and a tail row saying what the
-    cap left out, and the path runs `DEPTH` levels deep — so `bounds.NAV_TREE_ROW_BYTES` is four
-    fifths of the ceiling, and the row is pinned rather than budgeted.
+    pane previews, the messages a turn heard, the node's breakdown, and the log under it. The
+    NavTree is the part that multiplies: every level of the open path admits `KIN` children and
+    a tail row saying what the cap left out, and the path runs `DEPTH` levels deep — so
+    `bounds.NAV_TREE_ROW_BYTES` is four fifths of the ceiling, and the row is pinned rather than
+    budgeted.
 
     The sizes' own defaults spend it, and each of the three knobs only goes down from there —
     but a knob a reader turns down writes itself into every link on the page, so the rows are
@@ -592,6 +584,7 @@ def worst_node_bytes() -> int:
         + MEASURED_PAGER_BYTES
         + worst_details_bytes()
         + worst_heard_bytes()
+        + worst_breakdown_bytes()
     )
 
 
