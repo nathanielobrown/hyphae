@@ -19,16 +19,18 @@ from hyphae.view.pages.errors.models import ErrorsPage
 router = APIRouter()
 
 
-def errors_read(session_id: str, viewer: ViewerDep) -> ErrorsPage:
-    """One session's failures, or the 404 that says which nothing this is."""
-    page = read.errors(viewer.db, session_id)
+def errors_read(session_id: str, viewer: ViewerDep, tool: str = "") -> ErrorsPage:
+    """One session's failures, or the 404 that says which nothing this is.
+
+    An empty `tool` is not a filter, the session list's own rule for a blank one.
+    """
+    page = read.errors(viewer.db, session_id, tool or None)
+    if page is None:
+        raise HTTPException(404, "No session with that id is in this store.")
+    if not page.tools:
+        raise HTTPException(404, "This session's tool calls all succeeded.")
     if not page.listed:
-        raise HTTPException(
-            404,
-            "This session's tool calls all succeeded."
-            if page.held
-            else "No session with that id is in this store.",
-        )
+        raise HTTPException(404, "No tool of that name failed in this session.")
     return page
 
 
@@ -45,7 +47,7 @@ ErrorsMarkup = Annotated[Html, Depends(errors_markup)]
 
 @router.get("/session/{session_id}/errors")
 def errors_page(page: ErrorsMarkup, viewer: ViewerDep) -> Response:
-    """Every failed tool call of one session, in the order they happened.
+    """Every failed tool call of one session, in the order they happened, or one tool's.
 
     Not a node page: a failure is a property of a tool call rather than a place in the
     NavTree, and a session's failures are scattered across every thread it ran. So this is a

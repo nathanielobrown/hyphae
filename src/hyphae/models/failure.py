@@ -1,4 +1,4 @@
-"""What the errors page and the error stepper read: one failed tool call of a session, thin.
+"""What the errors page and the error stepper read: a session's failed tool calls, and a tally.
 
 Built by column name off the statement that answers it (`store/failures.py`), under
 `row.ROW`, so a column the statement gains or loses raises at the read. `Failures` carries
@@ -31,8 +31,12 @@ class Failure:
     fields: ToolFields
     # Constant true under the statement's filter, selected so every tool row reads alike.
     is_error: bool
+    # The two ends of what it answered, each one character past the width; both None for the
+    # stepper, which prints neither, and where the harness recorded no result.
+    result_head: str | None
+    result_tail: str | None
     started_at: dt.datetime
-    # How many the session failed in all, counted before the LIMIT bit, on every row alike.
+    # How many failures the read matched, counted before the LIMIT bit, on every row alike.
     matched_rows: int
 
 
@@ -40,5 +44,23 @@ class Failures(NamedTuple):
     """One session's failures in the order they happened, and how many the cap left off."""
 
     rows: list[Failure]
+    cut: int
+    citation: Citation
+
+
+@dataclass(frozen=True, config=ROW)
+class FailedTool:
+    """How often one tool failed in a session: a `view_session_error_tools` row."""
+
+    name: str
+    failures: int
+    # How many tools failed in all, counted before the LIMIT bit, on every row alike.
+    matched_rows: int
+
+
+class FailedTools(NamedTuple):
+    """The tools one session failed, the busiest first, and how many the cap left off."""
+
+    rows: list[FailedTool]
     cut: int
     citation: Citation

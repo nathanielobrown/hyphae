@@ -95,6 +95,7 @@ UNCITED = {
     "REPEAT_CHARS": "how long an argument must be before a second copy of it is named instead",
     "DIFF_CONTEXT": "how many unchanged lines an edit shows either side of a change",
     "DIFF_LINES": "how many lines an edit's two sides may hold and still be compared",
+    "STEPPER_WIDTHS": "what the error stepper reads of the errors list, which is no words of it",
 }
 
 
@@ -209,8 +210,15 @@ def bound_rows() -> list[Row]:
         Row(
             "A session's errors",
             f"{text.count(bounds.ERRORS.default)} failed tool calls; each title is cut to "
-            f"{text.count(bounds.ERRORS_WIDTHS.nav_chars)} characters",
-            ("bounds.ERRORS.default", "bounds.ERRORS_WIDTHS.nav_chars"),
+            f"{text.count(bounds.ERRORS_WIDTHS.nav_chars)} characters and what the call said to "
+            f"{text.count(bounds.ERRORS_WIDTHS.error_chars)}. The breakdown names "
+            f"{text.count(bounds.ERRORS_WIDTHS.error_tools)} tools",
+            (
+                "bounds.ERRORS.default",
+                "bounds.ERRORS_WIDTHS.nav_chars",
+                "bounds.ERRORS_WIDTHS.error_chars",
+                "bounds.ERRORS_WIDTHS.error_tools",
+            ),
         ),
         Row(
             "NavTree",

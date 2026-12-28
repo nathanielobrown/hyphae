@@ -54,7 +54,7 @@ Full-value requests are the declared exception. Each returns one whole value —
 | --- | --- |
 | Session list | 113 sessions; each long string is cut to 100 characters, skills and agent types to 4 20-character names, and work to 3 |
 | Projects | 100 projects; the path is cut to 100 characters |
-| A session's errors | 100 failed tool calls; each title is cut to 110 characters |
+| A session's errors | 100 failed tool calls; each title is cut to 110 characters and what the call said to 300. The breakdown names 20 tools |
 | NavTree | 200 children per open level, 16 levels deep, each title cut to 110 characters |
 | Children log | 100 rows a page, each string cut to 300 characters |
 | A turn's interjections | 8 messages, each cut to 400 characters |
@@ -73,7 +73,7 @@ Each page is weighed against its ceiling at the widest response its route can be
 | Expansion | 625,669 of 630,000 |
 | Session list | 499,953 of 500,000 |
 | Projects | 301,603 of 500,000 |
-| A session's errors | 96,628 of 500,000 |
+| A session's errors | 367,279 of 500,000 |
 | Raw records | 288,000 of 500,000 |
 <!-- aigarden:end -->
 
@@ -98,7 +98,7 @@ A preview the page marks up is priced at 30 bytes a character against the five a
 
 An expansion carries a ceiling of its own. A click fetches it, like the full-value requests exempted above, but what comes back is a page of rows rather than one value: an api call's body opened in a log row lists the tools it called, at the `?log=` the reader is already reading under. `tests/view/budgets.py` declares that ceiling rather than deriving it from the 500,000, because a page of rows nobody counted is what a click can afford to hide.
 
-A session's errors list grows the way the corpus pages do — nothing about a session caps how often its tools fail — so it is bounded the same way. More than half of one of its rows is a title of nothing but `&`.
+A session's errors list grows the way the corpus pages do — nothing about a session caps how often its tools fail — so it is bounded the same way. Most of one of its rows is text: the call's title, the title of the agent run it ran on, and what the call said, which is the largest of the three. The breakdown above the list has a cap of its own, because a session can call any number of tools.
 
 The session list is bound independently of corpus size. Its filter box offers the 10 busiest project paths that fit its bound, whole or not at all; a cut path would filter by a directory nobody named. The projects page prints such a path cut and marked, and leaves that row unlinked: a link carrying a cut path lands on nothing. The same rule keeps row filtering correct: the viewer filters whole titles, paths, and skill lists, then cuts only the rows it renders. `bounds.SESSIONS` is the most rows that fit rather than merely a number that does: the suite holds it from below as well, so a row that grew has to move it instead of eating the slack.
 

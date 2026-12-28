@@ -37,7 +37,7 @@ PAGE_NAMES = frozenset({"projects", "sessions", "node", "errors", "query", "reco
 
 # How one value prints, and nothing else — the modules `text/` gathers: the ones that make text of
 # it, then the ones that make markup.
-TEXT_MODULES = frozenset({"format", "cuts", "labels", "tool_names", "difference"})
+TEXT_MODULES = frozenset({"format", "cuts", "labels", "tool_names", "difference", "failed"})
 TEXT_MODULES |= {"render", "highlight", "inline_markdown"}
 
 # The two file names that say what kind a module of a page package is, each of which may be a

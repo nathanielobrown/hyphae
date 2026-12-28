@@ -111,6 +111,7 @@ PARAM_TYPES: dict[str, ParamType] = {
             "node_id",
             "kind",
             "name",
+            "tool",
         ),
         ParamType.TEXT,
     ),
@@ -129,6 +130,7 @@ PARAM_TYPES: dict[str, ParamType] = {
             "chunk_chars",
             "description_chars",
             "detail_chars",
+            "error_chars",
             "head_chars",
             "interjection_chars",
             "item_chars",
@@ -148,6 +150,7 @@ PARAM_TYPES: dict[str, ParamType] = {
     **dict.fromkeys(
         (
             "after",
+            "error_tools",
             "errors",
             "first_line",
             "head_arguments",

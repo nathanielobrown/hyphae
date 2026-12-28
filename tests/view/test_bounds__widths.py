@@ -43,7 +43,8 @@ PROFILES: dict[str, bounds.Widths] = {
         head_projects=10,
     ),
     "PROJECTS_WIDTHS": bounds.Projects(recent_days=7, window_days=30, head_chars=100, projects=100),
-    "ERRORS_WIDTHS": bounds.Errors(nav_chars=110, errors=100),
+    "ERRORS_WIDTHS": bounds.Errors(nav_chars=110, errors=100, error_chars=300, error_tools=20),
+    "STEPPER_WIDTHS": bounds.Errors(nav_chars=110, errors=100, error_chars=0, error_tools=20),
     "RECORDS_WIDTHS": bounds.Records(preview_chars=160),
     "INTERJECTIONS_WIDTHS": bounds.Interjections(interjection_chars=400, interjections=8),
     "ENRICHMENT_WIDTHS": bounds.Enrichment(description_chars=500, tag_chars=20, head_chars=100),
@@ -57,7 +58,7 @@ def test_every_surface_declares_the_widths_it_prints_at() -> None:
     reader has to notice that no footer quotes it and nothing says its numbers were chosen.
 
     The class is pinned beside the numbers because a `NamedTuple` compares as the tuple it is:
-    `Errors(nav_chars=110, errors=100)` equals any other two-field profile of 110 and 100, so
+    `Log(log_chars=300, chip_chars=300)` equals any other two-field profile of 300 twice, so
     equality alone would let a surface declare another one's widths.
     """
     declared = {
@@ -71,8 +72,10 @@ def test_every_surface_declares_the_widths_it_prints_at() -> None:
 # Which surface each read of a session's agent runs names. Two reads of one query at two
 # widths: the node page prints a run as a children log row and draws it as a NavTree row, so
 # it reads at the wider of the two and cuts again at each; the tail row's fetch draws NavTree
-# rows and nothing else, so it reads at a row's width.
+# rows and nothing else, so it reads at a row's width. The errors page names a run once, at the
+# same width.
 RUNS_READS = [
+    ("pages/errors/read.py", "NAV_TREE_WIDTHS"),
     ("pages/node/browser.py", "LOG_WIDTHS"),
     ("pages/node/browser.py", "NAV_TREE_WIDTHS"),
 ]

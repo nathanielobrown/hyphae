@@ -1,12 +1,12 @@
-"""Where the session list is served, and every link into it.
+"""Where the session list and a session's errors page are served, and every link into them.
 
 The list is the way out of a session and the way into one, so three surfaces have to agree on
 its URL: the route that serves it, the form it writes, and every link another page mints at it.
 That agreement is what lives here — the mount point, the order a bare visit gets, and the one
 builder every narrowed or paged link goes through.
 
-A node's own URL is minted on the node (`view/nodes.py`); this module is for the one page that
-is not a node.
+A node's own URL is minted on the node (`view/nodes.py`); this module is for the pages that are
+not one and take a filter.
 """
 
 from collections.abc import Mapping
@@ -53,3 +53,8 @@ def project_link(project_dir: str | None) -> str | None:
     return list_url(
         DEFAULT_SORT, DEFAULT_DIRECTION, 1, bounds.SESSIONS.default, {"project": project_dir}
     )
+
+
+def errors_url(session_id: str, tool: str | None) -> str:
+    """A session's errors page, narrowed to one tool where `tool` names it."""
+    return f"/session/{session_id}/errors" + (f"?{urlencode({'tool': tool})}" if tool else "")

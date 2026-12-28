@@ -112,7 +112,17 @@ SCENARIOS: dict[str, Scenario] = {
     # The three pages that are not nodes: where a session failed, a thread's raw transcript,
     # and a file a tool wrote.
     "/session/{session_id}/errors": Scenario(
-        f"/session/{FORK_ORIGIN}/errors", "Every failed tool call of a session", Group.PAGES
+        f"/session/{SENDERS}/errors",
+        "Every failed tool call of a session",
+        Group.PAGES,
+        note="The session the gallery plants failures on, across its main thread and an agent "
+        "run's.",
+    ),
+    "/session/{session_id}/errors?tool={name}": Scenario(
+        f"/session/{SENDERS}/errors?tool=Bash",
+        "One tool's failed calls",
+        Group.PAGES,
+        served="/session/{session_id}/errors",
     ),
     "/session/{session_id}/thread/{source}/records": Scenario(
         f"/session/{ANCESTOR}/thread/main/records", "A thread's raw records", Group.PAGES

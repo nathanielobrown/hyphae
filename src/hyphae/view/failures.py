@@ -25,6 +25,7 @@ from hyphae.view import bounds
 from hyphae.view.builders import tool_node
 from hyphae.view.citation import Ran
 from hyphae.view.nodes import NO_LEDGER, Node
+from hyphae.view.text.failed import Said, said
 
 
 class Failure(NamedTuple):
@@ -32,6 +33,9 @@ class Failure(NamedTuple):
 
     node: Node
     started_at: dt.datetime
+    # What the call answered, or None on the stepper, which does not read it, and where the
+    # harness recorded no result.
+    said: Said | None
 
 
 class Failures(NamedTuple):
@@ -44,17 +48,35 @@ class Failures(NamedTuple):
 
 
 def failures(store: Store, session_id: str) -> Failures:
-    """Every failed tool call of one session, capped at what a page of them shows.
+    """Every failed tool call of one session as the stepper walks them: named, and nothing read
+    of what any of them said."""
+    return _read(store, session_id, None, bounds.STEPPER_WIDTHS)
 
-    Read at the NavTree's title width rather than a log's: a row here leads to a node, so it
-    is named the way that node is named everywhere else it appears.
-    """
-    failed = store.failures.failures(session_id=session_id, widths=bounds.ERRORS_WIDTHS._asdict())
-    listed = [
-        Failure(tool_node(session_id, row.source, asdict(row), NO_LEDGER), row.started_at)
-        for row in failed.rows
-    ]
-    return Failures(listed, failed.cut, [failed.citation])
+
+def listed(store: Store, session_id: str, tool: str | None) -> Failures:
+    """The same calls as the errors page prints them, with the words each failed in, and only
+    `tool`'s where one is named."""
+    return _read(store, session_id, tool, bounds.ERRORS_WIDTHS)
+
+
+def _read(store: Store, session_id: str, tool: str | None, widths: bounds.Errors) -> Failures:
+    """Read at the NavTree's title width rather than a log's: a row here leads to a node, so it
+    is named the way that node is named everywhere else it appears."""
+    failed = store.failures.failures(session_id=session_id, tool=tool, widths=widths._asdict())
+    return Failures(
+        [
+            Failure(
+                tool_node(session_id, row.source, asdict(row), NO_LEDGER),
+                row.started_at,
+                None
+                if row.result_head is None or row.result_tail is None
+                else said(row.result_head, row.result_tail, widths.error_chars),
+            )
+            for row in failed.rows
+        ],
+        failed.cut,
+        [failed.citation],
+    )
 
 
 class Step(NamedTuple):

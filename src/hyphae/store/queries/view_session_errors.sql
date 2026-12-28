@@ -23,8 +23,14 @@ SELECT
     -- Constant true under this filter, and selected anyway: a tool node carries the flag
     -- wherever it is built from, so every query behind one answers the same columns.
     t.is_error,
+    -- Both ends of what it answered, because a shell's last lines say why it failed and a tool's
+    -- first do; which one a row prints is `view/text/failed.py`'s. The tail is spelled the way
+    -- `cut` is, one character past the width. The stepper prints neither and binds zero, which
+    -- leaves the column unread rather than read and thrown away.
+    CASE WHEN $error_chars > 0 THEN cut(t.result, $error_chars) END AS result_head,
+    CASE WHEN $error_chars > 0 THEN right(t.result, $error_chars + 1) END AS result_tail,
     t.started_at,
-    -- How many the session failed in all, counted before the LIMIT bites, so a page that
+    -- How many failures the filters kept, counted before the LIMIT bites, so a page that
     -- showed the first `$errors` can say how many it left rather than reading as the whole.
     count(*) OVER () AS matched_rows
 FROM live_tool_calls t
@@ -38,5 +44,7 @@ LEFT JOIN live_agent_runs ad
     ON ad.session_id = t.session_id AND ad.id = tool_asked(t.input, 'to', $nav_chars)
 WHERE t.session_id = $session_id
   AND t.is_error
+  -- One tool's failures where the reader asked for one, and every tool's where the name is NULL.
+  AND ($tool::VARCHAR IS NULL OR t.name = $tool)
 ORDER BY t.started_at, t.source, t."index", t.id
 LIMIT $errors;

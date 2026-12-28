@@ -39,7 +39,7 @@ WHOLE = frozenset(
     }
 )
 
-# What a query may wrap a fat column in and still be bounded: a fixed-width prefix of it, a
+# What a query may wrap a fat column in and still be bounded: a fixed-width end of it, a
 # count of what it holds, the check that it parses, the window the model it names answers in,
 # or one of the library's own cutting macros.
 # Anything else puts the whole value on the page. Read at any depth —
@@ -47,6 +47,7 @@ WHOLE = frozenset(
 # what a bounding call opens is exempt to its close.
 BOUNDING = (
     "substr",
+    "right",
     "length",
     "json_valid",
     # A count of a JSON array is a number however long the array is.
