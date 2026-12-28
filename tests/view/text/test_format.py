@@ -246,6 +246,13 @@ def test_a_value_wider_than_its_column_prints_cut_with_an_ellipsis(
         ),
         # Never inside a code span: the delimiter left behind would open one in the rest.
         ("Renamed the `old name of it` twice", Lede("Renamed the", "`old name of it` twice", True)),
+        # Nor inside a bold run, for the same reason...
+        (
+            "Renamed the **old name of it** twice",
+            Lede("Renamed the", "**old name of it** twice", True),
+        ),
+        # ...and a full stop inside either ends no sentence.
+        ("Ran `cp . /b` twice. Done.", Lede("Ran `cp . /b` twice.", "Done.", stopped=False)),
         # A run with no word to stop at stops at the width.
         ("w" * 30, Lede("w" * 20, "w" * 10, stopped=True)),
     ],

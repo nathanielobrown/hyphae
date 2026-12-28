@@ -247,7 +247,7 @@ MEASURED_ERRORS_CHROME = 1_628
 # opens a body for, each planted at the caps its body reads: a turn's is the dearest at 9,239 B,
 # because its body carries what a pass said about it — a description and a friction line, each at
 # `ENRICHMENT_WIDTHS.description_chars` — against an api call's 4,809 and a tool call's 2,487.
-MEASURED_EXPANSION_CHROME = 9_239
+MEASURED_EXPANSION_CHROME = 9_169
 
 # What a row of the records browser really costs — the preview plus the row's own markup, most
 # of it the `hx-get` that fetches the record whole. Measured against `data/traces.duckdb` on
@@ -338,7 +338,7 @@ DEAR_PANE_DETAILS = 3
 # 200 characters to 500, so that a description a pane once cut mid-sentence is read whole.
 # Up to five of its strings are tree titles — the page title, and the two steppers under the
 # pane — so it moves with `bounds.NAV_TREE_WIDTHS.nav_chars`.
-MEASURED_NODE_CHROME = 20_871
+MEASURED_NODE_CHROME = 20_872
 
 # The parameter every truncated column of a run row is cut to. Counted per query rather than
 # listed, so a fourth column added to a chip shows up in the arithmetic instead of quietly

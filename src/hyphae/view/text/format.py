@@ -182,17 +182,23 @@ class Lede(NamedTuple):
     stopped: bool
 
 
+def _delimited(text: str, at: int) -> bool:
+    """Whether `at` falls inside a code span or a bold run of `text`."""
+    return bool(text.count("`", 0, at) % 2 or text.count("**", 0, at) % 2)
+
+
 def lede(text: str, size: int) -> Lede:
     """`text` split after its first sentence, or after the last word that fits in `size`.
 
     Never inside a code span or a bold run: half of one is a stray delimiter on both sides of
     the split.
     """
-    first = _SENTENCE.split(text, maxsplit=1)[0]
+    ends = (stop.start() for stop in _SENTENCE.finditer(text) if not _delimited(text, stop.start()))
+    first = text[: next(ends, len(text))]
     if len(first) <= size:
         return Lede(first, text[len(first) :].lstrip(), stopped=False)
     at = text.rfind(" ", 0, size + 1)
-    while at > 0 and (text.count("`", 0, at) % 2 or text.count("**", 0, at) % 2):
+    while at > 0 and _delimited(text, at):
         at = text.rfind(" ", 0, at)
     # One unbroken run longer than the width has nowhere better to stop than the width.
     at = at if at > 0 else size
