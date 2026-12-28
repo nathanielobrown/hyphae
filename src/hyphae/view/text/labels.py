@@ -104,8 +104,6 @@ LABELS: dict[str, str] = {
     "text_chars": "Said (chars)",
     "thinking": "Thought",
     "input": "Arguments",
-    # What a `Bash` call ran, lifted out of its arguments so a reader meets the shell first.
-    "command": "Command",
     "result": "Result",
     "result_chars": "Result (chars)",
     # And the two lines an enrichment pass wrote, which the pane previews like any other value

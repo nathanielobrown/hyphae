@@ -244,7 +244,7 @@ MEASURED_ERRORS_CHROME = 1_628
 # page, and the queries it cites. The body's facts are read at `HEADER_CHARS` rather than at
 # the reader's `?detail=` — an expansion previews no fat value — so this is a fraction of the
 # chrome a page carries. Measured through the app by the leaf below over all three kinds a log
-# opens a body for, each planted at the caps its body reads: a turn's is the dearest at 9,239 B,
+# opens a body for, each planted at the caps its body reads: a turn's is the dearest at 9,169 B,
 # because its body carries what a pass said about it — a description and a friction line, each at
 # `ENRICHMENT_WIDTHS.description_chars` — against an api call's 4,809 and a tool call's 2,487.
 MEASURED_EXPANSION_CHROME = 9_169
@@ -304,19 +304,16 @@ MEASURED_CRUMB_MARKUP = 306
 # offering the rest of it — with the preview itself taken off. Measured through the app by
 # `test_bounds__node.py` at 531 B, on the preview it prints as the characters the store holds.
 MEASURED_DETAIL_MARKUP = 550
-# How many fat values one pane previews at once. Three is the most any kind shows: a `Bash`
-# call previews the command it ran, the arguments it was passed and what came back, and an api
-# call what it said and what it thought. A fourth would be a kind whose pane the arithmetic
-# below has not priced.
+# How many fat values one pane previews at once. Three is the most any kind shows: a run's pane
+# previews the brief it was named by, the prompt it was given and the answer it sent back. What a
+# tool was passed counts as one however many arguments it was, because they share one preview's
+# width (`test_bounds__node.py` weighs the dearest of them). A fourth would be a kind whose pane
+# the arithmetic below has not priced.
 PANE_DETAILS = 3
 # And how many of those the page marks up rather than printing as the characters the store
-# holds. Three, which is a run's pane: the brief it was named by, the prompt it was given and
-# the answer it sent back, all written by a person or a model. A turn previews the prompt and
-# what followed its slash command, an api call what it said and what it thought. A tool's pane
-# asks for a syntax on all three — the command as shell, the arguments as JSON, and the result
-# as the file's syntax where the record names one and JSON where it does not — but a value that
-# parses as none of them prints as the characters the store holds, so what a tool's pane spends
-# is a question about the call rather than about the kind.
+# holds. All three of a run's, which a person or a model wrote. A turn previews the prompt and
+# what followed its slash command, an api call what it said and what it thought, and a tool's
+# pane what it was passed and what came back.
 DEAR_PANE_DETAILS = 3
 # What a node page carries outside its NavTree rows, its log rows and its previews: the crumbs
 # down to the selection, the node's own facts, and what a pass said about it. The session is
@@ -333,7 +330,7 @@ DEAR_PANE_DETAILS = 3
 # page rather than once a level. The project step is the dear one — it prints a project path
 # and links to the session list narrowed by the whole of it, so the path is paid for twice,
 # once escaped and once URL-encoded.
-# Re-measured through the app by `test_bounds__node.py` at 20,871 B, which is what it is pinned
+# Re-measured through the app by `test_bounds__node.py` at 20,872 B, which is what it is pinned
 # at: `HYPHAE_PIN_EXACT=1` is what re-pins it. It was 18,227 until a pass's two lines went from
 # 200 characters to 500, so that a description a pane once cut mid-sentence is read whole.
 # Up to five of its strings are tree titles — the page title, and the two steppers under the

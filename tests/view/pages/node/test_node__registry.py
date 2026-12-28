@@ -145,7 +145,7 @@ def test_every_value_a_pane_previews_is_fetchable_whole_from_its_own_url(
     # files it under `value` and the pane under the column's own name, so the two `<pre>`
     # classes are what compare — one rule in `view/detail.py:syntax_of` decides both, and this
     # is the reading that would see them part again.
-    if spec.written in (Written.JSON, Written.NAMED_FILE, Written.BASH):
+    if spec.written is Written.NAMED_FILE:
         assert walled(served.text, "value") == walled(page.text, spec.name), url
         assert classed(block(served.text, "value")) == classed(block(page.text, spec.name)), url
     # Now the same reading over the whole corpus, one node of this kind at a time — the URLs
@@ -181,6 +181,8 @@ def _previewed(html: str, spec: Spec) -> str:
     A description is the one value a pane splits: its first sentence is the heading, after the
     bracket a run's title leads with, and the block under it reads on from there.
     """
+    if spec.written is Written.ARGUMENTS:
+        return _laid_out(html)
     marker = "data-enrichment-line" if spec.written is Written.LINE else "data-detail"
     block_text = fields(html, marker, spec.name).get(spec.name, "")
     if spec.name != "description" or not values(html, "data-enrichment"):
@@ -199,9 +201,21 @@ def _served(html: str, spec: Spec) -> str:
     such element at all — the same nothing an empty value reads as, which is what lets one
     reading cover a fetch that answers nothing either way.
     """
+    if spec.written is Written.ARGUMENTS:
+        return _laid_out(html)
     marker = "data-enrichment-line" if spec.written is Written.LINE else "data-detail"
-    marked = spec.written in (Written.JSON, Written.NAMED_FILE, Written.BASH)
+    marked = spec.written is Written.NAMED_FILE
     return fields(html, marker, spec.name).get("value" if marked else spec.name, "")
+
+
+def _laid_out(html: str) -> str:
+    """Every argument of a tool call run together, in the order the page prints them.
+
+    One reading for the pane and the fetch, because both print one layout
+    (`pages/node/markup/arguments.py`). What is left out is the count of what the pane cut.
+    """
+    shown = fields(html, "data-detail", "input")
+    return "".join(value for name, value in shown.items() if name != "cut")
 
 
 def test_a_brief_is_labelled_as_an_ask_and_not_as_a_description_of_the_run() -> None:

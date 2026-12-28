@@ -184,21 +184,22 @@ def test_a_rebound_threshold_moves_sessions_between_shapes(
     assert sum(moved.values()) == MYCELIA_SESSIONS
 
 
-def test_the_editing_shapes_need_edit_calls_no_fixture_recorded(
+def test_the_editing_shapes_need_more_edits_than_any_fixture_recorded(
     planted_edits_db: Path, capsys: pytest.CaptureFixture[str], corpus_db: Path
 ) -> None:
     """A session that edits is shaped by how much it edited, and the ladder's last arm exists.
 
-    Bounding the absence first: the recorded corpus holds no edit call at all, so `solo-editing`
-    and `mixed` are arms nothing can reach and the plant is what reaches them.
+    Bounding the absence first: the one recorded session that edits does so fewer times than the
+    plant, so `solo-editing` and `mixed` are arms the plant alone reaches at these thresholds.
     """
     assert (
         scalar(
             corpus_db,
-            """SELECT count(*) FROM corpus_tool_calls
-               WHERE name IN ('Edit', 'Write', 'NotebookEdit')""",
+            """SELECT max(edits) FROM (
+                 SELECT count(*) AS edits FROM corpus_tool_calls
+                 WHERE name IN ('Edit', 'Write', 'NotebookEdit') GROUP BY session_id)""",
         )
-        == 0
+        < PLANTED_EDIT_CALLS
     )
 
     def planted(name: str, *arguments: str) -> Output:

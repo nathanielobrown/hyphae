@@ -27,6 +27,19 @@ ToolFields = dict[str, str | int | None]
 
 
 @with_config(ROW)
+class ToolArgument(TypedDict):
+    """One argument of a tool call: a member of the `tool_arguments` struct list."""
+
+    name: str
+    # The JSON type it was written as, in DuckDB's words: `VARCHAR`, `BOOLEAN`, `ARRAY`, ….
+    kind: str
+    # An array or an object as its JSON text, anything else as the text of it. None is a JSON
+    # null, and its length with it.
+    value: str | None
+    value_chars: int | None
+
+
+@with_config(ROW)
 class NamedTool(TypedDict):
     """One tool call as its title names it: the `{name, fields}` struct every statement that
     lists tool calls beside a node answers, whether one, a call's own, or a tool's siblings."""
@@ -187,9 +200,9 @@ class ToolHeader:
     input_chars: int
     result: str | None
     result_chars: int | None
-    # What a `Bash` call ran, which the input holds escaped onto one line; None elsewhere.
-    command: str | None
-    command_chars: int | None
+    # The input an argument at a time, one past the header's count where there were more; None
+    # where the harness recorded something other than a JSON object.
+    arguments: list[ToolArgument] | None
     # The suffix of the file a `Read` returned, which decides how the result is marked up.
     result_type: str | None
     citation: Citation
@@ -203,13 +216,17 @@ NodeHeader = TurnHeader | RunHeader | CallHeader | ToolHeader
 class WholeValue:
     """One fat value of a node, whole: the rest of what a pane previewed at its width."""
 
-    # None is a row the store holds with nothing under it — a `Read` has no command, a turn
-    # no prompt — which the fetch that serves it turns into its 404.
+    # None is a row the store holds with nothing under it — a tool that returned nothing, a
+    # turn no prompt — which the fetch that serves it turns into its 404.
     value: str | None
     citation: Citation
     # The suffix of the file a `Read` returned, which decides how the value is marked up
     # (`view/detail.py:syntax_of`). Only the named-file statement selects it; None elsewhere.
     result_type: str | None = None
+    # The tool a call named and what it was asked, an argument at a time, which is how the input
+    # is printed (`view/arguments.py`). Only the input's own statement selects them.
+    tool_name: str | None = None
+    arguments: list[ToolArgument] | None = None
 
 
 # --- the children logs ------------------------------------------------------------------------

@@ -163,14 +163,15 @@ Both mounts of one value use that function: the head a pane previews, and the wh
 
 A pane reads as one column of walled values. A payload's `<pre>` carries the rail already; prose carries it through `.detail.quoted`, written from the same `markdown` flag that decided the rendering — so a value cannot render as prose and read as a payload. What tells the two apart is the face they are set in, not whether they are walled: an unwalled block would read as the page's own words rather than as someone else's.
 
-What a tool was passed is marked up as JSON without asking the row — Claude Code records every tool's arguments as an object — and what it returned takes the syntax the record names, else JSON. `highlight.lit` prints a value that parses as neither as the characters the store holds, so the rule costs nothing on a result that is prose.
+What a tool was passed is laid out by `src/hyphae/view/arguments.py:passed`, in the preview and the whole alike: teach it an argument there, never in a component. What a tool returned takes the syntax the record names, else JSON, else a diff's; `highlight.lit` prints a value that is none of them as the characters the store holds.
 
 Witnessed in a real Chromium on 2026-08-28 against `mise run gallery --port 8492` — never 8477, which is a live viewer — at 1400×900 in both colour schemes:
 
 - On a run page the brief, the prompt and the result each stood behind the quote rail, at the offset the ask block on a tool page stands at, and the enrichment above them carried none
-- On a tool page the Arguments came back as indented JSON with keys, strings and punctuation each in their own colour; the Result, which this fixture redacted to a value that parses as neither JSON nor a named syntax, printed whole and unlexed
 - The rail is quiet in both schemes — `--line`, the token the ask block already spends — and the accent rail on a Result still reads apart from it
 - The console stayed empty
+
+Witnessed the same way on 2026-12-28, on port 8602, over the four recorded tool calls the gallery pins: an edit's removed and added lines each carried their ground with the syntax colours still legible over it, a refused edit printed its error above what was asked, and a heredoc's Python read as Python between two lines of shell. The console stayed empty.
 
 # `Markup` is the only opt-out, and only as a child
 

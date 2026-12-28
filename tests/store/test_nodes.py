@@ -37,7 +37,6 @@ from hyphae.store.trace_store import StoreExporter
 from hyphae.view import bounds
 from tests.conftest import (
     ANCESTOR,
-    BASH_TOOL,
     DENSE_CALL,
     DENSE_TOOL,
     DENSE_TURN,
@@ -85,8 +84,8 @@ KINDS = ["turn", "run", "call", "tool"]
 
 # Every value, the statement that reads it, and a node that holds it: the spine's three-band
 # turn was typed, its slash turn followed a command, its run was spawned by a call with a
-# prompt and a result, the fork's dense call spoke and thought, its `Read` was asked, the
-# spine's `Read` of a Markdown file answered with a typed result, and the spine's `Bash` ran.
+# prompt and a result, the fork's dense call spoke and thought, its `Read` was asked, and
+# the spine's `Read` of a Markdown file answered with a typed result.
 # The statement is spelled here rather than read off `nodes.VALUES`, so two entries of that
 # table swapped are two reds here and not a table checked against itself.
 HELD: list[tuple[type[NodeHeader], str, str, dict[str, str]]] = [
@@ -99,7 +98,6 @@ HELD: list[tuple[type[NodeHeader], str, str, dict[str, str]]] = [
     (CallHeader, "thinking", "view_call_thinking", CALL_KEYS),
     (ToolHeader, "input", "view_tool_input", TOOL_KEYS),
     (ToolHeader, "result", "view_tool_result", {**SPINE_MAIN, "tool_call_id": MARKDOWN_TOOL}),
-    (ToolHeader, "command", "view_tool_command", {**SPINE_MAIN, "tool_call_id": BASH_TOOL}),
 ]
 
 
@@ -139,7 +137,9 @@ def test_a_header_row_reaches_its_model_unchanged(
     row = asdict(head)
     assert row.pop("citation") == Citation(statement, bindings)
     assert row == raw
-    assert list(bindings) == [*keys, "head_chars", "detail_chars"]
+    # A tool's also says how many arguments it lays out, and how much of a name each gets.
+    laid_out = ["item_chars", "head_arguments"] if model is ToolHeader else []
+    assert list(bindings) == [*keys, "head_chars", *laid_out, "detail_chars"]
 
 
 @pytest.mark.parametrize(("model", "keys"), KEYED, ids=KINDS)
@@ -180,11 +180,12 @@ def test_a_value_is_read_whole_and_cites_the_statement_that_read_it(
     statement: str,
     keys: dict[str, str],
 ) -> None:
-    """Each of the ten values comes back whole — the statement's one row under the strict
+    """Each of the nine values comes back whole — the statement's one row under the strict
     build — with the statement and the keys it ran at, so the fragment prints the footer's
     line without naming a query. Only the named-file read binds a width beside its keys, and
     it is the only one that answers `result_type`, because it is the only statement that
-    selects it (`tests/analyze/test_queries.py` holds that from the SQL side)."""
+    selects it (`tests/analyze/test_queries.py` holds that from the SQL side). An input alone
+    answers the tool and the arguments its page lays out."""
     assert nodes.VALUES[model, field] == statement
     whole = repository.value(model, field, keys, widths=HEADER)
     assert whole is not None
@@ -200,6 +201,13 @@ def test_a_value_is_read_whole_and_cites_the_statement_that_read_it(
         assert "result_type" not in raw
         assert whole.result_type is None
         assert list(bindings) == list(keys)
+    if (model, field) == (ToolHeader, "input"):
+        assert (whole.tool_name, whole.arguments) == (raw["tool_name"], raw["arguments"])
+        assert whole.tool_name == "Read"
+        assert whole.arguments
+    else:
+        assert not {"tool_name", "arguments"} & set(raw)
+        assert whole.tool_name is whole.arguments is None
 
 
 def test_a_row_with_nothing_under_it_and_a_missing_row_are_told_apart(
@@ -237,7 +245,7 @@ def test_every_header_model_is_keyed_and_every_value_is_a_field_its_header_cut()
     header previews: the field it names is one the model carries, beside the count the
     header cut it to — so a value nobody's pane previews cannot be declared here."""
     assert set(nodes.HEADERS) == {TurnHeader, RunHeader, CallHeader, ToolHeader}
-    assert len(nodes.VALUES) == 10
+    assert len(nodes.VALUES) == 9
     for (model, field), statement in nodes.VALUES.items():
         fields = {one.name for one in dataclasses.fields(model)}
         assert {field, f"{field}_chars"} <= fields, (model, field)

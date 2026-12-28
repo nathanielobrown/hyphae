@@ -86,11 +86,27 @@
 .detail > h3 { margin: var(--space-2) 0 var(--space-1); font-size: var(--type-label);
   color: var(--dim); }
 .detail pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-1) 0;
-  border-left: 2px solid var(--line); padding-left: var(--space-2); }
+  border-left: 2px solid var(--line); padding-left: var(--space-2);
+  font-size: var(--type-label); }
+/* A tool's arguments: the settings on a line together, then each long one under its own name,
+   which is the name the tool gives it and so is set as code. */
+.captions { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3);
+  margin: var(--space-1) 0; font-size: var(--type-label); }
+.captions dt { display: inline; margin-right: var(--space-1); color: var(--dim); }
+.captions dd { display: inline; margin: 0; overflow-wrap: anywhere; }
+.captions dt, .captions dd, .arguments h4 { font-family: ui-monospace, SFMono-Regular, monospace; }
+.captions .repeat { color: var(--dim); font-style: italic; }
+.arguments h4 { margin: var(--space-2) 0 var(--space-1); font-size: var(--type-label);
+  font-weight: 400; color: var(--dim); }
+.arguments .quoted .prose { border-left: 2px solid var(--line); padding-left: var(--space-2);
+  margin: var(--space-1) 0; }
 /* What a tool was passed and what it returned are two walls of the same monospace, and a
    reader scrolling one needs to know which. The rail says it: the ask is walled in the rule
    color like every other value, the answer in the accent. */
 .detail[data-detail="result"] pre { border-left-color: var(--mark); }
+/* Unless the call failed, where the answer is the alarm. */
+#reading-pane:has(> .body .chip[data-field="is_error"]) .detail[data-detail="result"] pre {
+  border-left-color: var(--bad); }
 /* And the words a person or a model wrote are walled as the quotation they are: someone
    else's writing set inside our page. The same rail the blocks above carry, so a pane reads
    as one column of quoted values whether the value is prose or a payload. The wall goes on

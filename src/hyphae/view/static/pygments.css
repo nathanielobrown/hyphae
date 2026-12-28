@@ -29,6 +29,16 @@ pre.code {
 .ge { font-style: italic; }
 .p, .o { color: var(--dim); }
 .c1 { color: var(--dim); font-style: italic; }
+/* What a change took out and what it put in: a diff a command printed (`gd`, `gi`), and an edit
+   drawn as one (`view/text/highlight.py:difference`), whose lines keep the file's own syntax and
+   so are told apart by the ground under them. */
+.gd, h4 .removed { color: var(--bad); }
+.gi, h4 .added { color: var(--good); }
+/* A line too long for the pane wraps under its own text, leaving the marks a column of their own. */
+.difference > * { display: block; padding-left: 2ch; text-indent: -2ch; text-decoration: none; }
+.difference > del { background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.difference > ins { background: color-mix(in srgb, var(--good) 10%, transparent); }
+.difference > .skipped { color: var(--dim); }
 /* The line numbers Claude Code writes down the left of a file it read. Part of the result and
    not of the file, so they recede — the reader came for what is behind them. */
 .lineno { color: var(--dim); }

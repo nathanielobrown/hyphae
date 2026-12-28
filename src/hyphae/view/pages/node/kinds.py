@@ -12,7 +12,7 @@ the route beside it turns that into the 404 the row's `missing` spells. Every ce
 `Ref` and derives its ids from it, so a caller holding a ref needs nothing else from the URL.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict
 from typing import NamedTuple
 
@@ -30,6 +30,7 @@ from hyphae.models.node import (
 from hyphae.models.trace import MAIN_SOURCE, Sender
 from hyphae.store.handle import Store
 from hyphae.view import bounds, builders, detail, nodes
+from hyphae.view.arguments import Passed, passed
 from hyphae.view.citation import Ran
 from hyphae.view.detail import Detail, details, preview
 from hyphae.view.enrichment import Descriptions, Enrichment
@@ -83,7 +84,7 @@ class Log(NamedTuple):
 Header = Callable[[Store, nav_tree.Corpus, Ref, Read], Found | None]
 Trail = Callable[[Ref, Row], list[Ref]]
 Logs = Callable[[Store, nav_tree.Corpus, Ref, int, int], Log]
-Details = Callable[[nav_tree.Corpus, Ref, Row, int], list[Detail]]
+Details = Callable[[nav_tree.Corpus, Ref, Row, int], Sequence[Detail | Passed]]
 Record = Callable[[Store, nav_tree.Corpus, Ref], tuple[int | None, Ran]]
 Hears = Callable[[Store, nav_tree.Corpus, Ref], tuple[Heard, Ran]]
 Titled = Callable[[nav_tree.Corpus, Ref, Row], Node]
@@ -396,15 +397,24 @@ def _call_details(corpus: nav_tree.Corpus, at: Ref, row: Row, size: int) -> list
     )
 
 
-def _tool_details(corpus: nav_tree.Corpus, at: Ref, row: Row, size: int) -> list[Detail]:
-    """The command first, where the call ran one: it is what the input is about, and the input
-    below it is the record it was read out of."""
+def _tool_details(corpus: nav_tree.Corpus, at: Ref, row: Row, size: int) -> list[Detail | Passed]:
+    """What the call was asked, then what it answered — the other way round where it failed,
+    since how it failed is what a reader opened it for."""
     keys = _keys(corpus, at, "tool_call_id", True)
-    return details(
-        preview(detail.TOOL_COMMAND, row, size=size, **keys),
-        preview(detail.TOOL_INPUT, row, size=size, **keys),
-        preview(detail.TOOL_RESULT, row, size=size, **keys),
-    )
+    asked: Detail | Passed | None = preview(detail.TOOL_INPUT, row, size=size, **keys)
+    if row["arguments"] == []:
+        # A tool that takes nothing was asked nothing, which is no section rather than an empty one.
+        asked = None
+    elif row["arguments"] is not None:
+        asked = passed(
+            row["name"],
+            row["arguments"],
+            size=size,
+            url=detail.TOOL_INPUT.route.format(**keys),
+        )
+    answered = preview(detail.TOOL_RESULT, row, size=size, **keys)
+    shown = (answered, asked) if row["is_error"] else (asked, answered)
+    return [item for item in shown if item is not None]
 
 
 def _turn_record(store: Store, corpus: nav_tree.Corpus, at: Ref) -> tuple[int | None, Ran]:

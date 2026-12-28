@@ -27,10 +27,19 @@ from pygments import highlight
 from pygments.filter import Filter
 from pygments.formatters import HtmlFormatter
 from pygments.lexer import Lexer
-from pygments.lexers import BashLexer, JsonLexer, MarkdownLexer, PythonLexer, SqlLexer
+from pygments.lexers import (
+    BashLexer,
+    DiffLexer,
+    JsonLexer,
+    MarkdownLexer,
+    PythonLexer,
+    SqlLexer,
+)
 from pygments.token import STANDARD_TYPES, Text, Whitespace, _TokenType
 
 from hyphae.view import bounds
+from hyphae.view.text import format as fmt
+from hyphae.view.text.difference import Line, Mark
 
 
 class _PlainWhitespace(Filter):
@@ -58,6 +67,7 @@ class Syntax(StrEnum):
     BASH = "bash"
     MARKDOWN = "markdown"
     PYTHON = "python"
+    DIFF = "diff"
 
 
 # What every lexer here is built with, so that marking a value up adds to it and edits none of
@@ -80,6 +90,7 @@ _LEXERS: dict[Syntax, Lexer] = {
     Syntax.BASH: _lexer(BashLexer(**_EXACT)),
     Syntax.MARKDOWN: _lexer(MarkdownLexer(**_EXACT)),
     Syntax.PYTHON: _lexer(PythonLexer(**_EXACT)),
+    Syntax.DIFF: _lexer(DiffLexer(**_EXACT)),
 }
 
 # What a file's name says its contents are. Only the suffixes this viewer has a lexer for: a
@@ -94,6 +105,8 @@ _SUFFIXES: dict[str, Syntax] = {
     ".sh": Syntax.BASH,
     ".bash": Syntax.BASH,
     ".zsh": Syntax.BASH,
+    ".diff": Syntax.DIFF,
+    ".patch": Syntax.DIFF,
 }
 
 # What a model writes after the three backticks of a fence, for the syntaxes this viewer
@@ -110,6 +123,23 @@ _FENCED: dict[str, Syntax] = {syntax.value: syntax for syntax in Syntax} | {
 # line. It is not part of the file: a lexer that meets it reads a different language, where a
 # heading whose `#` follows a number is no longer a heading.
 _GUTTER = re.compile(r"^\s*\d+\t")
+
+# The line git opens each file of a diff with. No tool result says what it is written in, and
+# this one line is enough: a diff is the one output a reader scans by the colour of its lines.
+_GIT_DIFF = re.compile(r"^diff --git a/", re.MULTILINE)
+
+# A heredoc: the line that opens it, and what it holds up to the line that closes it — or to the
+# end, since a command cut to a pane's width loses the close first. `<<<` is a here-string and
+# holds no lines.
+_HEREDOC = re.compile(
+    r"^(?P<opener>[^\n]*(?<!<)<<-?[ \t]*(?P<quote>['\"]?)(?P<tag>\w+)(?P=quote)[^\n]*\n)"
+    r"(?P<held>.*?)(?=^\t*(?P=tag)[ \t]*$|\Z)",
+    re.MULTILINE | re.DOTALL,
+)
+# What the opening line says the heredoc is written in: the program it is fed to, or the suffix
+# of the file it is redirected into.
+_FED_TO = re.compile(r"\b(?:(?P<python>python[\d.]*)|(?P<sql>duckdb|sqlite3|psql))\b[^|;&]*<<")
+_WRITTEN_TO = re.compile(r">\s*['\"]?[^\s'\"<>|;&]*(?P<suffix>\.\w+)")
 
 # The characters Pygments rewrites before any lexer reads them, kept out of its way.
 _REWRITTEN = re.compile("([\r\ufeff])")
@@ -260,6 +290,35 @@ def _marked(text: str, lexer: Lexer) -> str:
     return "".join(pieces)
 
 
+def _shell(text: str) -> str:
+    """A shell command marked up, with a script it carries inside it marked up as the script.
+
+    An agent runs Python by feeding a heredoc to it more often than by any other way, and the
+    shell's lexer reads the whole of one as a string. A heredoc whose opening line names no
+    language this viewer reads stays the shell's, so a command that quotes one — a commit
+    message inside `$(cat <<'EOF'` — is lexed in one pass and its closing quote still closes.
+    """
+    pieces: list[str] = []
+    at = 0
+    for heredoc in _HEREDOC.finditer(text):
+        held = _held_in(heredoc["opener"])
+        if held is None:
+            continue
+        pieces.append(_run(text[at : heredoc.start("held")], _LEXERS[Syntax.BASH]))
+        pieces.append(_run(heredoc["held"], _LEXERS[held]))
+        at = heredoc.end("held")
+    pieces.append(_run(text[at:], _LEXERS[Syntax.BASH]))
+    return "".join(pieces)
+
+
+def _held_in(opener: str) -> Syntax | None:
+    """What a heredoc is written in, off the line that opens it."""
+    if fed := _FED_TO.search(opener):
+        return Syntax.PYTHON if fed["python"] else Syntax.SQL
+    written = _WRITTEN_TO.search(opener)
+    return by_suffix(written["suffix"]) if written else None
+
+
 def _readable(value: str) -> tuple[str, bool]:
     """A stored JSON value indented for reading, and whether it was JSON at all.
 
@@ -280,8 +339,11 @@ def _readable(value: str) -> tuple[str, bool]:
     return json.dumps(parsed, indent=_INDENT, ensure_ascii=False), True
 
 
-def lit(value: str | None, syntax: Syntax) -> Lit:
+def lit(value: str | None, syntax: Syntax, *, as_written: bool = False) -> Lit:
     """One value ready for a `<pre>`: marked up in `syntax`, or printed as it was stored.
+
+    JSON is indented for reading, since a harness records it on one line, and `as_written` is
+    for the JSON whose layout is somebody's: a file's own contents, which keep their lines.
 
     Past `bounds.HIGHLIGHT_CHARS` the value comes back plain and says how long it is. The
     ceiling is characters rather than bytes on purpose: it guards the tokenizer's time and the
@@ -290,10 +352,46 @@ def lit(value: str | None, syntax: Syntax) -> Lit:
     """
     if not value:
         return Lit(Markup(), None, 0)
-    text, known = _readable(value) if syntax is Syntax.JSON else (value, True)
+    reflow = syntax is Syntax.JSON and not as_written
+    text, known = _readable(value) if reflow else (value, True)
+    if not known and _GIT_DIFF.search(text):
+        syntax, known = Syntax.DIFF, True
     if not known:
         return Lit(escape(text), None, 0)
     if len(text) > bounds.HIGHLIGHT_CHARS:
         return Lit(escape(text), None, len(text))
     # `_marked` escapes every token it wraps — the spans around them are this module's.
-    return Lit(Markup(_marked(text, _LEXERS[syntax])), syntax, 0)  # noqa: S704
+    marked = _shell(text) if syntax is Syntax.BASH else _marked(text, _LEXERS[syntax])
+    return Lit(Markup(marked), syntax, 0)  # noqa: S704
+
+
+def difference(old: str, new: str, lines: Iterable[Line], syntax: Syntax | None) -> Markup:
+    """The lines of a difference between two texts, each in the syntax its file is written in.
+
+    Every line opens with the mark a diff gives it, in the element HTML has for it. Each side is
+    marked up whole before it is cut into lines, so a string spanning three is still a string.
+    """
+    stored = {Mark.REMOVED: old.split("\n"), Mark.ADDED: new.split("\n")}
+    marked = {Mark.REMOVED: _by_line(old, syntax), Mark.ADDED: _by_line(new, syntax)}
+    elements = {Mark.REMOVED: "del", Mark.ADDED: "ins", Mark.KEPT: "span"}
+    printed: list[str] = []
+    for mark, at, chars in lines:
+        if mark is Mark.SKIPPED:
+            printed.append(f'<span class="skipped">{mark}\n</span>')
+            continue
+        # An unchanged line reads the same on either side.
+        side = Mark.ADDED if mark is Mark.ADDED else Mark.REMOVED
+        # One stopped part way is printed plain: a cut in its markup would leave a span open.
+        line = (
+            marked[side][at] if chars is None else escape(stored[side][at][:chars] + fmt.ELLIPSIS)
+        )
+        printed.append(f"<{elements[mark]}>{mark} {line}\n</{elements[mark]}>")
+    return Markup("".join(printed))  # noqa: S704
+
+
+def _by_line(text: str, syntax: Syntax | None) -> list[str]:
+    """One side of an edit marked up, a line to a member. Pygments closes its spans at every
+    newline and reopens them after it, so a cut there leaves both halves whole."""
+    if syntax is None or len(text) > bounds.HIGHLIGHT_CHARS:
+        return str(escape(text)).split("\n")
+    return _run(text, _LEXERS[syntax]).split("\n")

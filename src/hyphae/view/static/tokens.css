@@ -14,6 +14,7 @@
   --mark: #2b5fd9;   /* links, the selection rail, the one accent */
   --hot: #e08a1e;    /* the ground under a cost, deepening with what the node spent */
   --bad: #b3261e;    /* a tool call that failed, a run that ran its window out */
+  --good: #1b7340;   /* a line an edit put in; what it took out is `--bad` */
   /* The context bar's palette; the rule that spends it is in `nav-tree.css`, under "The
      context bar". Three blues run dark → bright along a bar so growth reads left to right; a
      thread's whole window is one gray; a compaction's freed span is the one green.
@@ -56,6 +57,6 @@
    the paper; what changes is where it starts and ends. */
 @media (prefers-color-scheme: dark) {
   :root { --ink: #e6e6ea; --dim: #9a9aa5; --line: #33333c; --paper: #17171c; --mark: #7aa2f7;
-    --bad: #ff8f85; --hot: #8a5a12; --ctx-base: #2b4c8c; --ctx-past: #4f86e6;
+    --bad: #ff8f85; --good: #6fd394; --hot: #8a5a12; --ctx-base: #2b4c8c; --ctx-past: #4f86e6;
     --ctx-added: #8ecbff; --ctx-freed: #5fd18a; --ctx-thread: #55556a; }
 }

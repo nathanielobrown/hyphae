@@ -98,19 +98,6 @@ def test_a_pane_previews_a_fat_value_and_offers_the_rest_as_its_own_fetch(
     fits = client.get(TURN).text
     assert "cut" not in fields(fits, "data-detail", "prompt")
     assert not inside(fits, "data-detail", "prompt", "data-whole")
-    # What a preview is marked up as is a property of the value and not of the mount it lands
-    # in. A tool call's arguments are JSON — all 49 the fixture corpus records parse — so the
-    # pane marks them up as JSON, which is what the fetch under the preview already did: a
-    # head printed flat beside a rest highlighted is the divergence this one rule closes.
-    source, tool_id = one(
-        store,
-        "SELECT source, id FROM live_tool_calls WHERE session_id = ? AND json_valid(input)"
-        ' ORDER BY source, "index" LIMIT 1',
-        [SPINE],
-    )
-    arguments = client.get(f"/session/{SPINE}/thread/{source}/tool/{tool_id}").text
-    assert walled(arguments, "input") == "code json"
-    assert classed(block(arguments, "input"))
 
 
 # A prompt in the markdown a person or an agent writes one in: a heading, a list, a link and
@@ -372,11 +359,6 @@ READ = "1\t# Title\n2\t\n3\t- an item\n"
 EDITED = "The file /tmp/notes.py has been updated."
 
 
-# And a command argument passed to a tool that runs no shell, for the same guards read the
-# other way round.
-NOT_RUN = "ls -la"
-
-
 def call_to(store: duckdb.DuckDBPyConnection, tool: str) -> tuple[str, str, str]:
     """One recorded call to `tool`: the session, the thread, and the call's id.
 
@@ -392,77 +374,45 @@ def call_to(store: duckdb.DuckDBPyConnection, tool: str) -> tuple[str, str, str]
     )
 
 
-def test_a_bash_call_reads_the_command_it_ran_as_a_shell_reads_it(
+def test_a_command_reads_as_a_shell_reads_it_only_on_a_call_that_ran_it(
     plant: Planter, store: duckdb.DuckDBPyConnection
 ) -> None:
-    """A `Bash` call previews the command itself, marked up as shell.
-
-    The command is in the input JSON, escaped onto one line among the tool's other arguments,
-    and a reader who opened the call to read the command should not be reading it out of a
-    JSON string. So it is a value of the pane like the input and the result are, with the rest
-    of a long command behind its own route.
-    """
-    session_id, source, tool_id = call_to(store, "Bash")
-    read_session, read_source, read_id = call_to(store, "Read")
+    """A `Bash` call's command is set on its own lines and marked up as shell, in the pane and in
+    the fetch of the whole. The same argument on a tool that runs nothing is printed as it is."""
+    asked = {
+        tool: (call_to(store, tool), {beside: "[redacted]", "command": command})
+        # Real in shape: 86 recorded calls to tools other than `Bash` were passed a `command` of
+        # their own (the canonical store, read 2026-08-20), 2 of them to `Read`.
+        for tool, beside, command in (
+            ("Bash", "description", COMMAND),
+            ("Read", "file_path", COMMAND),
+        )
+    }
     path = plant(
-        (
-            "UPDATE tool_calls SET input = ? WHERE session_id = ? AND source = ? AND id = ?",
-            [
-                json.dumps({"description": "look for x", "command": COMMAND}),
-                session_id,
-                source,
-                tool_id,
-            ],
-        ),
-        # ...and the same argument on a `Read`, which runs nothing. Real in shape: 86 recorded
-        # calls to tools other than `Bash` were passed a `command` of their own (the canonical
-        # store, read 2026-08-20), 2 of them to `Read`.
-        (
-            "UPDATE tool_calls SET input = ? WHERE session_id = ? AND source = ? AND id = ?",
-            [
-                json.dumps({"file_path": "[redacted]", "command": NOT_RUN}),
-                read_session,
-                read_source,
-                read_id,
-            ],
-        ),
+        *(
+            (
+                "UPDATE tool_calls SET input = ? WHERE session_id = ? AND source = ? AND id = ?",
+                [json.dumps(passed), *at],
+            )
+            for at, passed in asked.values()
+        )
     )
     with TestClient(build_app(path)) as ran:
-        page = ran.get(f"/session/{session_id}/thread/{source}/tool/{tool_id}").text
-        marked = block(page, "command")
-        # Every character the store holds is still there to read back...
-        assert plain(marked) == COMMAND
-        # ...and a shell's own words are marked as what they are: `cd` a builtin, `&&` an
-        # operator. Which classes those are is `view/text/highlight.py`'s business; that the pane
-        # asked for a shell rather than for JSON is this leaf's.
-        assert '<span class="nb">cd</span>' in marked
-        assert '<span class="o">&amp;&amp;</span>' in marked
-        # The whole of it has a route of its own, marked up the same way — the syntax is
-        # spelled once for the preview and once for the fetch, so the fetch is read for the
-        # mark too. A route that fell back to JSON would serve the command as a JSON string.
-        served = ran.get(f"/fragment/command/session/{session_id}/thread/{source}/tool/{tool_id}")
-        assert served.status_code == 200
-        assert plain(block(served.text, "value")) == COMMAND
-        assert '<span class="nb">cd</span>' in block(served.text, "value")
-        assert values(served.text, "data-detail") == ["command"]
-        # And the input is still on the page as the record: the command is a reading of it.
-        assert json.loads(plain(block(page, "input")))["command"] == COMMAND
-        # A call to a tool that runs no command has none to show, though its arguments carry
-        # the word: the arm is the tool's name. A page that marked that argument up as shell
-        # would be saying a `Read` ran it.
-        read = ran.get(f"/session/{read_session}/thread/{read_source}/tool/{read_id}")
-        assert read.status_code == 200
-        assert "command" not in values(read.text, "data-detail")
-        # The argument is still on the page inside the input it was passed in — as the record,
-        # not as a shell. And the route the pane would have linked to has no such value to
-        # serve: the row is there and the column under it is null, which is not a value of
-        # nothing but the absence of one. A 200 would make the pane's missing link a bug
-        # rather than the only honest thing the page can do.
-        assert NOT_RUN in plain(block(read.text, "input"))
-        missing = ran.get(
-            f"/fragment/command/session/{read_session}/thread/{read_source}/tool/{read_id}"
-        )
-        assert missing.status_code == 404
+        for tool, ((session_id, source, tool_id), passed) in asked.items():
+            at = f"session/{session_id}/thread/{source}/tool/{tool_id}"
+            # The pane and the whole behind it are one layout, so each is read the same way...
+            for url in (f"/{at}", f"/fragment/input/{at}"):
+                served = ran.get(url)
+                assert served.status_code == 200, url
+                # ...every argument is named beside its value, and every character is there...
+                assert inside(served.text, "data-detail", "input", "data-argument") == list(passed)
+                shown = plain(served.text)
+                assert all(value in shown for value in passed.values()), url
+                # ...and a shell's own words are marked where a shell read them: `cd` a builtin,
+                # `&&` an operator.
+                marked = tool == "Bash"
+                assert ('<span class="nb">cd</span>' in served.text) is marked, url
+                assert ('<span class="o">&amp;&amp;</span>' in served.text) is marked, url
 
 
 def test_a_read_of_a_markdown_file_shows_the_source_marked_up_and_not_rendered(

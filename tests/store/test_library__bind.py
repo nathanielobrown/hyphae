@@ -61,7 +61,6 @@ SURFACES: dict[str, bounds.Widths] = {
     "view_session_header": bounds.HEADER_WIDTHS,
     "session_timeline": bounds.NAV_TREE_WIDTHS,
     "view_sessions": bounds.LIST_WIDTHS,
-    "view_tool_command": bounds.HEADER_WIDTHS,
     "view_tool_header": bounds.EXPANSION_WIDTHS,
     "view_tool_input": bounds.HEADER_WIDTHS,
     "view_tool_result": bounds.HEADER_WIDTHS,

@@ -14,15 +14,16 @@ from hyphae.view.text import format as fmt
 from hyphae.view.text.labels import label
 
 
-def code(*, value: str, syntax: highlight.Syntax, field: str) -> Html:
+def code(*, value: str, syntax: highlight.Syntax, field: str, as_written: bool = False) -> Html:
     """One value in the syntax it was written in — a tool's arguments, a record, a query file.
 
     Marked up by class rather than by inline colour, because the policy in `app.CSP` allows no
     `style` attribute; `static/pygments.css` paints the classes. A value past the ceiling prints
     as stored and says so: the markup costs about four bytes for every byte of value, and past a
-    point that is a page nobody can read rather than a page that reads better.
+    point that is a page nobody can read rather than a page that reads better. `as_written` keeps
+    the lines of JSON that is a file's own (`view/text/highlight.py:lit`).
     """
-    shown = highlight.lit(value, syntax)
+    shown = highlight.lit(value, syntax, as_written=as_written)
     return htpy.fragment[
         [
             htpy.p(".plain", data_plain=field)[
@@ -256,23 +257,40 @@ def enrichment_line(*, item: Detail | None) -> Html | None:
     return htpy.span(".enrichment-line", data_enrichment_line=item.name)[
         [
             htpy.span(data_field=item.name)[inline_markdown.render(item.head, links=True)],
-            [" ", _whole(item=item, target="closest .enrichment-line", classes=".more")]
+            [
+                " ",
+                whole_link(
+                    name=item.name,
+                    url=item.url,
+                    cut=item.cut,
+                    target="closest .enrichment-line",
+                    classes=".more",
+                ),
+            ]
             if item.cut
             else None,
         ]
     ]
 
 
-def _whole(*, item: Detail, target: str, classes: str) -> Html:
-    """The link that fetches the rest of a cut value into the block its head stood in."""
+def whole_link(*, name: str, url: str, cut: int, target: str, classes: str) -> Html:
+    """The link that fetches the rest of a cut value into the block its head stood in.
+
+    A `cut` of zero is a value with nothing stopped short and something left out whole: a call
+    that passed more arguments than a pane lays out.
+    """
     return htpy.a(
         classes,
-        data_whole=item.name,
-        href=item.url,
-        hx_get=item.url,
+        data_whole=name,
+        href=url,
+        hx_get=url,
         hx_target=target,
         hx_swap="outerHTML",
-    )[["+", htpy.span(data_field="cut")[fmt.count(item.cut)], " more character(s)"]]
+    )[
+        ["+", htpy.span(data_field="cut")[fmt.count(cut)], " more character(s)"]
+        if cut
+        else "every argument"
+    ]
 
 
 def prose(*, field: str, value: str | None) -> Html:
@@ -358,7 +376,15 @@ def detail(*, item: Detail) -> Html:
         [
             htpy.h3[label(item.name)],
             shown,
-            htpy.p(".more")[_whole(item=item, target="closest .detail", classes="")]
+            htpy.p(".more")[
+                whole_link(
+                    name=item.name,
+                    url=item.url,
+                    cut=item.cut,
+                    target="closest .detail",
+                    classes="",
+                )
+            ]
             if item.cut
             else None,
         ]

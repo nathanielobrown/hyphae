@@ -8,7 +8,7 @@
 -- Suggestions grow with the corpus, so the box takes the `$head_projects` busiest and offers
 -- each path whole or not at all: a path cut to `$head_chars` would fill the box in with a
 -- value that finds nothing. Both bound because the suggestions ride every page of the list
--- (`tests/view/test_bounds.py`).
+-- (`tests/view/test_bounds__queries.py`).
 WITH roots AS (
     SELECT DISTINCT project_dir FROM corpus_rollups WHERE project_dir IS NOT NULL
 ),

@@ -20,7 +20,7 @@ WITH RECURSIVE calls AS (
     -- The calls this node is, and the per-call numbers everything below reads. The model is
     -- cut here and looked up here, so no row past this one carries the column whole — and it
     -- is renamed as it is cut, because the payload scan that holds the bound reads query text
-    -- and cannot see through a CTE (`tests/view/test_bounds.py`).
+    -- and cannot see through a CTE (`tests/view/test_bounds__queries.py`).
     SELECT
         c.id,
         c.source,

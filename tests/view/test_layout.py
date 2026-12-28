@@ -35,10 +35,10 @@ TEXT = VIEW / "text"
 # package for the three route modules that serve it, and the two lists are one page each.
 PAGE_NAMES = frozenset({"projects", "sessions", "node", "errors", "query", "records", "offload"})
 
-# How one value prints, and nothing else — the seven modules `text/` gathers.
-TEXT_MODULES = frozenset(
-    {"format", "cuts", "labels", "tool_names", "render", "highlight", "inline_markdown"}
-)
+# How one value prints, and nothing else — the modules `text/` gathers: the ones that make text of
+# it, then the ones that make markup.
+TEXT_MODULES = frozenset({"format", "cuts", "labels", "tool_names", "difference"})
+TEXT_MODULES |= {"render", "highlight", "inline_markdown"}
 
 # The two file names that say what kind a module of a page package is, each of which may be a
 # module or a package: a page small enough writes `routes.py`, and the node page needs `routes/`.
@@ -121,6 +121,7 @@ LAYERED = {
     "links": SHARED,
     "failures": SHARED,
     "builders": SHARED,
+    "arguments": SHARED,
     "detail": SHARED,
     "bounds": LEAF,
 }
@@ -633,7 +634,7 @@ def test_text_reaches_nothing_in_the_viewer_but_itself_and_the_sizes_it_cuts_to(
     a size, and `highlight` and `inline_markdown` read theirs from it.
     """
     found = sources(TEXT)
-    # The seven printing modules are there to be read...
+    # The printing modules are there to be read...
     assert {path.stem for path in found} - {"__init__"} == set(TEXT_MODULES)
     # ...and not one of them reaches past itself.
     for path in found:

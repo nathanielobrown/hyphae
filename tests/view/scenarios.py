@@ -13,15 +13,19 @@ from typing import NamedTuple
 from hyphae.view.citation import QUERY_URL
 from tests.conftest import (
     ANCESTOR,
-    BASH_TOOL,
     COMPACTED,
     COMPACTED_BOUNDARY,
     CONFIG_ONLY,
     DENSE_CALL,
     DENSE_TOOL,
     DENSE_TURN,
+    EDIT_REFUSED,
+    EDITED_DOC,
+    EDITS,
     FORK_ORIGIN,
     FORK_ORIGIN_RUN,
+    GIT_DIFF,
+    HEREDOC,
     MAIN,
     OFFLOAD_FILE,
     RESUME,
@@ -154,6 +158,35 @@ SCENARIOS: dict[str, Scenario] = {
         Group.NODES,
         served=NODE_PAGE,
     ),
+    # The same route four more times, for the calls whose arguments a page lays out as code: the
+    # one above has its arguments redacted, so it can only show that there were some.
+    "/session/{session_id}/thread/main/tool/{edit}": Scenario(
+        f"/session/{EDITS}/thread/{MAIN}/tool/{EDITED_DOC}",
+        "Tool call, an edit shown as a diff",
+        Group.NODES,
+        note="One line added between two the edit had to repeat to find its place.",
+        served=NODE_PAGE,
+    ),
+    "/session/{session_id}/thread/main/tool/{refused_edit}": Scenario(
+        f"/session/{EDITS}/thread/{MAIN}/tool/{EDIT_REFUSED}",
+        "Tool call, failed",
+        Group.NODES,
+        note="The error comes before what was asked, and carries the alarm colour.",
+        served=NODE_PAGE,
+    ),
+    "/session/{session_id}/thread/main/tool/{heredoc}": Scenario(
+        f"/session/{EDITS}/thread/{MAIN}/tool/{HEREDOC}",
+        "Tool call, a script inside a command",
+        Group.NODES,
+        note="The shell is marked up as shell and the Python inside it as Python.",
+        served=NODE_PAGE,
+    ),
+    "/session/{session_id}/thread/main/tool/{git_diff}": Scenario(
+        f"/session/{EDITS}/thread/{MAIN}/tool/{GIT_DIFF}",
+        "Tool call, answered with a diff",
+        Group.NODES,
+        served=NODE_PAGE,
+    ),
     "/session/{session_id}/thread/{source}/compaction/{compaction_id}": Scenario(
         f"/session/{COMPACTED}/thread/main/compaction/{COMPACTED_BOUNDARY}",
         "Compaction",
@@ -187,11 +220,6 @@ SCENARIOS: dict[str, Scenario] = {
     "/fragment/result/session/{session_id}/thread/{source}/tool/{tool_call_id}": Scenario(
         f"/fragment/result/session/{FORK_ORIGIN}/thread/{FORK_ORIGIN_RUN}/tool/{DENSE_TOOL}",
         "What a tool call gave back",
-        Group.VALUES,
-    ),
-    "/fragment/command/session/{session_id}/thread/{source}/tool/{tool_call_id}": Scenario(
-        f"/fragment/command/session/{SPINE}/thread/{MAIN}/tool/{BASH_TOOL}",
-        "The command a Bash call ran",
         Group.VALUES,
     ),
     "/fragment/prompt/session/{session_id}/thread/{source}/turn/{turn_id}": Scenario(
@@ -363,9 +391,6 @@ FETCHED: dict[str, str] = {
     "/fragment/input/session/{session_id}/thread/{source}/tool/{tool_call_id}": "view_tool_input",
     "/fragment/result/session/{session_id}/thread/{source}/tool/{tool_call_id}": (
         "view_tool_result"
-    ),
-    "/fragment/command/session/{session_id}/thread/{source}/tool/{tool_call_id}": (
-        "view_tool_command"
     ),
     "/fragment/prompt/session/{session_id}/thread/{source}/turn/{turn_id}": "view_turn_prompt",
     "/fragment/args/session/{session_id}/thread/{source}/turn/{turn_id}": "view_turn_command_args",

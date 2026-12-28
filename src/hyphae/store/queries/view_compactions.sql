@@ -10,7 +10,7 @@ SELECT
     -- The turn that started last wins, because that is the one still running when the context
     -- was dropped.
     -- `max_by` rather than an ordered `LIMIT 1`, because every limit in a viewer query is a
-    -- page size a caller can bind (`tests/view/test_bounds.py`) and this one is neither.
+    -- page size a caller can bind (`tests/view/test_bounds__queries.py`) and this one is neither.
     (
         SELECT max_by(t.id, (t.started_at, t."index"))
         FROM live_turns t

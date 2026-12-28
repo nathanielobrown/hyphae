@@ -18,6 +18,7 @@ import { watch } from "./watch";
 const SESSION = "/session/{session_id}";
 const TURN = "/session/{session_id}/thread/{source}/turn/{turn_id}";
 const TOOL = "/session/{session_id}/thread/{source}/tool/{tool_call_id}";
+const HEREDOC = "/session/{session_id}/thread/main/tool/{heredoc}";
 const UNATTACHED = "/session/{session_id}/unattached";
 const COMPACTION = "/session/{session_id}/thread/{source}/compaction/{compaction_id}";
 const SESSION_NUMBERS = "/fragment/numbers/session/{session_id}";
@@ -279,25 +280,22 @@ for (const { route, kind, nested, counted } of EXPANSIONS) {
 test("a cut value's more link fetches the rest of it into the pane", async ({ page }) => {
   // `?detail=` only goes down from its 4,000-character default (`view/bounds.py`), and the
   // redacted corpus holds no value that long — so the width the URL asks for is what cuts a
-  // value here. Twenty characters cuts the tool call's arguments; the rest is the fetch below.
-  const size = 20;
+  // value here. A hundred characters stops this command inside the script it carries.
+  const last = "p.write_text(t)";
   const problems = await watch(page);
-  await page.goto(`${scenario(TOOL).url}?detail=${size}`);
+  await page.goto(`${scenario(HEREDOC).url}?detail=100`);
   const detail = page.locator('[data-detail="input"]');
   const reading = await paneTitle(page);
-  const before = await detail.locator('[data-field="input"]').innerText();
   const cut = Number((await detail.locator('[data-field="cut"]').innerText()).replace(/\D/g, ""));
   expect(cut, "the pane offered no rest of the value to fetch").toBeGreaterThan(0);
+  await expect(detail).not.toContainText(last);
 
   // If the reader asks for the rest of it...
   await detail.locator('[data-whole="input"]').click();
 
-  // ...the whole value replaces the section that previewed it, under the same name: what stands
-  // there now carries the value's own length, which a preview never does.
-  await expect(detail).toHaveAttribute("data-value", String(size + cut));
-  const after = await detail.locator('[data-field="value"]').innerText();
-  expect(after.length).toBeGreaterThan(before.length);
-  expect(after.length).toBeGreaterThanOrEqual(size + cut);
+  // ...the whole of it replaces the section that previewed it, laid out the same way: the
+  // script's last line is there now, still inside the block its command heads...
+  await expect(detail.locator('[data-argument="command"] pre')).toContainText(last);
   // ...nothing is left offering the rest, because there is no rest...
   await expect(page.locator('[data-whole="input"]')).toHaveCount(0);
   // ...and the fetch landed in the detail rather than in the pane around it.

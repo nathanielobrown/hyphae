@@ -189,19 +189,44 @@ CREATE OR REPLACE TEMP MACRO tool_fields(input, project_dir, addressed, chars) A
 }
 """
 
+# What a tool call was asked, one struct per argument in the order the input wrote them: its name,
+# the JSON type it was written as, and its value with the length it was cut from. A page prints
+# an argument as what it is — a command as shell, a path as a path — and the input holds them
+# all escaped onto one line.
+# One argument past `keys` comes back, on the protocol a cut string rides: it says there were
+# more. A pointer rather than a `$.` path because an MCP server names its own arguments, and the
+# two characters a pointer escapes are the only ones a name can break it with.
+# NULL where the input is no JSON object, which is a value to print as it was recorded.
+_TOOL_ARGUMENTS = """
+CREATE OR REPLACE TEMP MACRO tool_arguments(input, keys, name_chars, chars) AS
+CASE WHEN json_valid(input) AND json_type(input) = 'OBJECT'
+     THEN list_transform(
+         list_transform(
+             json_keys(input)[1:keys + 1],
+             lambda k: {'name': k, 'at': '/' || replace(replace(k, '~', '~0'), '/', '~1')}),
+         lambda a: {
+             'name': cut(a.name, name_chars),
+             'kind': json_type(input, a.at),
+             'value': cut(json_extract_string(input, a.at), chars),
+             'value_chars': length(json_extract_string(input, a.at))
+         })
+     END
+"""
+
 # The macros a query may wrap a fat column in and still be bounded: each cuts what it reads to
 # the width its caller passes. Named in public because the viewer's payload bound is held by a
-# scan of query text (`tests/view/test_bounds.py`), and a scan cannot see through a macro call
-# — so it trusts these names, and a leaf there re-scans each body to earn that trust.
+# scan of query text (`tests/view/test_bounds__queries.py`), and a scan cannot see through a macro
+# call — so it trusts these names, and a leaf there re-scans each body to earn that trust.
 BOUNDING = {
     "cut": _CUT,
     "tool_asked": _TOOL_ASKED,
     "tool_path": _TOOL_PATH,
     "tool_fields": _TOOL_FIELDS,
+    "tool_arguments": _TOOL_ARGUMENTS,
 }
 
-# Every macro a shipped query may call, in dependency order — the three below `cut` are
-# written in terms of it and of each other. Installed as a set rather than per query: which
+# Every macro a shipped query may call, in dependency order — the rest of `BOUNDING` is
+# written in terms of `cut` and of each other. Installed as a set rather than per query: which
 # macros a file needs is the file's business, and a connection that holds some of them is a
 # connection where a query fails on the ones it does not.
 DEFINITIONS = {

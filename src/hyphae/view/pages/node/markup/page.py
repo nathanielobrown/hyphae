@@ -10,11 +10,12 @@ from enum import StrEnum
 
 import htpy
 
+from hyphae.view.arguments import Passed
 from hyphae.view.components import Html, citation, layout, parts
 from hyphae.view.failures import Step as Failures
 from hyphae.view.nodes import Node
+from hyphae.view.pages.node.markup import arguments, logs, nav_tree
 from hyphae.view.pages.node.markup import body as node_body
-from hyphae.view.pages.node.markup import logs, nav_tree
 from hyphae.view.pages.node.markup.nav_tree import PANE_SWAP
 from hyphae.view.pages.node.models import Archived, Heard, NodePage, Trail, Walked
 from hyphae.view.text import cuts
@@ -86,7 +87,12 @@ def page(*, read: NodePage, dev: bool) -> Html:
                         ),
                         # The node's own values, cut to the pane's width, each with the way to
                         # the whole of it.
-                        [parts.detail(item=item) for item in read.body.details],
+                        [
+                            arguments.section(passed=item)
+                            if isinstance(item, Passed)
+                            else parts.detail(item=item)
+                            for item in read.body.details
+                        ],
                         _heard(heard=read.body.heard, thread_url=read.body.archived.thread_url),
                         logs.log(
                             shape=read.children.shape,

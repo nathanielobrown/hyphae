@@ -91,6 +91,10 @@ UNCITED = {
     "POPOVER_WIDTHS": "what the numbers behind a NavTree row cut their model names to",
     "ENRICHMENT_WIDTHS": "what the block a node page fetches cuts a pass's words to",
     "LEDE_CHARS": "how much of a pass's description a pane's heading may take",
+    "CAPTION_CHARS": "how long an argument may be and still be printed on a line with others",
+    "REPEAT_CHARS": "how long an argument must be before a second copy of it is named instead",
+    "DIFF_CONTEXT": "how many unchanged lines an edit shows either side of a change",
+    "DIFF_LINES": "how many lines an edit's two sides may hold and still be compared",
 }
 
 

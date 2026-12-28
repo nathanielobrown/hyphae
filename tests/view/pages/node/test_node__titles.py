@@ -18,7 +18,6 @@ from hyphae.view.app import build_app
 from hyphae.view.nodes import LEAD_SEPARATOR
 from hyphae.view.text import tool_names
 from hyphae.view.text.format import ELLIPSIS, cut
-from tests.conftest import MYCELIA
 from tests.view.conftest import Planter, fields, one
 
 
@@ -168,6 +167,7 @@ RECORDED_FORMATTERS = {
     "SendMessage": ("📬", "to"),
     "ToolSearch": ("🧰", "query"),
     "PushNotification": ("🔔", "message"),
+    "Edit": ("📝", "file_path"),
 }
 
 
@@ -214,9 +214,9 @@ def test_every_registered_tool_the_corpus_records_agrees_across_its_surfaces(
         if field == "file_path":
             (project,) = one(store, "SELECT project_dir FROM sessions WHERE id = ?", [session_id])
             (given,) = one(store, "SELECT input FROM live_tool_calls WHERE id = ?", [tool_id])
-            assert project == MYCELIA and f"{project}/" in given
+            assert f"{project}/" in given
             assert whole == f"{glyph} {json.loads(given)[field][len(project) + 1 :]}"
-    # Which of the registry's names this corpus records: the six above and no others. The
+    # Which of the registry's names this corpus records: the seven above and no others. The
     # rest are proven by the unit table in `test_tool_names.py` alone, over inputs no fixture
     # holds — so a fixture that gains a `Grep` call reds this line rather than going unread.
     recorded = {
